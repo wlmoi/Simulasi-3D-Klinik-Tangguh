@@ -308,22 +308,16 @@ function getUnobstructedRoomSpot(
     return state === 'referral' ? [9.0, 10.9] : [3.0, -3.2];
   }
   if (state === 'registration') {
-    // Stand neatly in front of the Reception & Finance Counter (counter at x=4.55, z=2.2 facing entrance door)
-    return [4.45, 1.45];
+    // Stand neatly in front of the Reception & Finance Counter (counter at x=6.65, z=2.25 facing entrance door)
+    return [6.55, 1.45];
   }
   if (state === 'waiting') {
-    if (isRespiratory && waitSlot % 2 === 1) {
-      // Clean Air Room cushioned seating area (x: 9..13, z: 0..4)
-      const col = waitSlot % 2;
-      const row = Math.floor(waitSlot / 2) % 2;
-      return [10.0 + col * 1.15, 1.55 + row * 1.2];
-    }
-    // Waiting benches in Reception & Waiting (benches at x: 0.9..2.6, z=1.15 and z=2.4)
-    const seatCol = waitSlot % 3;
-    const seatRow = Math.floor(waitSlot / 3) % 2;
-    return [0.95 + seatCol * 0.82, seatRow === 0 ? 1.52 : 2.78];
+    // Expanded integrated HEPA Clean Air Waiting Lounge (x: 0..8.5, z: 0..4)
+    const seatCol = waitSlot % 4;
+    const seatRow = Math.floor(waitSlot / 4) % 2;
+    return [0.95 + seatCol * 1.15, seatRow === 0 ? 1.52 : 2.78];
   }
-  if (roomId === 'triage') return [6.95, 2.35];
+  if (roomId === 'triage') return [11.45, 2.35];
   if (roomId === 'consult1') return [1.15, 8.05];
   if (roomId === 'consult2') return [4.65, 8.05];
   if (roomId === 'treat') return [8.85, 8.25];

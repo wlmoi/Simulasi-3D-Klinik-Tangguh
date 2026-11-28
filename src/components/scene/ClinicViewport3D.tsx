@@ -571,7 +571,7 @@ export function ClinicViewport3D() {
       addStyledBox(wallsGroup, 0.06, 1.15, 0.24, wx, 1.62, wz, '#1E293B');
       addStyledBox(wallsGroup, 1.85, 0.08, 0.45, wx, 2.32, wz + dirZ * 0.22, '#025aab');
     };
-    [1.15, 7.5, 11.0].forEach((wx) => addWindow(wx, 0.08, -1));
+    [1.1, 6.2, 12.0].forEach((wx) => addWindow(wx, 0.08, -1));
     [1.75, 5.25, 9.0, 12.25, 14.75].forEach((wx) => addWindow(wx, 9.92, 1));
 
     // External Split AC Condenser Units mounted on East/South wall
@@ -583,14 +583,16 @@ export function ClinicViewport3D() {
     // Interior Partition Walls with Timber Door Frames
     const addPartition = (w: number, d: number, x: number, z: number) =>
       addWall(w, d, x, z, '#EEF2F7', false);
-    addPartition(0.14, 4.0, 6.0, 2.0);
-    addPartition(0.14, 4.0, 9.0, 2.0);
-    addPartition(0.14, 4.0, 13.0, 2.0);
-    addPartition(3.0, 0.14, 14.5, 2.0);
-    addPartition(2.3, 0.14, 1.15, 4.0);
-    addPartition(3.3, 0.14, 5.35, 4.0);
-    addPartition(2.4, 0.14, 9.25, 4.0);
-    addPartition(2.5, 0.14, 12.8, 4.0);
+    // North Wing Partitions: Waiting+HEPA (0..8.5) | Accessible Toilet (8.5..10.5) | Triage (10.5..13.5) | Utility (13.5..16.0)
+    addPartition(0.14, 4.0, 8.5, 2.0);
+    addPartition(0.14, 4.0, 10.5, 2.0);
+    addPartition(0.14, 4.0, 13.5, 2.0);
+    // North Corridor Wall (z = 4.0) with exact door openings at x = 4.25, 9.5, 12.0, 14.75
+    addPartition(3.7, 0.14, 1.85, 4.0);
+    addPartition(4.22, 0.14, 6.91, 4.0);
+    addPartition(1.52, 0.14, 10.74, 4.0);
+    addPartition(1.8, 0.14, 13.4, 4.0);
+    addPartition(0.8, 0.14, 15.6, 4.0);
     addPartition(0.14, 4.0, 3.5, 8.0);
     addPartition(0.14, 4.0, 7.0, 8.0);
     addPartition(0.14, 4.0, 11.0, 8.0);
@@ -663,9 +665,8 @@ export function ClinicViewport3D() {
     // === INDOOR SPLIT AIR CONDITIONING (AC) UNITS IN CLINICAL ROOMS ===
     const acLedMaterials: THREE.MeshStandardMaterial[] = [];
     const acPlacements: Array<{ id: string; roomName: string; x: number; z: number; rotY: number }> = [
-      { id: 'ac-wait', roomName: 'Pendaftaran dan Ruang Tunggu', x: 2.8, z: 0.24, rotY: 0 },
-      { id: 'ac-triage', roomName: 'Ruang Triase', x: 7.5, z: 0.24, rotY: 0 },
-      { id: 'ac-clean', roomName: 'Ruang Udara Bersih', x: 11.2, z: 0.24, rotY: 0 },
+      { id: 'ac-wait', roomName: 'Pendaftaran dan Ruang Tunggu Udara Bersih', x: 4.5, z: 0.24, rotY: 0 },
+      { id: 'ac-triage', roomName: 'Ruang Triase', x: 12.0, z: 0.24, rotY: 0 },
       { id: 'ac-c1', roomName: 'Ruang Konsultasi 1', x: 1.75, z: 9.76, rotY: Math.PI },
       { id: 'ac-c2', roomName: 'Ruang Konsultasi 2', x: 5.25, z: 9.76, rotY: Math.PI },
       { id: 'ac-treat', roomName: 'Ruang Tindakan', x: 9.0, z: 9.76, rotY: Math.PI },
@@ -715,17 +716,17 @@ export function ClinicViewport3D() {
     const furnGroup = new THREE.Group();
     const yFloor = 0.28;
 
-    // 1. RECEPTION, FINANCE COUNTER (Facing Entrance Door North!) & WAITING (x: 0..6, z: 0..4)
-    addStyledBox(furnGroup, 2.35, 1.02, 0.72, 4.55, yFloor + 0.51, 2.25, '#F8FAFC', { roughness: 0.4 });
-    addStyledBox(furnGroup, 2.4, 0.08, 0.8, 4.55, yFloor + 1.04, 2.25, '#025aab', { roughness: 0.35 });
+    // 1. RECEPTION, FINANCE COUNTER (Facing Entrance Door North!) & INTEGRATED HEPA WAITING LOUNGE (x: 0..8.5, z: 0..4)
+    addStyledBox(furnGroup, 2.2, 1.02, 0.72, 6.65, yFloor + 0.51, 2.25, '#F8FAFC', { roughness: 0.4 });
+    addStyledBox(furnGroup, 2.26, 0.08, 0.8, 6.65, yFloor + 1.04, 2.25, '#025aab', { roughness: 0.35 });
     // Glass reception hygiene screen on North front edge facing entering patients
-    addStyledBox(furnGroup, 2.2, 0.55, 0.04, 4.55, yFloor + 1.35, 1.92, '#E0F2FE', {
+    addStyledBox(furnGroup, 2.08, 0.55, 0.04, 6.65, yFloor + 1.35, 1.92, '#E0F2FE', {
       opacity: 0.45,
       transparent: true,
       castShadow: false,
     });
     // Dual Registration & RME / SIM Klinik PC Monitors facing Keuangan staff
-    [4.05, 5.05].forEach((mx) => {
+    [6.15, 7.15].forEach((mx) => {
       addStyledBox(furnGroup, 0.48, 0.32, 0.04, mx, yFloor + 1.24, 2.32, '#0F172A');
       addStyledBox(furnGroup, 0.44, 0.28, 0.01, mx, yFloor + 1.24, 2.35, '#3d4ee8', {
         emissive: '#3d4ee8',
@@ -733,43 +734,12 @@ export function ClinicViewport3D() {
       });
     });
     // Wall-mounted Queue Display Screen ("ANTRIAN A 04")
-    addStyledBox(furnGroup, 0.95, 0.48, 0.06, 5.88, yFloor + 1.85, 1.25, '#FFFFFF', {
+    addStyledBox(furnGroup, 0.95, 0.48, 0.06, 8.38, yFloor + 1.85, 1.25, '#FFFFFF', {
       map: textures.queueScreen,
       emissive: '#1E40AF',
       emissiveIntensity: 0.25,
     });
-    // Accessible Wheelchair parked cleanly beside entrance lobby
-    const wheelchair = buildWheelchair();
-    wheelchair.position.set(0.65, yFloor, 3.35);
-    wheelchair.rotation.y = Math.PI / 2;
-    furnGroup.add(wheelchair);
-    // Modular 3-Seater Chrome & Blue Waiting Benches
-    [1.15, 2.4].forEach((bz) => {
-      addStyledBox(furnGroup, 2.75, 0.06, 0.12, 1.75, yFloor + 0.32, bz, '#94A3B8', { metalness: 0.75 });
-      [-0.85, 0, 0.85].forEach((sx) => {
-        addStyledBox(furnGroup, 0.68, 0.09, 0.5, 1.75 + sx, yFloor + 0.44, bz, '#025aab', { roughness: 0.6 });
-        addStyledBox(furnGroup, 0.68, 0.46, 0.08, 1.75 + sx, yFloor + 0.7, bz - 0.22, '#3d4ee8', { roughness: 0.6 });
-      });
-    });
-
-    // 2. TRIAGE ROOM (x: 6..9, z: 0..4) + Anthropometric Weighing & Height Scale
-    const triageDesk = buildDoctorWorkstation(false);
-    triageDesk.position.set(7.85, yFloor, 1.15);
-    triageDesk.scale.set(0.82, 1, 0.85);
-    furnGroup.add(triageDesk);
-    const scale = buildAnthropometricScale();
-    scale.position.set(6.55, yFloor, 0.75);
-    furnGroup.add(scale);
-    addStyledBox(furnGroup, 0.56, 0.08, 0.56, 6.95, yFloor + 0.46, 2.3, '#025aab');
-    addStyledBox(furnGroup, 0.56, 0.52, 0.08, 6.95, yFloor + 0.74, 2.55, '#025aab');
-
-    // 3. CLEAN AIR ROOM (x: 9..13, z: 0..4)
-    // Comfortable cushioned lounge armchairs + coffee tables
-    [1.1, 2.55].forEach((cz) => {
-      addStyledBox(furnGroup, 1.55, 0.36, 0.72, 10.25, yFloor + 0.22, cz, '#025aab', { roughness: 0.7 });
-      addStyledBox(furnGroup, 1.55, 0.52, 0.16, 10.25, yFloor + 0.56, cz - 0.28, '#3d4ee8', { roughness: 0.7 });
-    });
-    // Wall-mounted Live PM2.5 Digital Display Screen
+    // Wall-mounted Live PM2.5 Digital Display Screen integrated inside Waiting Lounge
     const pmScreenMat = new THREE.MeshStandardMaterial({
       map: textures.pmScreenNormal,
       emissive: new THREE.Color('#1E3A8A'),
@@ -777,8 +747,45 @@ export function ClinicViewport3D() {
       roughness: 0.25,
     });
     const pmDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.06), pmScreenMat);
-    pmDisplay.position.set(10.8, yFloor + 1.65, 0.22);
+    pmDisplay.position.set(5.15, yFloor + 1.65, 0.22);
     furnGroup.add(pmDisplay);
+    // Accessible Wheelchair parked cleanly beside entrance lobby
+    const wheelchair = buildWheelchair();
+    wheelchair.position.set(0.65, yFloor, 3.35);
+    wheelchair.rotation.y = Math.PI / 2;
+    furnGroup.add(wheelchair);
+    // Modular 3-Seater Chrome & Blue Waiting Benches + HEPA Clean-Air Lounge Bench
+    [1.15, 2.4].forEach((bz) => {
+      addStyledBox(furnGroup, 2.75, 0.06, 0.12, 1.75, yFloor + 0.32, bz, '#94A3B8', { metalness: 0.75 });
+      [-0.85, 0, 0.85].forEach((sx) => {
+        addStyledBox(furnGroup, 0.68, 0.09, 0.5, 1.75 + sx, yFloor + 0.44, bz, '#025aab', { roughness: 0.6 });
+        addStyledBox(furnGroup, 0.68, 0.46, 0.08, 1.75 + sx, yFloor + 0.7, bz - 0.22, '#3d4ee8', { roughness: 0.6 });
+      });
+    });
+    // Second HEPA Lounge Cushioned Sofa facing North-West near clean-air zone
+    addStyledBox(furnGroup, 1.55, 0.36, 0.68, 4.35, yFloor + 0.22, 2.4, '#025aab', { roughness: 0.7 });
+    addStyledBox(furnGroup, 1.55, 0.5, 0.14, 4.35, yFloor + 0.54, 2.12, '#3d4ee8', { roughness: 0.7 });
+
+    // 2. ACCESSIBLE TOILET DIRECTLY OFF MAIN CORRIDOR (x: 8.5..10.5, z: 0..4)
+    addStyledBox(furnGroup, 0.46, 0.42, 0.62, 9.5, yFloor + 0.21, 0.85, '#F8FAFC', { roughness: 0.2 });
+    addStyledBox(furnGroup, 0.46, 0.45, 0.2, 9.5, yFloor + 0.64, 0.64, '#F8FAFC', { roughness: 0.2 });
+    addStyledBox(furnGroup, 0.04, 0.04, 0.9, 10.34, yFloor + 0.75, 0.95, '#CBD5E1', { metalness: 0.85 });
+    const wcSink = buildClinicalSink();
+    wcSink.position.set(8.98, yFloor, 2.15);
+    wcSink.rotation.y = Math.PI / 2;
+    wcSink.scale.set(0.72, 0.92, 0.72);
+    furnGroup.add(wcSink);
+
+    // 3. TRIAGE ROOM (x: 10.5..13.5, z: 0..4) + Anthropometric Weighing & Height Scale
+    const triageDesk = buildDoctorWorkstation(false);
+    triageDesk.position.set(12.35, yFloor, 1.15);
+    triageDesk.scale.set(0.82, 1, 0.85);
+    furnGroup.add(triageDesk);
+    const scale = buildAnthropometricScale();
+    scale.position.set(11.05, yFloor, 0.75);
+    furnGroup.add(scale);
+    addStyledBox(furnGroup, 0.56, 0.08, 0.56, 11.45, yFloor + 0.46, 2.3, '#025aab');
+    addStyledBox(furnGroup, 0.56, 0.52, 0.08, 11.45, yFloor + 0.74, 2.55, '#025aab');
 
     // 4. CONSULTATION ROOMS 1 & 2 (x: 0..3.5 and x: 3.5..7, z: 6..10)
     [0, 3.5].forEach((ox) => {
@@ -841,11 +848,6 @@ export function ClinicViewport3D() {
     addStyledBox(furnGroup, 0.82, 0.68, 0.82, 14.3, yFloor + 0.34, 9.1, '#3d4ee8', { roughness: 0.7 });
     addStyledBox(furnGroup, 1.15, 1.65, 0.06, 14.3, yFloor + 0.82, 8.25, '#CBD5E1');
 
-    // 8. ACCESSIBLE TOILET (x: 13..16, z: 0..2)
-    addStyledBox(furnGroup, 0.46, 0.42, 0.62, 15.2, yFloor + 0.21, 0.85, '#F8FAFC', { roughness: 0.2 });
-    addStyledBox(furnGroup, 0.46, 0.45, 0.2, 15.2, yFloor + 0.64, 0.64, '#F8FAFC', { roughness: 0.2 });
-    addStyledBox(furnGroup, 0.04, 0.04, 0.85, 15.72, yFloor + 0.75, 0.95, '#CBD5E1', { metalness: 0.85 });
-
     // === SELECTABLE HIGH-DETAIL MEDICAL & ENGINEERING INFRASTRUCTURE ===
     const equipMaterialMap = new Map<string, THREE.MeshStandardMaterial>();
     CLINIC_EQUIPMENT.forEach((eq) => {
@@ -866,7 +868,7 @@ export function ClinicViewport3D() {
 
       if (eq.id === 'eq-hepa') {
         const { group, highlightMat } = buildHepaPurifierUnit(inspectData);
-        group.position.set(12.25, yFloor, 0.85);
+        group.position.set(7.85, yFloor, 0.8);
         furnGroup.add(group);
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-oxygen') {
@@ -876,7 +878,7 @@ export function ClinicViewport3D() {
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-triage-kit') {
         const { group, highlightMat } = buildVitalSignsStand(textures, inspectData);
-        group.position.set(8.25, yFloor, 2.35);
+        group.position.set(12.75, yFloor, 2.35);
         furnGroup.add(group);
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-autoclave') {
@@ -900,12 +902,12 @@ export function ClinicViewport3D() {
         furnGroup.add(group);
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-electrical') {
-        const panel = addStyledBox(furnGroup, 0.72, 1.05, 0.24, 15.45, yFloor + 1.35, 2.25, '#334155', {
+        const panel = addStyledBox(furnGroup, 0.72, 1.05, 0.24, 14.8, yFloor + 1.35, 0.32, '#334155', {
           metalness: 0.45,
           roughness: 0.35,
           inspectData,
         });
-        addStyledBox(furnGroup, 0.56, 0.14, 0.02, 15.45, yFloor + 1.65, 2.38, '#F59E0B');
+        addStyledBox(furnGroup, 0.56, 0.14, 0.02, 14.8, yFloor + 1.65, 0.45, '#F59E0B');
         equipMaterialMap.set(eq.id, panel.material as THREE.MeshStandardMaterial);
       } else if (eq.id === 'eq-pm-sensor') {
         pmDisplay.userData.inspect = inspectData;
@@ -951,9 +953,9 @@ export function ClinicViewport3D() {
     const roomLabelSpecs: Array<[string, string, number, number, number, string]> = [
       ['Parkir Mobil', '3 Slot Pasien', -2.6, 2.2, -5.6, '#025aab'],
       ['Parkir Motor', 'Staf & Pasien', 13.4, 2.2, -5.6, '#025aab'],
-      ['Pendaftaran & Keuangan', '24 m2', 3.0, 2.95, 2.0, '#025aab'],
-      ['Ruang Triase', 'Vital & Antropometri', 7.5, 2.95, 2.0, '#3d4ee8'],
-      ['Ruang Udara Bersih', 'HEPA & PM2.5', 11.0, 2.95, 2.0, '#3d4ee8'],
+      ['Tunggu & HEPA', '34 m2 Udara Bersih', 4.25, 2.95, 2.0, '#3d4ee8'],
+      ['Toilet Aksesibel', 'Akses Koridor', 9.5, 2.95, 2.0, '#475569'],
+      ['Ruang Triase', 'Vital & Antropometri', 12.0, 2.95, 2.0, '#025aab'],
       ['Konsultasi 1', 'Dokter & Snellen', 1.75, 2.95, 8.0, '#025aab'],
       ['Konsultasi 2', 'Dokter & Snellen', 5.25, 2.95, 8.0, '#025aab'],
       ['Ruang Tindakan', 'Oksigen & IGD', 9.0, 2.95, 8.0, '#DC2626'],
@@ -969,17 +971,17 @@ export function ClinicViewport3D() {
 
     // === ENGINEERING CONDUIT LINES ===
     const conduitGroup = new THREE.Group();
-    addStyledBox(conduitGroup, 2.3, 0.08, 0.08, 16.5, 2.35, 2.4, '#F59E0B', {
+    addStyledBox(conduitGroup, 3.0, 0.08, 0.08, 16.25, 2.35, 1.2, '#F59E0B', {
       emissive: '#F59E0B',
       emissiveIntensity: 0.7,
       castShadow: false,
     });
-    addStyledBox(conduitGroup, 5.4, 0.08, 0.08, 12.8, 2.35, 2.0, '#F59E0B', {
+    addStyledBox(conduitGroup, 7.2, 0.08, 0.08, 11.4, 2.35, 0.85, '#F59E0B', {
       emissive: '#F59E0B',
       emissiveIntensity: 0.7,
       castShadow: false,
     });
-    addStyledBox(conduitGroup, 0.08, 0.08, 7.2, 10.35, 2.35, 5.5, '#F59E0B', {
+    addStyledBox(conduitGroup, 0.08, 0.08, 8.2, 10.35, 2.35, 4.95, '#F59E0B', {
       emissive: '#F59E0B',
       emissiveIntensity: 0.7,
       castShadow: false,
@@ -987,7 +989,7 @@ export function ClinicViewport3D() {
     conduitGroup.visible = false;
     scene.add(conduitGroup);
 
-    // === CLEAN AIR CIRCULATION PARTICLES ===
+    // === CLEAN AIR CIRCULATION PARTICLES (Integrated in HEPA Waiting Lounge x: 1.0..7.8, z: 0.6..3.4) ===
     const particleCount = 32;
     const particlesMesh = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 8, 8),
@@ -995,7 +997,7 @@ export function ClinicViewport3D() {
       particleCount
     );
     const particleSeeds = Array.from({ length: particleCount }, (_, i) => ({
-      x: 9.4 + ((i * 37) % 32) / 10,
+      x: 1.1 + ((i * 53) % 66) / 10,
       y: 0.6 + ((i * 19) % 16) / 10,
       z: 0.6 + ((i * 29) % 28) / 10,
       phase: i * 0.45,
@@ -1150,7 +1152,7 @@ export function ClinicViewport3D() {
 
       // Realistic Nurse Escort (Suster 1 picks up & escorts moving patient along corridor to Doctor / Equipment!)
       if (refs.escortNurseMesh) {
-        const nxTarget = escortedX !== null ? Math.min(14.5, escortedX + 0.55) : 7.6;
+        const nxTarget = escortedX !== null ? Math.min(14.5, escortedX + 0.55) : 12.0;
         const nzTarget = escortedZ !== null ? escortedZ : 1.55;
         const ndx = nxTarget - refs.escortNurseMesh.position.x;
         const ndz = nzTarget - refs.escortNurseMesh.position.z;
@@ -1166,24 +1168,24 @@ export function ClinicViewport3D() {
       }
 
       // Smart Clinical Engineer (Teknisi CE) Equipment Inspection Patrol
-      // Periodically inspects Utility Panel -> Clean Air HEPA -> Sterilization Autoclave -> Treatment Oxygen (only when Treatment is free of patients!)
+      // Periodically inspects Utility Panel -> Integrated Waiting HEPA -> Sterilization Autoclave -> Treatment Oxygen (only when rooms are clear!)
       if (refs.clinicalEngMesh) {
         let treatOccupied = false;
-        let cleanOccupied = false;
+        let hepaCornerOccupied = false;
         for (const entry of refs.patientMeshMap.values()) {
           if (entry.mesh.position.x >= 7 && entry.mesh.position.x <= 11 && entry.mesh.position.z >= 6) {
             treatOccupied = true;
           }
-          if (entry.mesh.position.x >= 9 && entry.mesh.position.x <= 13 && entry.mesh.position.z <= 4) {
-            cleanOccupied = true;
+          if (entry.mesh.position.x >= 6.4 && entry.mesh.position.x <= 8.4 && entry.mesh.position.z <= 2.2) {
+            hepaCornerOccupied = true;
           }
         }
         const cyclePhase = Math.floor((tSec / 11) % 4);
-        let ceTargetX = 14.35;
-        let ceTargetZ = 3.15;
-        if (cyclePhase === 1 && !cleanOccupied) {
-          ceTargetX = 11.75;
-          ceTargetZ = 1.45;
+        let ceTargetX = 14.75;
+        let ceTargetZ = 2.55;
+        if (cyclePhase === 1 && !hepaCornerOccupied) {
+          ceTargetX = 7.25;
+          ceTargetZ = 1.35;
         } else if (cyclePhase === 2) {
           ceTargetX = 12.25;
           ceTargetZ = 8.45;
@@ -1192,22 +1194,32 @@ export function ClinicViewport3D() {
           ceTargetZ = 8.8;
         }
 
-        // Route via central corridor spine (z = 5.0) when crossing between North and South wings
+        // Route via central corridor spine (z = 5.0) using exact room doors when crossing rooms/wings
         const curX = refs.clinicalEngMesh.position.x;
         const curZ = refs.clinicalEngMesh.position.z;
         let stepX = ceTargetX;
         let stepZ = ceTargetZ;
         const crossingWings = (curZ < 4.2 && ceTargetZ > 5.8) || (curZ > 5.8 && ceTargetZ < 4.2);
+        const doorForX = (px: number, pz: number) => {
+          if (pz < 5.0) {
+            if (px < 8.5) return 4.25;
+            if (px < 10.5) return 9.5;
+            if (px < 13.5) return 12.0;
+            return 14.75;
+          }
+          if (px < 11.0) return 9.0;
+          return 12.25;
+        };
         if (crossingWings) {
           if (Math.abs(curZ - 5.0) > 0.65) {
-            stepX = curX < 10.5 ? 9.0 : curX < 13.0 ? 11.0 : 14.5;
+            stepX = doorForX(curX, curZ);
             stepZ = 5.0;
           } else {
-            stepX = ceTargetX < 10.5 ? 9.0 : ceTargetX < 13.0 ? 12.25 : 14.5;
+            stepX = doorForX(ceTargetX, ceTargetZ);
             stepZ = 5.0;
           }
         } else if (Math.abs(curX - ceTargetX) > 1.8 && (curZ < 4.2 || curZ > 5.8)) {
-          stepX = curX;
+          stepX = doorForX(curX, curZ);
           stepZ = 5.0;
         }
 
@@ -1284,7 +1296,7 @@ export function ClinicViewport3D() {
         const s = refs.particleSeeds[i];
         const a = tSec * pSpeed + s.phase;
         dummy.position.set(
-          9.5 + ((s.x - 9.5 + Math.cos(a) * 0.6 + 3.0) % 3.0),
+          1.1 + ((s.x - 1.1 + Math.cos(a) * 0.6 + 6.6) % 6.6),
           0.7 + ((s.y + Math.sin(a * 0.7) * 0.35) % 1.6),
           0.6 + ((s.z + Math.sin(a) * 0.5 + 2.8) % 2.8)
         );
@@ -1446,9 +1458,9 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
       },
     });
-    financeOfficer.position.set(4.55, 0.28, 2.95);
+    financeOfficer.position.set(6.65, 0.28, 2.95);
     // Face directly toward the front entrance door (3.0, 0.0) so Finance clearly sees arriving patients!
-    financeOfficer.rotation.y = Math.atan2(3.0 - 4.55, 0.0 - 2.95);
+    financeOfficer.rotation.y = Math.atan2(3.0 - 6.65, 0.0 - 2.95);
     refs.staffGroup.add(financeOfficer);
 
     // 2. Maintenance / Teknisi & Clinical Engineer (1 orang inspecting Utility & HEPA)
@@ -1462,8 +1474,8 @@ export function ClinicViewport3D() {
         metricValue: '1 orang',
         metricLabel: { id: 'Pemeliharaan alat medis dan utilitas', en: 'Medical device and utility maintenance' },
         summary: {
-          id: 'Bertanggung jawab atas kalibrasi alat medis, penggantian filter HEPA ruang udara bersih, uji daya cadangan genset, dan pengelolaan limbah B3',
-          en: 'Responsible for medical equipment calibration, HEPA filter replacement, backup generator testing, and B3 waste handling',
+          id: 'Bertanggung jawab atas kalibrasi alat medis, penggantian filter HEPA ruang tunggu udara bersih, uji daya cadangan genset, dan pengelolaan limbah B3',
+          en: 'Responsible for medical equipment calibration, waiting lounge HEPA filter replacement, backup generator testing, and B3 waste handling',
         },
         details: [
           {
@@ -1474,7 +1486,7 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
       },
     });
-    clinicalEng.position.set(14.35, 0.28, 3.15);
+    clinicalEng.position.set(14.75, 0.28, 2.55);
     refs.staffGroup.add(clinicalEng);
     refs.clinicalEngMesh = clinicalEng;
 
@@ -1538,7 +1550,7 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      n1.position.set(7.6, 0.28, 1.55);
+      n1.position.set(12.0, 0.28, 1.55);
       refs.staffGroup.add(n1);
       refs.escortNurseMesh = n1;
     }
