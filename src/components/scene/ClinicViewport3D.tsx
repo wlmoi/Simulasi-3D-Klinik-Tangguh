@@ -265,7 +265,7 @@ export function ClinicViewport3D() {
     labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
     patientsGroup: THREE.Group;
-    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>;
+    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean }>;
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
     clinicalEngMesh: THREE.Group | null;
@@ -1119,7 +1119,7 @@ export function ClinicViewport3D() {
 
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
-    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>();
+    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean }>();
     scene.add(staffGroup);
     scene.add(patientsGroup);
 
@@ -1242,42 +1242,82 @@ export function ClinicViewport3D() {
         tree.rotation.x = Math.cos(tSec * 0.42 + idx * 0.7) * 0.012;
       });
 
-      // Smooth patient walking interpolation + find actively moving patient for Nurse Escort!
+      // Helper for smooth shortest-arc yaw rotation (prevents awkward 270-degree backward spins!)
+      const lerpAngle = (cur: number, target: number, alpha: number) => {
+        const diff = Math.atan2(Math.sin(target - cur), Math.cos(target - cur));
+        return cur + diff * Math.min(1, alpha);
+      };
+
+      // Smooth patient walking interpolation + find actively moving clinical patient for Nurse Escort (respects Toilet privacy!)
       let escortedX: number | null = null;
       let escortedZ: number | null = null;
       for (const [pid, entry] of refs.patientMeshMap.entries()) {
         const dx = entry.targetX - entry.mesh.position.x;
         const dz = entry.targetZ - entry.mesh.position.z;
         const dist = Math.hypot(dx, dz);
-        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetX, dt * 3.0);
-        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetZ, dt * 3.0);
-        if (dist > 0.06) {
+        // Responsive smooth glide so patients hug doorways & corridor turns cleanly without cutting corners
+        const followRate = Math.min(1, dt * 5.6);
+        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetX, followRate);
+        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetZ, followRate);
+        if (dist > 0.04) {
           const desiredRot = Math.atan2(dx, dz);
-          entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, desiredRot, dt * 5.0);
-          entry.mesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.2 + pid)) * 0.045;
-          if (escortedX === null && entry.mesh.position.z > 2.2 && entry.mesh.position.z < 9.5) {
+          entry.mesh.rotation.y = lerpAngle(entry.mesh.rotation.y, desiredRot, dt * 7.5);
+          entry.mesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.5 + pid)) * 0.036;
+          if (!entry.usingToilet && escortedX === null && entry.mesh.position.z > 2.6 && entry.mesh.position.z < 9.2) {
             escortedX = entry.mesh.position.x;
             escortedZ = entry.mesh.position.z;
           }
         } else {
-          entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, 0.28, dt * 5.0);
+          entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, 0.28, dt * 6.0);
         }
       }
 
-      // Realistic Nurse Escort (Suster 1 picks up & escorts moving patient along corridor to Doctor / Equipment!)
+      // Helper for routing staff cleanly through exact corridor doors (never cutting through partition walls!)
+      const doorXForRoom = (px: number, pz: number) => {
+        if (pz < 5.0) {
+          if (px < 8.5) return 4.25;
+          if (px < 10.5) return 9.5;
+          if (px < 13.5) return 12.0;
+          return 14.75;
+        }
+        if (px < 3.5) return 1.75;
+        if (px < 7.0) return 5.25;
+        if (px < 11.0) return 9.0;
+        if (px < 13.5) return 12.25;
+        return 14.75;
+      };
+
+      // Realistic Nurse Escort (Suster 1 walks cleanly via doors & corridor spine to escort moving patient!)
       if (refs.escortNurseMesh) {
-        const nxTarget = escortedX !== null ? Math.min(14.5, escortedX + 0.55) : 12.0;
+        const nxTarget = escortedX !== null ? Math.min(13.2, escortedX + 0.55) : 12.0;
         const nzTarget = escortedZ !== null ? escortedZ : 1.55;
-        const ndx = nxTarget - refs.escortNurseMesh.position.x;
-        const ndz = nzTarget - refs.escortNurseMesh.position.z;
+        const curNX = refs.escortNurseMesh.position.x;
+        const curNZ = refs.escortNurseMesh.position.z;
+        let stepNX = nxTarget;
+        let stepNZ = nzTarget;
+        const nCrossingWings = (curNZ < 4.2 && nzTarget > 5.8) || (curNZ > 5.8 && nzTarget < 4.2);
+        if (nCrossingWings) {
+          if (Math.abs(curNZ - 5.0) > 0.65) {
+            stepNX = doorXForRoom(curNX, curNZ);
+            stepNZ = 5.0;
+          } else {
+            stepNX = doorXForRoom(nxTarget, nzTarget);
+            stepNZ = 5.0;
+          }
+        } else if (Math.abs(curNX - nxTarget) > 1.8 && (curNZ < 4.2 || curNZ > 5.8)) {
+          stepNX = doorXForRoom(curNX, curNZ);
+          stepNZ = 5.0;
+        }
+        const ndx = stepNX - curNX;
+        const ndz = stepNZ - curNZ;
         const ndist = Math.hypot(ndx, ndz);
-        refs.escortNurseMesh.position.x = THREE.MathUtils.lerp(refs.escortNurseMesh.position.x, nxTarget, dt * 2.4);
-        refs.escortNurseMesh.position.z = THREE.MathUtils.lerp(refs.escortNurseMesh.position.z, nzTarget, dt * 2.4);
-        if (ndist > 0.08) {
-          refs.escortNurseMesh.rotation.y = THREE.MathUtils.lerp(refs.escortNurseMesh.rotation.y, Math.atan2(ndx, ndz), dt * 4.5);
-          refs.escortNurseMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.0)) * 0.04;
+        refs.escortNurseMesh.position.x = THREE.MathUtils.lerp(curNX, stepNX, Math.min(1, dt * 2.8));
+        refs.escortNurseMesh.position.z = THREE.MathUtils.lerp(curNZ, stepNZ, Math.min(1, dt * 2.8));
+        if (ndist > 0.06) {
+          refs.escortNurseMesh.rotation.y = lerpAngle(refs.escortNurseMesh.rotation.y, Math.atan2(ndx, ndz), dt * 6.0);
+          refs.escortNurseMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.0)) * 0.036;
         } else {
-          refs.escortNurseMesh.position.y = THREE.MathUtils.lerp(refs.escortNurseMesh.position.y, 0.28, dt * 4.5);
+          refs.escortNurseMesh.position.y = THREE.MathUtils.lerp(refs.escortNurseMesh.position.y, 0.28, dt * 5.0);
         }
       }
 
@@ -1845,7 +1885,8 @@ export function ClinicViewport3D() {
     });
     pts.forEach((pt) => {
       const existing = refs.patientMeshMap.get(pt.patientId);
-      if (existing && existing.isWaiting === pt.isWaiting) {
+      const isToilet = Boolean(pt.usingToilet);
+      if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
         existing.targetX = pt.x;
         existing.targetZ = pt.z;
         return;
@@ -1853,13 +1894,15 @@ export function ClinicViewport3D() {
       if (existing) {
         refs.patientsGroup.remove(existing.mesh);
       }
-      const shirt = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#0EA5E9';
+      const shirt = isToilet ? '#0D9488' : pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#0EA5E9';
       const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
         hasMask: pt.isRespiratory,
         showRoleTag: showLabels,
-        roleTag: pt.isWaiting
-          ? { label: 'Pasien Antre', bg: '#D97706' }
-          : { label: 'Pasien', bg: pt.isRespiratory ? '#3d4ee8' : '#0284C7' },
+        roleTag: isToilet
+          ? { label: 'Pasien Toilet', bg: '#0D9488' }
+          : pt.isWaiting
+            ? { label: 'Pasien Antre', bg: '#D97706' }
+            : { label: 'Pasien', bg: pt.isRespiratory ? '#3d4ee8' : '#0284C7' },
         inspectData: {
           kind: 'patient',
           id: `patient-${pt.patientId}`,
@@ -1867,18 +1910,30 @@ export function ClinicViewport3D() {
             id: `Pasien Simulasi ${pt.patientId + 1}`,
             en: `Simulated Patient ${pt.patientId + 1}`,
           },
-          metricValue: pt.state.toUpperCase(),
+          metricValue: isToilet ? 'TOILET' : pt.state.toUpperCase(),
           metricLabel: {
-            id: pt.isRespiratory ? 'Keluhan pernapasan sintetis' : 'Kunjungan rawat jalan umum',
-            en: pt.isRespiratory ? 'Synthetic respiratory case' : 'General outpatient visit',
+            id: isToilet
+              ? 'Menggunakan Toilet Aksesibel di koridor utama'
+              : pt.isRespiratory
+                ? 'Keluhan pernapasan sintetis'
+                : 'Kunjungan rawat jalan umum',
+            en: isToilet
+              ? 'Using corridor-accessible toilet'
+              : pt.isRespiratory
+                ? 'Synthetic respiratory case'
+                : 'General outpatient visit',
           },
           summary: {
-            id: pt.isWaiting
-              ? 'Sedang menunggu ketersediaan tenaga kesehatan atau ruang layanan'
-              : 'Sedang menjalani tahap pelayanan klinis sesuai jalur simulasi',
-            en: pt.isWaiting
-              ? 'Currently waiting for healthcare staff or room availability'
-              : 'Currently progressing through structured clinical service pathway',
+            id: isToilet
+              ? 'Pasien berjalan mandiri melewati koridor utama menuju Toilet Aksesibel yang mudah dijangkau lalu kembali ke ruang layanan'
+              : pt.isWaiting
+                ? 'Sedang menunggu ketersediaan tenaga kesehatan atau ruang layanan'
+                : 'Sedang menjalani tahap pelayanan klinis sesuai jalur simulasi',
+            en: isToilet
+              ? 'Patient walks cleanly along the central corridor to the Accessible Toilet and returns to care flow'
+              : pt.isWaiting
+                ? 'Currently waiting for healthcare staff or room availability'
+                : 'Currently progressing through structured clinical service pathway',
           },
           details: [
             {
@@ -1899,7 +1954,13 @@ export function ClinicViewport3D() {
         actor.add(halo);
       }
       refs.patientsGroup.add(actor);
-      refs.patientMeshMap.set(pt.patientId, { mesh: actor, targetX: pt.x, targetZ: pt.z, isWaiting: pt.isWaiting });
+      refs.patientMeshMap.set(pt.patientId, {
+        mesh: actor,
+        targetX: pt.x,
+        targetZ: pt.z,
+        isWaiting: pt.isWaiting,
+        usingToilet: isToilet,
+      });
     });
   }, [simResult, simTimeMin, showLabels]);
 

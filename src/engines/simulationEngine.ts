@@ -266,13 +266,48 @@ export interface PatientVisualSnapshot {
   z: number;
   isRespiratory: boolean;
   isWaiting: boolean;
+  usingToilet?: boolean;
   queueSlot?: number;
 }
 
-function interpolatePolyline(points: Array<[number, number]>, t: number): [number, number] {
+/**
+ * Light corner-fillet smoothing (keeps exact start, end, and doorway clearance while rounding sharp 90-deg turns)
+ */
+function smoothCorners(points: Array<[number, number]>): Array<[number, number]> {
+  if (points.length <= 2) return points;
+  const out: Array<[number, number]> = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+    const d1 = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
+    const d2 = Math.hypot(next[0] - curr[0], next[1] - curr[1]);
+    const r = Math.min(0.32, d1 * 0.25, d2 * 0.25);
+    if (r > 0.04) {
+      out.push([
+        curr[0] - ((curr[0] - prev[0]) / d1) * r,
+        curr[1] - ((curr[1] - prev[1]) / d1) * r,
+      ]);
+      out.push([
+        curr[0] + ((next[0] - curr[0]) / d2) * r,
+        curr[1] + ((next[1] - curr[1]) / d2) * r,
+      ]);
+    } else {
+      out.push(curr);
+    }
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+function interpolatePolyline(rawPoints: Array<[number, number]>, rawT: number): [number, number] {
+  const points = smoothCorners(rawPoints);
   if (points.length === 0) return [3.0, 1.5];
-  if (points.length === 1 || t <= 0) return points[0];
-  if (t >= 1) return points[points.length - 1];
+  if (points.length === 1 || rawT <= 0) return points[0];
+  if (rawT >= 1) return points[points.length - 1];
+
+  // Smoothstep ease-in-out for natural human acceleration & deceleration
+  const t = rawT * rawT * (3 - 2 * rawT);
 
   const segLens: number[] = [];
   let totalLen = 0;
@@ -300,22 +335,31 @@ function interpolatePolyline(points: Array<[number, number]>, t: number): [numbe
 function getUnobstructedRoomSpot(
   roomId: string,
   state: PatientState,
-  isRespiratory: boolean,
+  _isRespiratory: boolean,
   waitSlot: number
 ): [number, number] {
   if (roomId === 'entry') return [3.0, -3.4];
   if (roomId === 'exit') {
     return state === 'referral' ? [9.0, 10.9] : [3.0, -3.2];
   }
+  if (roomId === 'wc') return [9.5, 1.65];
   if (state === 'registration') {
     // Stand neatly in front of the Reception & Finance Counter (counter at x=6.65, z=2.25 facing entrance door)
     return [6.55, 1.45];
   }
   if (state === 'waiting') {
-    // Expanded integrated HEPA Clean Air Waiting Lounge (x: 0..8.5, z: 0..4)
-    const seatCol = waitSlot % 4;
-    const seatRow = Math.floor(waitSlot / 4) % 2;
-    return [0.95 + seatCol * 1.15, seatRow === 0 ? 1.52 : 2.78];
+    // Expanded integrated HEPA Clean Air Waiting Lounge (x: 0..8.5, z: 0..4) — neat seating positions
+    const spots: Array<[number, number]> = [
+      [1.05, 1.55],
+      [1.85, 1.55],
+      [2.65, 1.55],
+      [4.25, 1.85],
+      [1.05, 2.82],
+      [1.85, 2.82],
+      [2.65, 2.82],
+      [4.45, 2.82],
+    ];
+    return spots[waitSlot % spots.length];
   }
   if (roomId === 'triage') return [11.45, 2.35];
   if (roomId === 'consult1') return [1.15, 8.05];
@@ -334,42 +378,55 @@ function buildWalkablePath(
 ): Array<[number, number]> {
   // Entering from outside through the front glass door (3.0, 0.0) into Reception
   if (fromRoomId === 'entry' && toRoomId === 'wait') {
-    return [fromPt, [3.0, -0.8], [3.0, 0.55], toPt];
+    return [fromPt, [3.0, -0.8], [3.0, 0.65], [4.95, 1.15], toPt];
   }
-  // Exiting cleanly back through the main corridor and front glass door (or ambulance rear exit for referrals)
+  // Exiting cleanly back through the main corridor and real wait corridor door (4.25, 4.0) -> front glass door (3.0, 0.0)
   if (toRoomId === 'exit') {
     const fromRoom = getRoomById(fromRoomId);
-    const fromDoor: [number, number] = fromRoom ? fromRoom.door : [3.0, 4.0];
+    const fromDoor: [number, number] = fromRoom ? fromRoom.door : [4.25, 4.0];
     if (nextState === 'referral') {
-      return [fromPt, fromDoor, [9.0, 5.0], [9.0, 6.0], [9.0, 9.6], toPt];
+      return [fromPt, fromDoor, [fromDoor[0], 5.0], [9.0, 5.0], [9.0, 6.0], [9.0, 9.6], toPt];
     }
     if (fromRoomId === 'wait') {
-      return [fromPt, [3.0, 0.8], [3.0, -0.8], toPt];
+      return [fromPt, [3.15, 1.35], [3.0, 0.55], [3.0, -0.8], toPt];
     }
-    return [fromPt, fromDoor, [fromDoor[0], 5.0], [3.0, 5.0], [3.0, 4.0], [3.0, 0.5], [3.0, -0.8], toPt];
+    return [
+      fromPt,
+      fromDoor,
+      [fromDoor[0], 5.0],
+      [4.25, 5.0],
+      [4.25, 4.0],
+      [3.35, 3.1],
+      [3.05, 1.2],
+      [3.0, -0.8],
+      toPt,
+    ];
   }
-  // Moving within the same room (e.g., registration counter -> waiting bench)
+  // Moving within the same room (e.g., registration counter -> waiting bench) cleanly around furniture
   if (fromRoomId === toRoomId) {
-    return [fromPt, [3.1, 1.75], toPt];
+    return [fromPt, [4.85, 1.35], [3.35, 1.65], toPt];
   }
   // Standard room-to-room movement strictly via doors and central corridor spine (z = 5.0)
   const fromRoom = getRoomById(fromRoomId);
   const toRoom = getRoomById(toRoomId);
-  const fromDoor: [number, number] = fromRoom ? fromRoom.door : [3.0, 4.0];
-  const toDoor: [number, number] = toRoom ? toRoom.door : [3.0, 4.0];
-  return [
-    fromPt,
-    fromDoor,
-    [fromDoor[0], 5.0],
-    [toDoor[0], 5.0],
-    toDoor,
-    toPt,
-  ];
+  const fromDoor: [number, number] = fromRoom ? fromRoom.door : [4.25, 4.0];
+  const toDoor: [number, number] = toRoom ? toRoom.door : [4.25, 4.0];
+  const pts: Array<[number, number]> = [fromPt];
+  // Avoid clipping the waiting lounge sofa when heading to the wait corridor door (4.25, 4.0)
+  if (fromRoomId === 'wait' && fromPt[0] > 5.4) {
+    pts.push([5.15, 1.35], [4.25, 3.25]);
+  }
+  pts.push(fromDoor, [fromDoor[0], 5.0], [toDoor[0], 5.0], toDoor);
+  if (toRoomId === 'wait' && toPt[0] > 5.4) {
+    pts.push([4.25, 3.25], [5.15, 1.35]);
+  }
+  pts.push(toPt);
+  return pts;
 }
 
 /**
- * Returns deterministic walkable positions for all active patients at simulation time t (minutes).
- * Strictly follows door thresholds and central corridor spine (z = 5.0) so patients never walk through walls or furniture.
+ * Returns deterministic, corner-smoothed walkable positions for all active patients at simulation time t (minutes).
+ * Strictly follows door thresholds and central corridor spine (z = 5.0), including realistic visits to Accessible Toilet (wc).
  */
 export function getPatientPositionsAtTime(
   result: SimulationResult,
@@ -382,7 +439,7 @@ export function getPatientPositionsAtTime(
     if (timeMin < p.arrivalMin) continue;
     const lastStep = p.steps[p.steps.length - 1];
     if (!lastStep) continue;
-    if (p.finalOutcome !== 'unserved' && timeMin > p.endMin + 2.5) continue;
+    if (p.finalOutcome !== 'unserved' && timeMin > p.endMin + 3.2) continue;
 
     const stepIdx = p.steps.findIndex((s) => timeMin >= s.startMin && timeMin < s.endMin);
     const step = stepIdx >= 0 ? p.steps[stepIdx] : lastStep;
@@ -398,11 +455,81 @@ export function getPatientPositionsAtTime(
 
     let x = targetPt[0];
     let z = targetPt[1];
+    let effectiveRoomId = step.roomId;
+    let usingToilet = false;
 
-    if (prevStep && (prevStep.roomId !== step.roomId || prevStep.state !== step.state)) {
-      const elapsed = timeMin - step.startMin;
-      const stepDur = Math.max(0.5, step.endMin - step.startMin);
-      const transitDuration = Math.min(2.2, Math.max(0.8, stepDur * 0.45));
+    // Realistic Accessible Toilet (wc) visit for ~1 in 3 patients (p.id % 3 === 0) during waiting or right before exiting!
+    const wantsToiletVisit = p.id % 3 === 0;
+    const stepDur = Math.max(0.5, step.endMin - step.startMin);
+    const elapsed = timeMin - step.startMin;
+
+    if (wantsToiletVisit && step.state === 'waiting' && stepDur >= 3.2) {
+      // Detour during the middle of waiting: leave wait -> corridor -> wc [9.5, 4.0] -> toilet -> wash hands -> return to wait
+      const wcStart = 1.0;
+      const wcEnd = Math.min(stepDur - 0.6, wcStart + 4.4);
+      if (elapsed >= wcStart && elapsed <= wcEnd) {
+        usingToilet = true;
+        effectiveRoomId = 'wc';
+        const wcProg = (elapsed - wcStart) / Math.max(0.5, wcEnd - wcStart);
+        if (wcProg < 0.34) {
+          const pos = interpolatePolyline(
+            [targetPt, [4.25, 3.25], [4.25, 4.0], [4.25, 5.0], [9.5, 5.0], [9.5, 4.0], [9.5, 1.65]],
+            wcProg / 0.34
+          );
+          x = pos[0];
+          z = pos[1];
+        } else if (wcProg < 0.56) {
+          x = 9.5;
+          z = 1.65;
+        } else if (wcProg < 0.68) {
+          // Wash hands at accessible sink (x=9.15, z=2.2)
+          const pos = interpolatePolyline([[9.5, 1.65], [9.2, 2.2]], (wcProg - 0.56) / 0.12);
+          x = pos[0];
+          z = pos[1];
+        } else {
+          const pos = interpolatePolyline(
+            [[9.2, 2.2], [9.5, 4.0], [9.5, 5.0], [4.25, 5.0], [4.25, 4.0], [4.25, 3.25], targetPt],
+            (wcProg - 0.68) / 0.32
+          );
+          x = pos[0];
+          z = pos[1];
+        }
+      }
+    } else if (wantsToiletVisit && step.state === 'completion' && p.finalOutcome === 'completion') {
+      // Quick toilet stop right after consultation/treatment before walking out the front door
+      const exitElapsed = timeMin - step.startMin;
+      if (exitElapsed >= 0 && exitElapsed <= 3.0) {
+        usingToilet = true;
+        effectiveRoomId = 'wc';
+        const fromRoom = prevStep ? getRoomById(prevStep.roomId) : null;
+        const fromDoor: [number, number] = fromRoom ? fromRoom.door : [4.25, 4.0];
+        const fromPt: [number, number] = prevStep
+          ? getUnobstructedRoomSpot(prevStep.roomId, prevStep.state, p.isRespiratory, 0)
+          : [4.25, 5.0];
+        const wcProg = exitElapsed / 3.0;
+        if (wcProg < 0.36) {
+          const pos = interpolatePolyline(
+            [fromPt, fromDoor, [fromDoor[0], 5.0], [9.5, 5.0], [9.5, 4.0], [9.5, 1.65]],
+            wcProg / 0.36
+          );
+          x = pos[0];
+          z = pos[1];
+        } else if (wcProg < 0.58) {
+          x = 9.5;
+          z = 1.65;
+        } else {
+          const pos = interpolatePolyline(
+            [[9.5, 1.65], [9.2, 2.2], [9.5, 4.0], [9.5, 5.0], [4.25, 5.0], [4.25, 4.0], [3.2, 2.8], [3.0, 0.4], [3.0, -3.2]],
+            (wcProg - 0.58) / 0.42
+          );
+          x = pos[0];
+          z = pos[1];
+        }
+      }
+    }
+
+    if (!usingToilet && prevStep && (prevStep.roomId !== step.roomId || prevStep.state !== step.state)) {
+      const transitDuration = Math.min(3.2, Math.max(1.25, stepDur * 0.52));
       if (elapsed < transitDuration) {
         const u = Math.max(0, Math.min(1, elapsed / transitDuration));
         const fromPt = getUnobstructedRoomSpot(
@@ -427,12 +554,13 @@ export function getPatientPositionsAtTime(
     snapshots.push({
       patientId: p.id,
       state: step.state,
-      roomId: step.roomId,
+      roomId: effectiveRoomId,
       x,
       z,
       isRespiratory: p.isRespiratory,
-      isWaiting: step.state === 'waiting',
-      queueSlot: step.state === 'waiting' ? assignedWaitSlot : undefined,
+      isWaiting: step.state === 'waiting' && !usingToilet,
+      usingToilet,
+      queueSlot: step.state === 'waiting' && !usingToilet ? assignedWaitSlot : undefined,
     });
   }
 
