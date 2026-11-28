@@ -70,16 +70,15 @@ async function fetchFromTTSMaker(text: string, lang: 'id' | 'en', token: string)
 async function fetchClearIndonesianFallback(text: string, lang: 'id' | 'en'): Promise<Uint8Array | null> {
   try {
     const tl = lang === 'id' ? 'id' : 'en';
-    const chunks = splitTextForChunks(text, 170);
+    const chunks = splitTextForChunks(text, 160);
     const buffers: Uint8Array[] = [];
     let totalLen = 0;
 
     for (const chunk of chunks) {
-      const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(chunk)}`;
+      const url = `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${tl}&q=${encodeURIComponent(chunk)}`;
       const res = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        },
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        cache: 'no-store',
       });
       if (!res.ok) return null;
       const arr = new Uint8Array(await res.arrayBuffer());
