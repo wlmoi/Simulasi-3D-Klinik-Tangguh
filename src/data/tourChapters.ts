@@ -194,7 +194,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       id: 'Enam kategori kelayakan akademik merangkum lokasi, layanan, teknologi, sumber daya manusia, regulasi, dan ekonomi. Pahami klinik sebelum dibangun, lalu lanjutkan eksplorasi mandiri untuk menguji berbagai skenario.',
       en: 'Six academic feasibility categories summarize location, services, technology, staffing, regulations, and economics. Understand the clinic before it is built, then explore freely to test any operating condition.',
     },
-    metricValue: '579',
+    metricValue: '304',
     metricLabel: { id: 'Titik impas kunjungan per bulan', en: 'Break even visits per month' },
     assumptionBadge: { id: 'Asumsi finansial ilustratif', en: 'Illustrative financial assumptions' },
   },

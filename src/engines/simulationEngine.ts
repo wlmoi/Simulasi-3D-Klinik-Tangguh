@@ -23,10 +23,10 @@ export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
   roomVolumeM3: 48,
   airExchangeAch: 0.5,
   nominalCadrAch: 3.0,
-  operatingDaysPerMonth: 26,
-  revenuePerVisitIdr: 120000,
-  variableCostPerVisitIdr: 25000,
-  fixedMonthlyCostIdr: 55000000,
+  operatingDaysPerMonth: 20,
+  revenuePerVisitIdr: 225000,
+  variableCostPerVisitIdr: 100000,
+  fixedMonthlyCostIdr: 38000000,
   initialCapexIdr: 650000000,
 };
 

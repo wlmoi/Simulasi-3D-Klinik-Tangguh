@@ -135,6 +135,7 @@ function createArticulatedHuman(
     hasMask?: boolean;
     hasHelmet?: boolean;
     roleTag?: { label: string; bg: string; text?: string };
+    showRoleTag?: boolean;
     inspectData?: InspectableObject;
   }
 ) {
@@ -208,7 +209,10 @@ function createArticulatedHuman(
   }
 
   if (options?.roleTag) {
-    group.add(createMiniRoleTag(options.roleTag.label, options.roleTag.bg, options.roleTag.text));
+    const tagSprite = createMiniRoleTag(options.roleTag.label, options.roleTag.bg, options.roleTag.text);
+    tagSprite.userData.isRoleTag = true;
+    tagSprite.visible = Boolean(options.showRoleTag);
+    group.add(tagSprite);
   }
 
   if (options?.inspectData) {
@@ -222,7 +226,7 @@ function createArticulatedHuman(
 export function ClinicViewport3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
-  const [showLabels, setShowLabels] = useState(true);
+  const [showLabels, setShowLabels] = useState(false);
 
   const language = useSimulatorStore((s) => s.language);
   const viewingMode = useSimulatorStore((s) => s.viewingMode);
@@ -1061,11 +1065,20 @@ export function ClinicViewport3D() {
     refs.animatingCam = true;
   }, [viewingMode, cameraResetNonce]);
 
-  // Sync labels visibility
+  // Sync room labels AND all character role tags (Dokter, Suster, Teknisi CE, Keuangan, Pasien)
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
     refs.labelsGroup.visible = showLabels && viewingMode !== 'exterior' && viewingMode !== 'walkthrough';
+    const syncTags = (grp: THREE.Group) => {
+      grp.traverse((obj) => {
+        if (obj.userData?.isRoleTag) {
+          obj.visible = showLabels;
+        }
+      });
+    };
+    syncTags(refs.staffGroup);
+    syncTags(refs.patientsGroup);
   }, [showLabels, viewingMode]);
 
   // Sync Haze, Room/Equipment Highlights, Conduits, Staff & Live Patients
@@ -1143,8 +1156,8 @@ export function ClinicViewport3D() {
         },
         details: [
           {
-            id: 'Memantau pencapaian titik impas operasional 579 kunjungan selesai per bulan pada asumsi awal',
-            en: 'Tracks monthly operating break even of 579 completed visits under initial assumptions',
+            id: 'Memantau pencapaian titik impas operasional 304 kunjungan selesai per bulan pada asumsi awal',
+            en: 'Tracks monthly operating break even of 304 completed visits under initial assumptions',
           },
         ],
         evidence: 'planning_assumption',
@@ -1331,7 +1344,26 @@ export function ClinicViewport3D() {
       refs.patientsGroup.add(actor);
       refs.patientMeshMap.set(pt.patientId, { mesh: actor, targetX: pt.x, targetZ: pt.z, isWaiting: pt.isWaiting });
     });
-  }, [simParams, simResult, simTimeMin, activeEngineeringLayer, selectedObject]);
+    // Ensure newly spawned staff and patients obey current showLabels toggle (default hidden)
+    const syncNewTags = (grp: THREE.Group) => {
+      grp.traverse((obj) => {
+        if (obj.userData?.isRoleTag) {
+          obj.visible = showLabels;
+        }
+      });
+    };
+    syncNewTags(refs.staffGroup);
+    syncNewTags(refs.patientsGroup);
+  }, [simParams, simResult, simTimeMin, activeEngineeringLayer, selectedObject, showLabels]);
+
+  const activePatientsNow = useMemo(
+    () => getPatientPositionsAtTime(simResult, simTimeMin),
+    [simResult, simTimeMin]
+  );
+  const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
+  const activeCareCount = activePatientsNow.length - waitingNowCount;
+  const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 2; // Doctors + Nurses + 1 Engineer + 1 Finance
+  const totalPeopleAround = activeStaffCount + activePatientsNow.length;
 
   if (viewingMode === 'floorplan') {
     return (
@@ -1369,19 +1401,24 @@ export function ClinicViewport3D() {
         <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       )}
 
-      {/* Crisp 3D Role & Character Legend (Top-Left) */}
+      {/* Crisp 3D Role Legend & Live Total People Counter (Top-Left) */}
       {!tourActive && (
-        <div className="pointer-events-none absolute top-14 left-4 z-10 rounded-lg bg-[#0B1724] border border-[#025aab] px-3 py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5">
-          <p className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
-            {language === 'id' ? 'Peran Karakter 3D' : '3D Character Roles'}
-          </p>
+        <div className="pointer-events-none absolute top-14 left-4 z-10 rounded-lg bg-[#0B1724] border border-[#025aab] px-3 py-2.5 text-[11px] text-slate-200 shadow-xl space-y-2">
+          <div className="flex items-center justify-between gap-4 border-b border-slate-800 pb-1.5">
+            <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
+              {language === 'id' ? 'Total di Area Klinik' : 'Total Around Clinic'}
+            </span>
+            <span className="rounded bg-[#3d4ee8] px-2 py-0.5 text-xs font-bold text-white">
+              {totalPeopleAround} {language === 'id' ? 'orang' : 'people'}
+            </span>
+          </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1">
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
           </div>
         </div>
       )}
@@ -1444,12 +1481,13 @@ function ViewingModeToolbar({
       <button
         type="button"
         onClick={onToggleLabels}
-        title="Label Ruang 3D"
-        className={`ml-1 p-1.5 rounded transition-colors ${
-          showLabels ? 'bg-[#025aab] text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+        title="Tampilkan atau Sembunyikan Label 3D"
+        className={`ml-1 flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-colors ${
+          showLabels ? 'bg-[#025aab] text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
         }`}
       >
         <Tag className="w-3.5 h-3.5" />
+        <span>Label</span>
       </button>
       <button
         type="button"

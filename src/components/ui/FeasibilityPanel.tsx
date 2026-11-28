@@ -187,31 +187,31 @@ export function FeasibilityPanel() {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={() => applyBusinessCase(25, 120000)}
+                onClick={() => applyBusinessCase(25, 225000)}
                 className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
-                {language === 'id' ? 'Normal 25 pasien (Rp120 rb)' : 'Normal 25 patients (Rp120k)'}
+                {language === 'id' ? 'Normal 25 pasien (Rp225 rb)' : 'Normal 25 patients (Rp225k)'}
               </button>
               <button
                 type="button"
-                onClick={() => applyBusinessCase(32, 120000)}
+                onClick={() => applyBusinessCase(32, 225000)}
                 className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
-                {language === 'id' ? 'Optimal 32 pasien (Rp120 rb)' : 'Optimal 32 patients (Rp120k)'}
+                {language === 'id' ? 'Optimal 32 pasien (Rp225 rb)' : 'Optimal 32 patients (Rp225k)'}
               </button>
               <button
                 type="button"
-                onClick={() => applyBusinessCase(45, 120000)}
+                onClick={() => applyBusinessCase(45, 225000)}
                 className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
                 {language === 'id' ? 'Lonjakan Karhutla 45 pasien' : 'Karhutla Surge 45 patients'}
               </button>
               <button
                 type="button"
-                onClick={() => applyBusinessCase(25, 90000)}
+                onClick={() => applyBusinessCase(25, 175000)}
                 className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
-                {language === 'id' ? 'Tarif Terjangkau (Rp90 rb)' : 'Subsidized Tariff (Rp90k)'}
+                {language === 'id' ? 'Tarif Terjangkau (Rp175 rb)' : 'Subsidized Tariff (Rp175k)'}
               </button>
             </div>
           </div>
