@@ -131,11 +131,11 @@ export function createClinicTextures(): ClinicTexturePack {
   signCtx.fillRect(58, 44, 26, 86);
   signCtx.fillRect(28, 74, 86, 26);
   signCtx.fillStyle = '#FFFFFF';
-  signCtx.font = 'bold 50px system-ui, -apple-system, sans-serif';
-  signCtx.fillText('KLINIK PRATAMA TANGGUH KARHUTLA', 142, 92);
+  signCtx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+  signCtx.fillText('KLINIK PRATAMA TANGGUH KARHUTLA', 136, 92);
   signCtx.fillStyle = '#DBEAFE';
-  signCtx.font = '600 28px system-ui, -apple-system, sans-serif';
-  signCtx.fillText('DESA PANGKALAN PANDUK  KABUPATEN PELALAWAN  RIAU', 144, 138);
+  signCtx.font = '600 25px system-ui, -apple-system, sans-serif';
+  signCtx.fillText('DESA PANGKALAN PANDUK  KABUPATEN PELALAWAN  RIAU', 138, 138);
   const facadeSign = new THREE.CanvasTexture(signC);
   facadeSign.colorSpace = THREE.SRGBColorSpace;
 

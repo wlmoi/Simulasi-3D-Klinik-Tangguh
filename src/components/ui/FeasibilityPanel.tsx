@@ -101,7 +101,7 @@ export function FeasibilityPanel() {
   };
 
   return (
-    <aside className="fixed top-16 right-4 z-20 w-[410px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724]/96 border border-[#025aab]/80 p-4 text-slate-100 shadow-2xl space-y-4">
+    <aside className="fixed top-16 right-4 z-20 w-[410px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724]/95 border border-[#025aab]/80 p-4 text-slate-100 shadow-2xl space-y-4">
       {/* Header & Clean 2-Tab Switch */}
       <div className="space-y-2.5">
         <div>

@@ -516,12 +516,12 @@ export function buildTropicalRoof(textures: ClinicTexturePack): THREE.Group {
   const gableMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', roughness: 0.78 });
 
   const gableWest = new THREE.Mesh(gableGeo, gableMat);
-  gableWest.position.set(0.22, 3.34, 0);
+  gableWest.position.set(0.24, 3.34, 10.0);
   gableWest.castShadow = true;
   g.add(gableWest);
 
   const gableEast = new THREE.Mesh(gableGeo, gableMat);
-  gableEast.position.set(15.96, 3.34, 0);
+  gableEast.position.set(15.96, 3.34, 10.0);
   gableEast.castShadow = true;
   g.add(gableEast);
 

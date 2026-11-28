@@ -27,7 +27,7 @@ export function TechnologyPanel() {
   const t = UI_TEXT[language];
 
   return (
-    <aside className="fixed top-16 right-4 z-20 w-80 max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724]/94 border border-slate-700/85 p-4 text-slate-100 shadow-2xl space-y-4">
+    <aside className="fixed top-16 right-4 z-20 w-80 max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724]/95 border border-slate-700/85 p-4 text-slate-100 shadow-2xl space-y-4">
       <div className="flex items-center gap-2">
         <Cpu className="w-4 h-4 text-[#6d7bf0]" />
         <h3 className="text-sm font-bold text-slate-50">{t.nav.teknologi}</h3>
