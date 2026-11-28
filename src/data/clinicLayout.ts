@@ -110,15 +110,15 @@ export const CLINIC_ROOMS: RoomSpec[] = [
   },
   {
     id: 'utility',
-    name: { id: 'Ruang Utilitas Teknis', en: 'Technical Utility Room' },
-    shortName: { id: 'Utilitas', en: 'Utility' },
+    name: { id: 'Gudang CE, Workshop dan Utilitas', en: 'CE Warehouse, Workshop and Utility' },
+    shortName: { id: 'Workshop CE', en: 'CE Workshop' },
     functionSummary: {
-      id: 'Panel distribusi listrik, sistem daya cadangan, pompa air bersih, dan kendali utilitas gedung',
-      en: 'Electrical distribution panel, backup power transfer, clean water booster, and facility controls',
+      id: 'Gudang suku cadang alat medis, meja kerja perbaikan dan kalibrasi, penampungan scrap komponen bekas, serta panel listrik cadangan',
+      en: 'Medical spare parts warehouse, repair and calibration workbench, decommissioned scrap parts bin, and backup electrical panel',
     },
     technicalDetails: {
-      id: 'Luas kotor 10 m persegi menghubungkan panel distribusi utama, transfer genset cadangan, dan pemantauan utilitas oleh Teknisi Clinical Engineer',
-      en: 'Gross area 10 sq m housing main distribution panel, backup transfer switch, and utility monitoring by the Clinical Engineer',
+      id: 'Luas kotor 10 m persegi berisi rak gudang spare parts filter HEPA dan regulator oksigen, meja kerja kalibrasi Teknisi CE, wadah scrap komponen bekas, serta panel distribusi utama',
+      en: 'Gross area 10 sq m housing spare parts shelving for HEPA filters and oxygen regulators, CE calibration workbench, scrap components bin, and main distribution panel',
     },
     zone: 'utility',
     x: 13.5,
@@ -133,8 +133,8 @@ export const CLINIC_ROOMS: RoomSpec[] = [
     staffCapacity: 1,
     patientCapacity: 0,
     regulationNote: {
-      id: 'Proteksi kebakaran, ventilasi ruang panel, dan keselamatan listrik memerlukan kajian teknik profesional',
-      en: 'Fire protection, panel ventilation, and electrical safety require professional engineering review',
+      id: 'Pemisahan suku cadang layak pakai, komponen scrap terkarantina, dan keselamatan panel listrik mendukung keandalan alat medis',
+      en: 'Segregation of usable spare parts, quarantined scrap components, and electrical panel safety supports medical device reliability',
     },
   },
   {

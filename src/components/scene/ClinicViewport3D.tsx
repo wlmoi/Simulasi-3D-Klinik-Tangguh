@@ -848,6 +848,97 @@ export function ClinicViewport3D() {
     addStyledBox(furnGroup, 0.82, 0.68, 0.82, 14.3, yFloor + 0.34, 9.1, '#3d4ee8', { roughness: 0.7 });
     addStyledBox(furnGroup, 1.15, 1.65, 0.06, 14.3, yFloor + 0.82, 8.25, '#CBD5E1');
 
+    // 8. CLINICAL ENGINEERING (CE) WAREHOUSE, CALIBRATION WORKBENCH & SCRAP STATION (x: 13.5..16.0, z: 0..4)
+    const ceWorkshopInspect: InspectableObject = {
+      kind: 'equipment',
+      id: 'ce-workshop-bench',
+      title: { id: 'Meja Kerja, Kalibrasi dan Gudang Suku Cadang CE', en: 'CE Calibration Workbench and Spare Parts Warehouse' },
+      metricValue: '10 m² CE',
+      metricLabel: { id: 'Perbaikan, kalibrasi, suku cadang, dan scrap', en: 'Repair, calibration, spare parts, and scrap' },
+      summary: {
+        id: 'Pusat kerja Teknisi Clinical Engineer berisi meja kalibrasi analyzer listrik medis, rak gudang suku cadang filter HEPA serta regulator oksigen, dan wadah terpisah untuk scrap komponen bekas',
+        en: 'Clinical Engineer hub featuring medical electrical safety calibration bench, spare parts warehouse rack for HEPA filters and oxygen regulators, and dedicated scrap parts bin',
+      },
+      details: [
+        {
+          id: 'Teknisi CE melakukan inspeksi berkala ke Ruang Tindakan, HEPA Ruang Tunggu, dan Autoklaf Sterilisasi',
+          en: 'Clinical Engineer performs scheduled rounds to Treatment Room, Waiting HEPA, and Sterilization Autoclave',
+        },
+        {
+          id: 'Komponen rusak dan filter bekas dipisahkan ke wadah scrap agar tidak tercampur dengan suku cadang baru',
+          en: 'Retired parts and spent filters are segregated into the scrap bin away from usable spare stock',
+        },
+      ],
+      evidence: 'planning_assumption',
+      focusPosition: [14.75, 1.0, 2.0],
+    };
+
+    // 8a. Industrial CE Calibration & Fabrication Workbench along West Partition (x = 13.98, z = 1.65)
+    addStyledBox(furnGroup, 0.68, 0.07, 1.72, 13.98, yFloor + 0.84, 1.65, '#B45309', { roughness: 0.55, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.62, 0.04, 1.62, 13.98, yFloor + 0.24, 1.65, '#334155', { metalness: 0.6, inspectData: ceWorkshopInspect });
+    [0.88, 2.42].forEach((lz) => {
+      [13.68, 14.28].forEach((lx) => {
+        addStyledBox(furnGroup, 0.06, 0.84, 0.06, lx, yFloor + 0.42, lz, '#1E293B', { metalness: 0.7, inspectData: ceWorkshopInspect });
+      });
+    });
+    // ESD Blue Repair Mat + Oscilloscope / Electrical Safety Analyzer + Red Steel Toolbox on Workbench
+    addStyledBox(furnGroup, 0.48, 0.015, 0.72, 14.0, yFloor + 0.885, 1.45, '#1D4ED8', { roughness: 0.7, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.26, 0.24, 0.34, 13.84, yFloor + 0.99, 1.15, '#0F172A', { roughness: 0.35, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.02, 0.16, 0.22, 13.98, yFloor + 1.0, 1.15, '#22C55E', {
+      emissive: '#22C55E',
+      emissiveIntensity: 0.65,
+      inspectData: ceWorkshopInspect,
+    });
+    // Red CE Mechanics Toolbox with chrome handle
+    addStyledBox(furnGroup, 0.34, 0.24, 0.46, 13.98, yFloor + 0.99, 2.15, '#DC2626', { roughness: 0.35, metalness: 0.3, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.05, 0.05, 0.24, 13.98, yFloor + 1.13, 2.15, '#CBD5E1', { metalness: 0.85, inspectData: ceWorkshopInspect });
+    // Wall-mounted Tool Pegboard on West Partition (x = 13.6)
+    addStyledBox(furnGroup, 0.04, 0.65, 1.35, 13.6, yFloor + 1.45, 1.65, '#334155', { roughness: 0.6, inspectData: ceWorkshopInspect });
+    [1.2, 1.45, 1.75, 2.05].forEach((tz, idx) => {
+      addStyledBox(furnGroup, 0.03, 0.26 + (idx % 2) * 0.08, 0.06, 13.63, yFloor + 1.45, tz, idx === 1 ? '#F59E0B' : '#CBD5E1', {
+        metalness: 0.75,
+        inspectData: ceWorkshopInspect,
+      });
+    });
+
+    // 8b. Multi-Tier CE Spare Parts Warehouse Rack along East Wall (x = 15.54, z = 2.45)
+    [1.58, 3.32].forEach((rz) => {
+      [15.3, 15.78].forEach((rx) => {
+        addStyledBox(furnGroup, 0.055, 2.05, 0.055, rx, yFloor + 1.025, rz, '#F59E0B', { metalness: 0.55, roughness: 0.4, inspectData: ceWorkshopInspect });
+      });
+    });
+    [0.35, 0.9, 1.45, 1.98].forEach((sy, tier) => {
+      addStyledBox(furnGroup, 0.5, 0.04, 1.76, 15.54, yFloor + sy, 2.45, '#475569', { metalness: 0.65, inspectData: ceWorkshopInspect });
+      if (tier === 0) {
+        // Heavy Spare HEPA Filter Cartons & Tool Crates on bottom shelf
+        addStyledBox(furnGroup, 0.38, 0.36, 0.48, 15.54, yFloor + sy + 0.2, 1.92, '#F8FAFC', { roughness: 0.6, inspectData: ceWorkshopInspect });
+        addStyledBox(furnGroup, 0.39, 0.08, 0.48, 15.54, yFloor + sy + 0.28, 1.92, '#3d4ee8', { inspectData: ceWorkshopInspect });
+        addStyledBox(furnGroup, 0.38, 0.34, 0.52, 15.54, yFloor + sy + 0.19, 2.52, '#D97706', { roughness: 0.55, inspectData: ceWorkshopInspect });
+        addStyledBox(furnGroup, 0.36, 0.32, 0.44, 15.54, yFloor + sy + 0.18, 3.06, '#025aab', { roughness: 0.5, inspectData: ceWorkshopInspect });
+      } else if (tier === 1) {
+        // Color-coded Spare Parts Organizer Bins (fuses, valves, O2 fittings, sensors)
+        [1.82, 2.24, 2.66, 3.08].forEach((bz, bIdx) => {
+          addStyledBox(furnGroup, 0.36, 0.24, 0.34, 15.54, yFloor + sy + 0.14, bz, bIdx % 2 === 0 ? '#025aab' : '#3d4ee8', {
+            roughness: 0.45,
+            inspectData: ceWorkshopInspect,
+          });
+        });
+      } else if (tier === 2) {
+        // Replacement HEPA Boxes & Calibration Weight Case
+        addStyledBox(furnGroup, 0.36, 0.3, 0.52, 15.54, yFloor + sy + 0.17, 1.98, '#E2E8F0', { roughness: 0.5, inspectData: ceWorkshopInspect });
+        addStyledBox(furnGroup, 0.36, 0.26, 0.44, 15.54, yFloor + sy + 0.15, 2.58, '#1E293B', { metalness: 0.4, inspectData: ceWorkshopInspect });
+        addStyledBox(furnGroup, 0.36, 0.3, 0.42, 15.54, yFloor + sy + 0.17, 3.08, '#F8FAFC', { roughness: 0.5, inspectData: ceWorkshopInspect });
+      }
+    });
+
+    // 8c. Dedicated Scrap & Decommissioned Components Quarantine Bin (North-East Corner x = 15.42, z = 0.82)
+    addStyledBox(furnGroup, 0.58, 0.68, 0.58, 15.42, yFloor + 0.34, 0.82, '#1E293B', { metalness: 0.5, roughness: 0.5, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.6, 0.1, 0.6, 15.42, yFloor + 0.64, 0.82, '#F59E0B', { roughness: 0.4, inspectData: ceWorkshopInspect });
+    // Visible retired scrap parts inside bin (spent gray filter + metal pipe + coiled scrap cable)
+    addStyledBox(furnGroup, 0.26, 0.22, 0.28, 15.36, yFloor + 0.72, 0.78, '#64748B', { rotZ: 0.22, roughness: 0.85, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.08, 0.34, 0.08, 15.52, yFloor + 0.78, 0.9, '#94A3B8', { rotZ: -0.32, metalness: 0.8, inspectData: ceWorkshopInspect });
+    addStyledBox(furnGroup, 0.22, 0.14, 0.2, 15.48, yFloor + 0.71, 0.72, '#0F172A', { rotX: 0.25, roughness: 0.7, inspectData: ceWorkshopInspect });
+
     // === SELECTABLE HIGH-DETAIL MEDICAL & ENGINEERING INFRASTRUCTURE ===
     const equipMaterialMap = new Map<string, THREE.MeshStandardMaterial>();
     CLINIC_EQUIPMENT.forEach((eq) => {
@@ -902,12 +993,12 @@ export function ClinicViewport3D() {
         furnGroup.add(group);
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-electrical') {
-        const panel = addStyledBox(furnGroup, 0.72, 1.05, 0.24, 14.8, yFloor + 1.35, 0.32, '#334155', {
+        const panel = addStyledBox(furnGroup, 0.72, 1.05, 0.24, 14.42, yFloor + 1.35, 0.3, '#334155', {
           metalness: 0.45,
           roughness: 0.35,
           inspectData,
         });
-        addStyledBox(furnGroup, 0.56, 0.14, 0.02, 14.8, yFloor + 1.65, 0.45, '#F59E0B');
+        addStyledBox(furnGroup, 0.56, 0.14, 0.02, 14.42, yFloor + 1.65, 0.43, '#F59E0B');
         equipMaterialMap.set(eq.id, panel.material as THREE.MeshStandardMaterial);
       } else if (eq.id === 'eq-pm-sensor') {
         pmDisplay.userData.inspect = inspectData;
@@ -956,6 +1047,7 @@ export function ClinicViewport3D() {
       ['Tunggu & HEPA', '34 m2 Udara Bersih', 4.25, 2.95, 2.0, '#3d4ee8'],
       ['Toilet Aksesibel', 'Akses Koridor', 9.5, 2.95, 2.0, '#475569'],
       ['Ruang Triase', 'Vital & Antropometri', 12.0, 2.95, 2.0, '#025aab'],
+      ['Workshop & Gudang CE', 'Spare Parts & Scrap', 14.75, 2.95, 2.0, '#D97706'],
       ['Konsultasi 1', 'Dokter & Snellen', 1.75, 2.95, 8.0, '#025aab'],
       ['Konsultasi 2', 'Dokter & Snellen', 5.25, 2.95, 8.0, '#025aab'],
       ['Ruang Tindakan', 'Oksigen & IGD', 9.0, 2.95, 8.0, '#DC2626'],
@@ -1168,7 +1260,7 @@ export function ClinicViewport3D() {
       }
 
       // Smart Clinical Engineer (Teknisi CE) Equipment Inspection Patrol
-      // Periodically inspects Utility Panel -> Integrated Waiting HEPA -> Sterilization Autoclave -> Treatment Oxygen (only when rooms are clear!)
+      // Periodically inspects CE Warehouse/Workbench -> Treatment Room (Oxygen & Crash Cart) -> Waiting HEPA -> Sterilization Autoclave!
       if (refs.clinicalEngMesh) {
         let treatOccupied = false;
         let hepaCornerOccupied = false;
@@ -1180,18 +1272,21 @@ export function ClinicViewport3D() {
             hepaCornerOccupied = true;
           }
         }
-        const cyclePhase = Math.floor((tSec / 11) % 4);
+        const cyclePhase = Math.floor((tSec / 8.5) % 4);
         let ceTargetX = 14.75;
-        let ceTargetZ = 2.55;
-        if (cyclePhase === 1 && !hepaCornerOccupied) {
+        let ceTargetZ = 2.45;
+        if (cyclePhase === 1) {
+          // Inspect Ruang Tindakan: Oxygen regulator & Emergency Crash Cart (stands at doorway if patient is on bed)
+          ceTargetX = treatOccupied ? 9.0 : 9.65;
+          ceTargetZ = treatOccupied ? 6.55 : 8.65;
+        } else if (cyclePhase === 2 && !hepaCornerOccupied) {
+          // Inspect Waiting Lounge HEPA H13 & PM2.5 sensor
           ceTargetX = 7.25;
           ceTargetZ = 1.35;
-        } else if (cyclePhase === 2) {
+        } else if (cyclePhase === 3) {
+          // Inspect Sterilization Autoclave
           ceTargetX = 12.25;
           ceTargetZ = 8.45;
-        } else if (cyclePhase === 3 && !treatOccupied) {
-          ceTargetX = 9.75;
-          ceTargetZ = 8.8;
         }
 
         // Route via central corridor spine (z = 5.0) using exact room doors when crossing rooms/wings
@@ -1474,19 +1569,26 @@ export function ClinicViewport3D() {
         metricValue: '1 orang',
         metricLabel: { id: 'Pemeliharaan alat medis dan utilitas', en: 'Medical device and utility maintenance' },
         summary: {
-          id: 'Bertanggung jawab atas kalibrasi alat medis, penggantian filter HEPA ruang tunggu udara bersih, uji daya cadangan genset, dan pengelolaan limbah B3',
-          en: 'Responsible for medical equipment calibration, waiting lounge HEPA filter replacement, backup generator testing, and B3 waste handling',
+          id: 'Mengelola gudang suku cadang, perbaikan dan kalibrasi alat medis, pemilahan scrap komponen bekas, serta inspeksi rutin ke Ruang Tindakan, HEPA Ruang Tunggu, dan Sterilisasi',
+          en: 'Manages spare parts warehouse, medical equipment repair and calibration, scrap parts segregation, and routine inspection rounds to Treatment Room, Waiting HEPA, and Sterilization',
         },
         details: [
           {
-            id: 'Menjaga kontinuitas sistem filtrasi PM2.5 dan pasokan oksigen medis saat skenario tekanan karhutla',
-            en: 'Ensures continuity of PM2.5 filtration and medical oxygen systems during wildfire stress events',
+            id: 'Secara berkala mengecek regulator oksigen, defibrilator crash cart di Ruang Tindakan, filter HEPA, serta genset cadangan',
+            en: 'Periodically inspects oxygen regulators, emergency crash cart in Treatment Room, HEPA filters, and backup generator',
           },
         ],
         evidence: 'planning_assumption',
       },
     });
-    clinicalEng.position.set(14.75, 0.28, 2.55);
+    // Add handheld yellow CE calibration toolcase to Teknisi CE
+    const ceToolCase = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.22, 0.28),
+      new THREE.MeshStandardMaterial({ color: '#F59E0B', roughness: 0.4, metalness: 0.2 })
+    );
+    ceToolCase.position.set(0.28, 0.52, 0.08);
+    clinicalEng.add(ceToolCase);
+    clinicalEng.position.set(14.75, 0.28, 2.45);
     refs.staffGroup.add(clinicalEng);
     refs.clinicalEngMesh = clinicalEng;
 
