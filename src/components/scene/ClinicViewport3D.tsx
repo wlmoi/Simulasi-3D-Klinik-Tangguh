@@ -3,24 +3,42 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { simulateClinic, getPatientPositionsAtTime } from '@/engines/simulationEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
+import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
+import {
+  buildExaminationBed,
+  buildExamLamp,
+  buildDoctorWorkstation,
+  buildClinicalSink,
+  buildHepaPurifierUnit,
+  buildOxygenAndIVSystem,
+  buildVitalSignsStand,
+  buildAutoclaveUnit,
+  buildBackupGenerator,
+  buildWaterTower,
+  buildWasteShelter,
+  buildDetailedAmbulance,
+  buildTropicalRoof,
+  buildTropicalTree,
+} from './clinicGeometryBuilder';
 import { FloorPlanView } from './FloorPlanView';
 import { UI_TEXT } from '@/data/translations';
 import type { ViewingMode, InspectableObject, RoomSpec } from '@/types/clinic';
-import { RotateCcw, Eye } from 'lucide-react';
+import { RotateCcw, Eye, Tag } from 'lucide-react';
 
 const CAMERA_PRESETS: Record<
   ViewingMode,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  exterior: { pos: [-7.5, 11.5, -10.5], target: [8.0, 1.4, 5.0] },
-  cutaway: { pos: [8.0, 16.5, -9.2], target: [8.0, 0.5, 5.0] },
+  exterior: { pos: [-7.0, 10.5, -10.0], target: [8.0, 1.8, 4.8] },
+  cutaway: { pos: [8.0, 16.0, -8.8], target: [8.0, 0.7, 5.0] },
   floorplan: { pos: [8.0, 24.0, 5.01], target: [8.0, 0.0, 5.0] },
-  walkthrough: { pos: [3.0, 1.65, 5.0], target: [9.5, 1.55, 5.0] },
-  exploded: { pos: [-6.5, 13.0, -9.8], target: [8.0, 2.2, 5.0] },
-  engineering: { pos: [21.5, 12.8, -6.5], target: [9.2, 1.2, 5.0] },
+  walkthrough: { pos: [2.8, 1.65, 5.0], target: [9.5, 1.55, 5.0] },
+  exploded: { pos: [-6.2, 12.8, -9.5], target: [8.0, 2.3, 5.0] },
+  engineering: { pos: [21.5, 12.2, -6.0], target: [9.5, 1.3, 5.0] },
 };
 
 const ZONE_COLORS: Record<RoomSpec['zone'], string> = {
@@ -31,7 +49,7 @@ const ZONE_COLORS: Record<RoomSpec['zone'], string> = {
   utility: '#FEF3C7',
 };
 
-function addBox(
+function addStyledBox(
   parent: THREE.Object3D,
   w: number,
   h: number,
@@ -49,22 +67,23 @@ function addBox(
     emissiveIntensity?: number;
     castShadow?: boolean;
     receiveShadow?: boolean;
+    map?: THREE.Texture;
     rotX?: number;
     rotZ?: number;
     inspectData?: InspectableObject;
   }
 ) {
-  const geo = new THREE.BoxGeometry(w, h, d);
   const mat = new THREE.MeshStandardMaterial({
     color,
-    roughness: opts?.roughness ?? 0.72,
-    metalness: opts?.metalness ?? 0.05,
+    roughness: opts?.roughness ?? 0.65,
+    metalness: opts?.metalness ?? 0.08,
     opacity: opts?.opacity ?? 1,
     transparent: opts?.transparent ?? false,
+    map: opts?.map ?? null,
     emissive: opts?.emissive ? new THREE.Color(opts.emissive) : new THREE.Color('#000000'),
     emissiveIntensity: opts?.emissiveIntensity ?? 0,
   });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
   if (opts?.rotX) mesh.rotation.x = opts.rotX;
   if (opts?.rotZ) mesh.rotation.z = opts.rotZ;
@@ -77,34 +96,81 @@ function addBox(
   return mesh;
 }
 
-function createHumanMesh(coatColor: string, accentColor: string, inspectData?: InspectableObject) {
+function createArticulatedHuman(
+  coatColor: string,
+  pantsColor: string,
+  accentColor: string,
+  options?: { hasMask?: boolean; isDoctor?: boolean; inspectData?: InspectableObject }
+) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.16, 0.56, 6, 12),
-    new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.6 })
+  // Legs / trousers
+  [-0.08, 0.08].forEach((lx) => {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.055, 0.62, 10),
+      new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.75 })
+    );
+    leg.position.set(lx, 0.31, 0);
+    leg.castShadow = true;
+    group.add(leg);
+  });
+  // Torso / Coat
+  const torso = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.16, 0.44, 6, 12),
+    new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.55 })
   );
-  body.position.y = 0.58;
-  body.castShadow = true;
-  group.add(body);
+  torso.position.y = 0.86;
+  torso.castShadow = true;
+  group.add(torso);
 
+  // Arms
+  [-0.21, 0.21].forEach((ax) => {
+    const arm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.04, 0.46, 8),
+      new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.6 })
+    );
+    arm.position.set(ax, 0.84, 0);
+    arm.rotation.z = ax < 0 ? 0.14 : -0.14;
+    arm.castShadow = true;
+    group.add(arm);
+  });
+
+  // Head & Hair
   const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15, 14, 14),
-    new THREE.MeshStandardMaterial({ color: '#E5C4A8', roughness: 0.7 })
+    new THREE.SphereGeometry(0.14, 14, 14),
+    new THREE.MeshStandardMaterial({ color: '#E5C2A3', roughness: 0.68 })
   );
-  head.position.y = 1.18;
+  head.position.y = 1.34;
   head.castShadow = true;
   group.add(head);
 
-  const badge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.13, 0.14, 0.04),
-    new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 })
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.85 })
   );
-  badge.position.set(0, 0.85, 0.16);
+  hair.position.y = 1.36;
+  group.add(hair);
+
+  // Badge or Stethoscope accent
+  const badge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.12, 0.03),
+    new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.4 })
+  );
+  badge.position.set(0.07, 1.0, 0.15);
   group.add(badge);
 
-  if (inspectData) {
-    body.userData.inspect = inspectData;
-    head.userData.inspect = inspectData;
+  if (options?.hasMask) {
+    const mask = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.07, 0.05),
+      new THREE.MeshStandardMaterial({ color: '#E0F2FE', roughness: 0.5 })
+    );
+    mask.position.set(0, 1.3, 0.12);
+    group.add(mask);
+  }
+
+  if (options?.inspectData) {
+    group.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) c.userData.inspect = options.inspectData;
+    });
   }
   return group;
 }
@@ -112,6 +178,7 @@ function createHumanMesh(coatColor: string, accentColor: string, inspectData?: I
 export function ClinicViewport3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [showLabels, setShowLabels] = useState(true);
 
   const language = useSimulatorStore((s) => s.language);
   const viewingMode = useSimulatorStore((s) => s.viewingMode);
@@ -126,23 +193,25 @@ export function ClinicViewport3D() {
   const t = UI_TEXT[language];
   const simResult = useMemo(() => simulateClinic(simParams), [simParams]);
 
-  // Refs holding live scene objects for smooth reactive updates without recreating renderer
   const sceneRefs = useRef<{
     scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     renderer: THREE.WebGLRenderer;
     sunLight: THREE.DirectionalLight;
-    hemiLight: THREE.HemisphereLight;
     roofGroup: THREE.Group;
     wallsGroup: THREE.Group;
     furnGroup: THREE.Group;
+    labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
     patientsGroup: THREE.Group;
     staffGroup: THREE.Group;
     wallMaterials: THREE.MeshStandardMaterial[];
     roomFloorMap: Map<string, THREE.MeshStandardMaterial>;
     equipMaterialMap: Map<string, THREE.MeshStandardMaterial>;
+    pmScreenMat: THREE.MeshStandardMaterial;
+    pmNormalTex: THREE.CanvasTexture;
+    pmHazeTex: THREE.CanvasTexture;
     particlesMesh: THREE.InstancedMesh;
     particleSeeds: Array<{ x: number; y: number; z: number; phase: number }>;
     desiredCamPos: THREE.Vector3;
@@ -150,10 +219,6 @@ export function ClinicViewport3D() {
     animatingCam: boolean;
   } | null>(null);
 
-  const simResultRef = useRef(simResult);
-  simResultRef.current = simResult;
-
-  // Initialize pure Three.js PBR scene once (zero React reconciler conflicts!)
   useEffect(() => {
     if (viewingMode === 'floorplan') return;
     const container = containerRef.current;
@@ -172,79 +237,142 @@ export function ClinicViewport3D() {
     renderer.shadowMap.enabled = graphicsQuality === 'high';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.08;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#DCE9F2');
-    scene.fog = new THREE.Fog('#DCE9F2', 42, 110);
+    scene.background = new THREE.Color('#D5E6F5');
+    scene.fog = new THREE.Fog('#D5E6F5', 44, 115);
+
+    // Studio Architectural PBR Environment Map (realistic chrome, glass & porcelain reflections)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+
+    const textures = createClinicTextures();
 
     const camera = new THREE.PerspectiveCamera(
-      40,
+      38,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.2,
-      160
+      180
     );
     const initialPreset = CAMERA_PRESETS[useSimulatorStore.getState().viewingMode] || CAMERA_PRESETS.cutaway;
     camera.position.set(...initialPreset.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
+    controls.dampingFactor = 0.075;
     controls.target.set(...initialPreset.target);
     controls.minDistance = 4;
-    controls.maxDistance = 44;
-    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.maxDistance = 46;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.update();
 
-    // Architectural Daylight Lighting
-    const hemiLight = new THREE.HemisphereLight('#F0F9FF', '#475569', 0.78);
-    scene.add(hemiLight);
-    scene.add(new THREE.AmbientLight('#FFFFFF', 0.28));
+    // Multi-layered Architectural Lighting
+    scene.add(new THREE.HemisphereLight('#F0F9FF', '#475569', 0.72));
+    scene.add(new THREE.AmbientLight('#FFFFFF', 0.22));
 
-    const sunLight = new THREE.DirectionalLight('#FFFDF7', 1.55);
-    sunLight.position.set(22, 28, -14);
+    const sunLight = new THREE.DirectionalLight('#FFFDF8', 1.65);
+    sunLight.position.set(20, 29, -15);
     sunLight.castShadow = graphicsQuality === 'high';
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.left = -22;
-    sunLight.shadow.camera.right = 22;
-    sunLight.shadow.camera.top = 22;
-    sunLight.shadow.camera.bottom = -22;
-    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.camera.left = -24;
+    sunLight.shadow.camera.right = 24;
+    sunLight.shadow.camera.top = 24;
+    sunLight.shadow.camera.bottom = -24;
+    sunLight.shadow.bias = -0.0004;
     scene.add(sunLight);
 
-    const fillLight = new THREE.DirectionalLight('#CBD5E1', 0.35);
-    fillLight.position.set(-16, 12, 18);
-    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight('#BFDBFE', 0.45);
+    rimLight.position.set(-18, 14, 18);
+    scene.add(rimLight);
 
-    // === SITE & GROUND ===
-    addBox(scene, 50, 0.12, 40, 8, -0.06, 5, '#4A6752', { roughness: 0.95, castShadow: false });
-    addBox(scene, 24, 0.06, 7.2, 8, 0.01, -3.5, '#94A3B8', { roughness: 0.88, castShadow: false });
-    addBox(scene, 10, 0.06, 5.2, 9.2, 0.01, 13.0, '#8795A6', { roughness: 0.88, castShadow: false });
-    addBox(scene, 3.4, 0.06, 10.6, 17.6, 0.01, 5.2, '#8B96A3', { roughness: 0.9, castShadow: false });
-    // Perimeter Drainage
-    addBox(scene, 17.2, 0.04, 0.3, 8, 0.02, -0.45, '#475569', { castShadow: false });
-    addBox(scene, 17.2, 0.04, 0.3, 8, 0.02, 10.45, '#475569', { castShadow: false });
-    // Parking Stripes
-    [-1.5, 0.8, 3.1, 12.2, 14.4].forEach((px) =>
-      addBox(scene, 0.1, 0.01, 2.8, px, 0.045, -5.2, '#F8FAFC', { castShadow: false })
+    // Subtle interior ceiling fill lights so medical equipment shines clearly in cutaway
+    [
+      [4.5, 2.7, 2.5],
+      [11.0, 2.7, 2.5],
+      [4.5, 2.7, 8.0],
+      [10.0, 2.7, 8.0],
+    ].forEach(([lx, ly, lz]) => {
+      const pt = new THREE.PointLight('#F8FAFC', 0.55, 9, 1.5);
+      pt.position.set(lx, ly, lz);
+      scene.add(pt);
+    });
+
+    // === TEXTURED TROPICAL SITE, PAVING, ROAD & LANDSCAPING ===
+    addStyledBox(scene, 56, 0.14, 46, 8, -0.07, 5, '#FFFFFF', {
+      map: textures.lawnGrass,
+      roughness: 0.95,
+      castShadow: false,
+    });
+    // Main Entrance Paving Apron & Asphalt Access Road
+    addStyledBox(scene, 26, 0.06, 7.6, 8, 0.01, -3.7, '#FFFFFF', {
+      map: textures.pavingConcrete,
+      roughness: 0.85,
+      castShadow: false,
+    });
+    addStyledBox(scene, 42, 0.05, 4.2, 8, 0.005, -9.6, '#334155', { roughness: 0.92, castShadow: false });
+    // Dashed Road Centerline
+    for (let rx = -10; rx <= 26; rx += 3.2) {
+      addStyledBox(scene, 1.6, 0.01, 0.12, rx, 0.036, -9.6, '#F8FAFC', { castShadow: false });
+    }
+    // Ambulance Transfer Bay & Utility Apron
+    addStyledBox(scene, 11.5, 0.06, 5.6, 9.2, 0.01, 13.0, '#FFFFFF', {
+      map: textures.pavingConcrete,
+      roughness: 0.85,
+      castShadow: false,
+    });
+    addStyledBox(scene, 3.8, 0.06, 11.2, 17.8, 0.01, 5.2, '#94A3B8', { roughness: 0.88, castShadow: false });
+    // Perimeter Stormwater Drainage Grate Channels
+    addStyledBox(scene, 17.4, 0.04, 0.34, 8, 0.025, -0.45, '#334155', { castShadow: false });
+    addStyledBox(scene, 17.4, 0.04, 0.34, 8, 0.025, 10.45, '#334155', { castShadow: false });
+    // Parking Stripes & Concrete Curb
+    [-2.0, 0.3, 2.6, 11.8, 14.1, 16.4].forEach((px) =>
+      addStyledBox(scene, 0.1, 0.01, 2.9, px, 0.045, -5.4, '#F8FAFC', { castShadow: false })
     );
-    // Foundation Plinth (16m x 10m)
-    addBox(scene, 16.3, 0.24, 10.3, 8, 0.12, 5, '#CBD5E1', { roughness: 0.82 });
-    // Entrance Porch & Accessible Ramp with #3d4ee8 / #025aab accents
-    addBox(scene, 5.4, 0.24, 2.5, 3.0, 0.12, -1.25, '#CBD5E1', { roughness: 0.8 });
-    addBox(scene, 2.9, 0.12, 1.4, -1.0, 0.06, -1.25, '#94A3B8', { rotZ: 0.06 });
-    addBox(scene, 2.8, 0.05, 0.05, -1.0, 0.58, -1.9, '#025aab', { metalness: 0.4, roughness: 0.4 });
-    addBox(scene, 2.8, 0.05, 0.05, -1.0, 0.58, -0.6, '#025aab', { metalness: 0.4, roughness: 0.4 });
-    addBox(scene, 0.24, 3.0, 0.24, 0.6, 1.65, -2.2, '#E2E8F0', { roughness: 0.65 });
-    addBox(scene, 0.24, 3.0, 0.24, 5.4, 1.65, -2.2, '#E2E8F0', { roughness: 0.65 });
-    addBox(scene, 5.8, 0.28, 2.7, 3.0, 3.15, -1.3, '#025aab', { roughness: 0.45 });
-    // Central Corridor Floor
-    addBox(scene, 15.9, 0.02, 2.0, 8, 0.25, 5.0, '#F1F5F9', { roughness: 0.65, castShadow: false });
+    // Low Manicured Garden Hedges flanking the porch
+    addStyledBox(scene, 3.8, 0.55, 0.65, 8.2, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
+    addStyledBox(scene, 3.6, 0.55, 0.65, 13.4, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
 
-    // === ROOM FLOOR SLABS (Clickable) ===
+    // === MAIN CONCRETE PLINTH, PORCH, SIGNBOARD & ACCESSIBLE RAMP ===
+    addStyledBox(scene, 16.4, 0.26, 10.4, 8, 0.13, 5, '#CBD5E1', { roughness: 0.78 });
+    addStyledBox(scene, 5.8, 0.26, 2.7, 3.0, 0.13, -1.3, '#E2E8F0', { roughness: 0.72 });
+    // Accessible Pedestrian Ramp with Yellow Tactile Warning Strip & Double Handrails
+    addStyledBox(scene, 3.0, 0.14, 1.5, -1.25, 0.07, -1.3, '#CBD5E1', { rotZ: 0.06 });
+    addStyledBox(scene, 0.35, 0.02, 1.45, -2.55, 0.05, -1.3, '#F59E0B', { castShadow: false });
+    [-1.95, -0.65].forEach((rz) => {
+      addStyledBox(scene, 2.9, 0.045, 0.045, -1.25, 0.76, rz, '#025aab', { metalness: 0.65, roughness: 0.25 });
+      addStyledBox(scene, 2.9, 0.035, 0.035, -1.25, 0.48, rz, '#3d4ee8', { metalness: 0.65, roughness: 0.25 });
+      [-2.5, -1.25, 0.0].forEach((px) => {
+        addStyledBox(scene, 0.045, 0.76, 0.045, px, 0.38, rz, '#475569', { metalness: 0.7 });
+      });
+    });
+
+    // Porch Architectural Columns with Stone Plinth Bases
+    [0.45, 5.55].forEach((cx) => {
+      addStyledBox(scene, 0.38, 0.65, 0.38, cx, 0.45, -2.35, '#64748B', { roughness: 0.8 });
+      addStyledBox(scene, 0.26, 2.6, 0.26, cx, 2.0, -2.35, '#F8FAFC', { roughness: 0.5 });
+    });
+    // Entrance Canopy Fascia & Crisp Clinic Signboard ("KLINIK PRATAMA TANGGUH KARHUTLA")
+    addStyledBox(scene, 6.2, 0.24, 2.9, 3.0, 3.22, -1.35, '#025aab', { roughness: 0.4 });
+    addStyledBox(scene, 5.9, 0.92, 0.12, 3.0, 3.74, -2.72, '#FFFFFF', {
+      map: textures.facadeSign,
+      roughness: 0.3,
+      metalness: 0.1,
+    });
+
+    // Central Circulation Corridor Floor (Textured Porcelain with Guide Strip)
+    addStyledBox(scene, 15.9, 0.02, 2.0, 8, 0.265, 5.0, '#FFFFFF', {
+      map: textures.corridorFloor,
+      roughness: 0.35,
+      metalness: 0.08,
+      castShadow: false,
+    });
+
+    // === INTERACTIVE ROOM FLOOR SLABS (Porcelain Tile Texture) ===
     const roomFloorMap = new Map<string, THREE.MeshStandardMaterial>();
     CLINIC_ROOMS.forEach((room) => {
       const inspectData: InspectableObject = {
@@ -261,123 +389,225 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
         focusPosition: [room.x + room.w / 2, 1.0, room.z + room.d / 2],
       };
-      const mesh = addBox(
+      const mesh = addStyledBox(
         scene,
         room.w - 0.16,
         0.03,
         room.d - 0.16,
         room.x + room.w / 2,
-        0.255,
+        0.265,
         room.z + room.d / 2,
-        room.floorColor,
-        { castShadow: false, inspectData }
+        '#FFFFFF',
+        { map: textures.ceramicFloor, roughness: 0.32, metalness: 0.08, castShadow: false, inspectData }
       );
       roomFloorMap.set(room.id, mesh.material as THREE.MeshStandardMaterial);
     });
 
-    // === WALLS GROUP ===
+    // === DETAILED EXTERIOR & INTERIOR WALLS ===
     const wallsGroup = new THREE.Group();
     const wallMaterials: THREE.MeshStandardMaterial[] = [];
     const wh = BUILDING_DIMENSIONS.wallHeight;
-    const addWall = (w: number, d: number, x: number, z: number, color = '#F1F5F9') => {
-      const m = addBox(wallsGroup, w, wh, d, x, wh / 2 + 0.24, z, color, { roughness: 0.82 });
+    const addWall = (w: number, d: number, x: number, z: number, color = '#F8FAFC', useStucco = true) => {
+      const m = addStyledBox(wallsGroup, w, wh, d, x, wh / 2 + 0.26, z, color, {
+        map: useStucco ? textures.stuccoWall : undefined,
+        roughness: 0.82,
+      });
       wallMaterials.push(m.material as THREE.MeshStandardMaterial);
     };
-    // Perimeter Walls
-    addWall(2.2, 0.15, 1.1, 0.075);
-    addWall(2.2, 0.15, 4.9, 0.075);
-    addWall(10.0, 0.15, 11.0, 0.075);
-    addWall(16.0, 0.15, 8.0, 9.925);
-    addWall(0.15, 10.0, 0.075, 5.0);
-    addWall(0.15, 10.0, 15.925, 5.0);
-    // Exterior #025aab Architectural Accent Band
-    addBox(wallsGroup, 16.1, 0.22, 0.04, 8, 0.48, -0.02, '#025aab', { castShadow: false });
-    addBox(wallsGroup, 16.1, 0.22, 0.04, 8, 0.48, 10.02, '#025aab', { castShadow: false });
-    // Windows
-    [1.2, 7.5, 11.0].forEach((wx) => {
-      addBox(wallsGroup, 1.55, 1.15, 0.18, wx, 1.55, 0.06, '#334155', { castShadow: false });
-      addBox(wallsGroup, 1.4, 1.0, 0.2, wx, 1.55, 0.06, '#7DD3FC', {
-        roughness: 0.15,
-        metalness: 0.5,
-        opacity: 0.65,
+    // Exterior Perimeter Walls
+    addWall(2.1, 0.16, 1.05, 0.08);
+    addWall(2.1, 0.16, 4.95, 0.08);
+    addWall(10.0, 0.16, 11.0, 0.08);
+    addWall(16.0, 0.16, 8.0, 9.92);
+    addWall(0.16, 10.0, 0.08, 5.0);
+    addWall(0.16, 10.0, 15.92, 5.0);
+    // Double Glass Sliding Entrance Door Frame
+    addStyledBox(wallsGroup, 1.8, 2.35, 0.08, 3.0, 1.44, 0.08, '#93C5FD', {
+      roughness: 0.1,
+      metalness: 0.6,
+      opacity: 0.52,
+      transparent: true,
+      castShadow: false,
+    });
+    addStyledBox(wallsGroup, 1.9, 0.1, 0.18, 3.0, 2.62, 0.08, '#334155');
+    // Architectural #025aab & #3d4ee8 Exterior Accent Bands
+    addStyledBox(wallsGroup, 16.16, 0.28, 0.04, 8, 0.52, -0.02, '#025aab', { castShadow: false });
+    addStyledBox(wallsGroup, 16.16, 0.28, 0.04, 8, 0.52, 10.02, '#025aab', { castShadow: false });
+    addStyledBox(wallsGroup, 0.04, 0.28, 10.16, -0.02, 0.52, 5.0, '#025aab', { castShadow: false });
+    addStyledBox(wallsGroup, 0.04, 0.28, 10.16, 16.02, 0.52, 5.0, '#025aab', { castShadow: false });
+
+    // Detailed Aluminum-Framed Windows with Sunshade Hoods
+    const addWindow = (wx: number, wz: number, dirZ: number) => {
+      addStyledBox(wallsGroup, 1.65, 1.25, 0.2, wx, 1.62, wz, '#1E293B', { metalness: 0.5, roughness: 0.35 });
+      addStyledBox(wallsGroup, 1.5, 1.1, 0.22, wx, 1.62, wz, '#93C5FD', {
+        roughness: 0.08,
+        metalness: 0.75,
+        opacity: 0.62,
         transparent: true,
         castShadow: false,
       });
+      // Center vertical mullion & sunshade canopy hood
+      addStyledBox(wallsGroup, 0.06, 1.15, 0.24, wx, 1.62, wz, '#1E293B');
+      addStyledBox(wallsGroup, 1.85, 0.08, 0.45, wx, 2.32, wz + dirZ * 0.22, '#025aab');
+    };
+    [1.15, 7.5, 11.0].forEach((wx) => addWindow(wx, 0.08, -1));
+    [1.75, 5.25, 9.0, 12.25, 14.75].forEach((wx) => addWindow(wx, 9.92, 1));
+
+    // External Split AC Condenser Units mounted on East/South wall
+    [7.2, 11.5].forEach((ax) => {
+      addStyledBox(wallsGroup, 0.78, 0.55, 0.32, ax, 0.95, 10.18, '#E2E8F0', { roughness: 0.45 });
+      addStyledBox(wallsGroup, 0.36, 0.36, 0.04, ax - 0.14, 0.95, 10.35, '#1E293B');
     });
-    [1.75, 5.25, 9.0, 12.25, 14.75].forEach((wx) => {
-      addBox(wallsGroup, 1.55, 1.15, 0.18, wx, 1.55, 9.94, '#334155', { castShadow: false });
-      addBox(wallsGroup, 1.4, 1.0, 0.2, wx, 1.55, 9.94, '#7DD3FC', {
-        roughness: 0.15,
-        metalness: 0.5,
-        opacity: 0.65,
-        transparent: true,
-        castShadow: false,
-      });
-    });
-    // Interior Partition Walls
-    addWall(0.14, 4.0, 6.0, 2.0, '#E8EEF2');
-    addWall(0.14, 4.0, 9.0, 2.0, '#E8EEF2');
-    addWall(0.14, 4.0, 13.0, 2.0, '#E8EEF2');
-    addWall(3.0, 0.14, 14.5, 2.0, '#E8EEF2');
-    addWall(2.3, 0.14, 1.15, 4.0, '#E8EEF2');
-    addWall(3.3, 0.14, 5.35, 4.0, '#E8EEF2');
-    addWall(2.4, 0.14, 9.25, 4.0, '#E8EEF2');
-    addWall(2.5, 0.14, 12.8, 4.0, '#E8EEF2');
-    addWall(0.14, 4.0, 3.5, 8.0, '#E8EEF2');
-    addWall(0.14, 4.0, 7.0, 8.0, '#E8EEF2');
-    addWall(0.14, 4.0, 11.0, 8.0, '#E8EEF2');
-    addWall(0.14, 4.0, 13.5, 8.0, '#E8EEF2');
-    addWall(1.25, 0.14, 0.62, 6.0, '#E8EEF2');
-    addWall(2.5, 0.14, 3.5, 6.0, '#E8EEF2');
-    addWall(2.6, 0.14, 7.1, 6.0, '#E8EEF2');
-    addWall(2.2, 0.14, 10.7, 6.0, '#E8EEF2');
-    addWall(1.6, 0.14, 13.5, 6.0, '#E8EEF2');
+
+    // Interior Partition Walls with Timber Door Frames
+    const addPartition = (w: number, d: number, x: number, z: number) =>
+      addWall(w, d, x, z, '#EEF2F7', false);
+    addPartition(0.14, 4.0, 6.0, 2.0);
+    addPartition(0.14, 4.0, 9.0, 2.0);
+    addPartition(0.14, 4.0, 13.0, 2.0);
+    addPartition(3.0, 0.14, 14.5, 2.0);
+    addPartition(2.3, 0.14, 1.15, 4.0);
+    addPartition(3.3, 0.14, 5.35, 4.0);
+    addPartition(2.4, 0.14, 9.25, 4.0);
+    addPartition(2.5, 0.14, 12.8, 4.0);
+    addPartition(0.14, 4.0, 3.5, 8.0);
+    addPartition(0.14, 4.0, 7.0, 8.0);
+    addPartition(0.14, 4.0, 11.0, 8.0);
+    addPartition(0.14, 4.0, 13.5, 8.0);
+    addPartition(1.25, 0.14, 0.62, 6.0);
+    addPartition(2.5, 0.14, 3.5, 6.0);
+    addPartition(2.6, 0.14, 7.1, 6.0);
+    addPartition(2.2, 0.14, 10.7, 6.0);
+    addPartition(1.6, 0.14, 13.5, 6.0);
     scene.add(wallsGroup);
 
-    // === TROPICAL PITCHED ROOF GROUP ===
-    const roofGroup = new THREE.Group();
-    addBox(roofGroup, 17.8, 0.14, 6.2, 8, 4.18, 2.3, '#334155', { roughness: 0.62, metalness: 0.25, rotX: 0.32 });
-    addBox(roofGroup, 17.8, 0.14, 6.2, 8, 4.18, 7.7, '#334155', { roughness: 0.62, metalness: 0.25, rotX: -0.32 });
-    addBox(roofGroup, 17.9, 0.16, 0.32, 8, 5.18, 5.0, '#1E293B', { roughness: 0.5, metalness: 0.35 });
-    // Rainwater Gutters in #025aab
-    addBox(roofGroup, 17.8, 0.12, 0.14, 8, 3.22, -0.75, '#025aab', { roughness: 0.45, metalness: 0.3 });
-    addBox(roofGroup, 17.8, 0.12, 0.14, 8, 3.22, 10.75, '#025aab', { roughness: 0.45, metalness: 0.3 });
+    // === DETAILED TROPICAL PITCHED ROOF WITH CLOSED GABLES & DOWNSPOUTS ===
+    const roofGroup = buildTropicalRoof(textures);
     scene.add(roofGroup);
 
-    // === FURNITURE & CLICKABLE EQUIPMENT GROUP ===
+    // === HIGH-DETAIL INTERIOR FURNISHINGS & MEDICAL EQUIPMENT ===
     const furnGroup = new THREE.Group();
-    // Reception desk & waiting benches
-    addBox(furnGroup, 2.2, 1.04, 0.72, 4.5, 0.79, 1.0, '#F8FAFC');
-    addBox(furnGroup, 2.24, 0.06, 0.78, 4.5, 1.32, 1.0, '#025aab');
-    addBox(furnGroup, 0.52, 0.34, 0.05, 4.5, 1.55, 0.95, '#0F172A');
-    [1.1, 2.25].forEach((bz) => {
-      addBox(furnGroup, 2.6, 0.08, 0.48, 1.8, 0.51, bz, '#3d4ee8');
-      addBox(furnGroup, 2.6, 0.44, 0.06, 1.8, 0.77, bz - 0.22, '#025aab');
-    });
-    // Triage
-    addBox(furnGroup, 1.2, 0.76, 0.65, 7.9, 0.65, 1.0, '#E2E8F0');
-    addBox(furnGroup, 0.65, 0.56, 0.65, 6.9, 0.55, 2.2, '#3d4ee8');
-    // Clean Air Room seating
-    [1.1, 2.5].forEach((cz) => addBox(furnGroup, 1.5, 0.52, 0.65, 10.2, 0.53, cz, '#025aab'));
-    // Consult 1 & 2
-    [0, 3.5].forEach((ox) => {
-      addBox(furnGroup, 1.35, 0.76, 0.7, ox + 1.05, 0.65, 7.35, '#E2E8F0');
-      addBox(furnGroup, 0.82, 0.68, 1.95, ox + 2.55, 0.61, 8.6, '#025aab');
-      addBox(furnGroup, 0.58, 0.14, 0.35, ox + 2.55, 0.99, 7.85, '#F8FAFC');
-      addBox(furnGroup, 0.55, 0.9, 0.48, ox + 0.45, 0.72, 9.45, '#F8FAFC');
-    });
-    // Treatment room
-    addBox(furnGroup, 0.92, 0.72, 2.05, 8.9, 0.63, 8.2, '#025aab');
-    addBox(furnGroup, 0.68, 0.9, 0.52, 7.75, 0.72, 8.5, '#DC2626');
-    addBox(furnGroup, 0.58, 0.9, 0.48, 7.55, 0.72, 9.5, '#F8FAFC');
-    // Sterilization, Staff, WC
-    addBox(furnGroup, 2.0, 0.88, 0.65, 12.25, 0.71, 9.3, '#CBD5E1', { metalness: 0.3 });
-    addBox(furnGroup, 0.45, 1.7, 1.6, 11.35, 1.12, 8.0, '#94A3B8');
-    addBox(furnGroup, 0.55, 1.8, 1.8, 15.55, 1.17, 8.2, '#64748B');
-    addBox(furnGroup, 0.8, 0.7, 0.8, 14.35, 0.62, 9.1, '#3d4ee8');
-    addBox(furnGroup, 0.55, 0.48, 0.65, 15.2, 0.51, 0.9, '#F8FAFC');
+    const yFloor = 0.28;
 
-    // Clickable Medical & Engineering Equipment
+    // 1. RECEPTION & WAITING (x: 0..6, z: 0..4)
+    addStyledBox(furnGroup, 2.35, 1.02, 0.72, 4.55, yFloor + 0.51, 1.05, '#F8FAFC', { roughness: 0.4 });
+    addStyledBox(furnGroup, 2.4, 0.08, 0.8, 4.55, yFloor + 1.04, 1.05, '#025aab', { roughness: 0.35 });
+    // Glass reception hygiene screen
+    addStyledBox(furnGroup, 2.2, 0.55, 0.04, 4.55, yFloor + 1.35, 1.38, '#E0F2FE', {
+      opacity: 0.45,
+      transparent: true,
+      castShadow: false,
+    });
+    // Dual Registration PC Monitors
+    [4.05, 5.05].forEach((mx) => {
+      addStyledBox(furnGroup, 0.48, 0.32, 0.04, mx, yFloor + 1.24, 0.96, '#0F172A');
+      addStyledBox(furnGroup, 0.44, 0.28, 0.01, mx, yFloor + 1.24, 0.99, '#3d4ee8', {
+        emissive: '#3d4ee8',
+        emissiveIntensity: 0.5,
+      });
+    });
+    // Wall-mounted Queue Display Screen ("ANTRIAN A 04")
+    addStyledBox(furnGroup, 0.95, 0.48, 0.06, 5.88, yFloor + 1.85, 2.1, '#FFFFFF', {
+      map: textures.queueScreen,
+      emissive: '#1E40AF',
+      emissiveIntensity: 0.25,
+    });
+    // Modular 3-Seater Chrome & Blue Waiting Benches
+    [1.15, 2.4].forEach((bz) => {
+      addStyledBox(furnGroup, 2.75, 0.06, 0.12, 1.75, yFloor + 0.32, bz, '#94A3B8', { metalness: 0.75 });
+      [-0.85, 0, 0.85].forEach((sx) => {
+        addStyledBox(furnGroup, 0.68, 0.09, 0.5, 1.75 + sx, yFloor + 0.44, bz, '#025aab', { roughness: 0.6 });
+        addStyledBox(furnGroup, 0.68, 0.46, 0.08, 1.75 + sx, yFloor + 0.7, bz - 0.22, '#3d4ee8', { roughness: 0.6 });
+      });
+    });
+
+    // 2. TRIAGE ROOM (x: 6..9, z: 0..4)
+    const triageDesk = buildDoctorWorkstation(false);
+    triageDesk.position.set(7.85, yFloor, 1.15);
+    triageDesk.scale.set(0.82, 1, 0.85);
+    furnGroup.add(triageDesk);
+    // Patient assessment chair
+    addStyledBox(furnGroup, 0.56, 0.08, 0.56, 6.95, yFloor + 0.46, 2.3, '#025aab');
+    addStyledBox(furnGroup, 0.56, 0.52, 0.08, 6.95, yFloor + 0.74, 2.55, '#025aab');
+
+    // 3. CLEAN AIR ROOM (x: 9..13, z: 0..4)
+    // Comfortable cushioned lounge armchairs + coffee tables
+    [1.1, 2.55].forEach((cz) => {
+      addStyledBox(furnGroup, 1.55, 0.36, 0.72, 10.25, yFloor + 0.22, cz, '#025aab', { roughness: 0.7 });
+      addStyledBox(furnGroup, 1.55, 0.52, 0.16, 10.25, yFloor + 0.56, cz - 0.28, '#3d4ee8', { roughness: 0.7 });
+    });
+    // Wall-mounted Live PM2.5 Digital Display Screen
+    const pmScreenMat = new THREE.MeshStandardMaterial({
+      map: textures.pmScreenNormal,
+      emissive: new THREE.Color('#1E3A8A'),
+      emissiveIntensity: 0.3,
+      roughness: 0.25,
+    });
+    const pmDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.06), pmScreenMat);
+    pmDisplay.position.set(10.8, yFloor + 1.65, 0.22);
+    furnGroup.add(pmDisplay);
+
+    // 4. CONSULTATION ROOMS 1 & 2 (x: 0..3.5 and x: 3.5..7, z: 6..10)
+    [0, 3.5].forEach((ox) => {
+      const ws = buildDoctorWorkstation(true);
+      ws.position.set(ox + 1.15, yFloor, 7.35);
+      furnGroup.add(ws);
+
+      const bed = buildExaminationBed('#025aab', false);
+      bed.position.set(ox + 2.65, yFloor, 8.65);
+      furnGroup.add(bed);
+
+      const lamp = buildExamLamp();
+      lamp.position.set(ox + 2.05, yFloor, 8.95);
+      furnGroup.add(lamp);
+
+      const sink = buildClinicalSink();
+      sink.position.set(ox + 0.6, yFloor, 9.45);
+      furnGroup.add(sink);
+    });
+
+    // 5. TREATMENT ROOM (x: 7..11, z: 6..10)
+    const treatBed = buildExaminationBed('#025aab', true);
+    treatBed.position.set(9.1, yFloor, 8.25);
+    furnGroup.add(treatBed);
+
+    const treatLamp = buildExamLamp();
+    treatLamp.position.set(8.2, yFloor, 7.65);
+    furnGroup.add(treatLamp);
+
+    // Multi-Drawer Red Emergency Crash Cart with Top Defibrillator Monitor
+    addStyledBox(furnGroup, 0.72, 0.88, 0.52, 7.72, yFloor + 0.46, 8.5, '#DC2626', { roughness: 0.35, metalness: 0.25 });
+    [0.24, 0.46, 0.68].forEach((dy) =>
+      addStyledBox(furnGroup, 0.64, 0.03, 0.04, 7.72, yFloor + dy, 8.22, '#F8FAFC', { metalness: 0.8 })
+    );
+    addStyledBox(furnGroup, 0.36, 0.26, 0.26, 7.72, yFloor + 1.03, 8.5, '#0F172A');
+    addStyledBox(furnGroup, 0.3, 0.18, 0.02, 7.72, yFloor + 1.04, 8.36, '#FFFFFF', { map: textures.ecgScreen });
+
+    const treatSink = buildClinicalSink();
+    treatSink.position.set(7.65, yFloor, 9.45);
+    furnGroup.add(treatSink);
+
+    // 6. STERILIZATION & SUPPLIES (x: 11..13.5, z: 6..10)
+    addStyledBox(furnGroup, 2.05, 0.86, 0.66, 12.25, yFloor + 0.43, 9.35, '#CBD5E1', { metalness: 0.55, roughness: 0.3 });
+    // Multi-tier supply shelves with medical cartons
+    [0.45, 0.95, 1.45].forEach((sy) => {
+      addStyledBox(furnGroup, 0.44, 0.04, 1.65, 11.35, yFloor + sy, 7.95, '#94A3B8', { metalness: 0.7 });
+      addStyledBox(furnGroup, 0.34, 0.28, 0.42, 11.35, yFloor + sy + 0.16, 7.5, '#DBEAFE');
+      addStyledBox(furnGroup, 0.34, 0.24, 0.46, 11.35, yFloor + sy + 0.14, 8.35, '#F8FAFC');
+    });
+
+    // 7. STAFF & LACTATION (x: 13.5..16, z: 6..10)
+    addStyledBox(furnGroup, 0.52, 1.82, 1.75, 15.5, yFloor + 0.91, 8.15, '#475569', { metalness: 0.35, roughness: 0.45 });
+    // Private Lactation Armchair + Partition Screen
+    addStyledBox(furnGroup, 0.82, 0.68, 0.82, 14.3, yFloor + 0.34, 9.1, '#3d4ee8', { roughness: 0.7 });
+    addStyledBox(furnGroup, 1.15, 1.65, 0.06, 14.3, yFloor + 0.82, 8.25, '#CBD5E1');
+
+    // 8. ACCESSIBLE TOILET (x: 13..16, z: 0..2)
+    addStyledBox(furnGroup, 0.46, 0.42, 0.62, 15.2, yFloor + 0.21, 0.85, '#F8FAFC', { roughness: 0.2 });
+    addStyledBox(furnGroup, 0.46, 0.45, 0.2, 15.2, yFloor + 0.64, 0.64, '#F8FAFC', { roughness: 0.2 });
+    addStyledBox(furnGroup, 0.04, 0.04, 0.85, 15.72, yFloor + 0.75, 0.95, '#CBD5E1', { metalness: 0.85 });
+
+    // === SELECTABLE HIGH-DETAIL MEDICAL & ENGINEERING INFRASTRUCTURE ===
     const equipMaterialMap = new Map<string, THREE.MeshStandardMaterial>();
     CLINIC_EQUIPMENT.forEach((eq) => {
       const inspectData: InspectableObject = {
@@ -394,79 +624,118 @@ export function ClinicViewport3D() {
         evidence: eq.evidence,
         focusPosition: eq.position,
       };
-      const dims: Record<string, [number, number, number, string]> = {
-        'eq-hepa': [0.62, 1.15, 0.55, '#F8FAFC'],
-        'eq-pm-sensor': [0.38, 0.26, 0.1, '#0F172A'],
-        'eq-oxygen': [0.32, 1.25, 0.32, '#0284C7'],
-        'eq-triage-kit': [0.42, 0.34, 0.34, '#3d4ee8'],
-        'eq-autoclave': [0.58, 0.44, 0.52, '#E2E8F0'],
-        'eq-backup-gen': [1.6, 1.25, 1.1, '#D97706'],
-        'eq-electrical': [0.68, 0.95, 0.26, '#334155'],
-        'eq-water': [1.3, 1.65, 1.3, '#025aab'],
-        'eq-waste': [1.4, 1.35, 1.25, '#B45309'],
-      };
-      const [w, h, d, col] = dims[eq.id] || [0.5, 0.5, 0.5, '#3d4ee8'];
-      const mesh = addBox(
-        furnGroup,
-        w,
-        h,
-        d,
-        eq.position[0],
-        eq.position[1],
-        eq.position[2],
-        col,
-        { roughness: 0.4, metalness: 0.2, inspectData }
-      );
-      equipMaterialMap.set(eq.id, mesh.material as THREE.MeshStandardMaterial);
+
+      if (eq.id === 'eq-hepa') {
+        const { group, highlightMat } = buildHepaPurifierUnit(inspectData);
+        group.position.set(12.25, yFloor, 0.85);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-oxygen') {
+        const { group, highlightMat } = buildOxygenAndIVSystem(inspectData);
+        group.position.set(10.25, yFloor, 9.05);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-triage-kit') {
+        const { group, highlightMat } = buildVitalSignsStand(textures, inspectData);
+        group.position.set(8.25, yFloor, 2.35);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-autoclave') {
+        const { group, highlightMat } = buildAutoclaveUnit(inspectData);
+        group.position.set(12.45, yFloor + 0.86, 9.3);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-backup-gen') {
+        const { group, highlightMat } = buildBackupGenerator(inspectData);
+        group.position.set(17.75, 0.04, 2.4);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-water') {
+        const { group, highlightMat } = buildWaterTower(inspectData);
+        group.position.set(17.75, 0.04, 5.8);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-waste') {
+        const { group, highlightMat } = buildWasteShelter(inspectData);
+        group.position.set(17.75, 0.04, 9.1);
+        furnGroup.add(group);
+        equipMaterialMap.set(eq.id, highlightMat);
+      } else if (eq.id === 'eq-electrical') {
+        const panel = addStyledBox(furnGroup, 0.72, 1.05, 0.24, 15.45, yFloor + 1.35, 2.25, '#334155', {
+          metalness: 0.45,
+          roughness: 0.35,
+          inspectData,
+        });
+        addStyledBox(furnGroup, 0.56, 0.14, 0.02, 15.45, yFloor + 1.65, 2.38, '#F59E0B');
+        equipMaterialMap.set(eq.id, panel.material as THREE.MeshStandardMaterial);
+      } else if (eq.id === 'eq-pm-sensor') {
+        pmDisplay.userData.inspect = inspectData;
+        equipMaterialMap.set(eq.id, pmScreenMat);
+      }
     });
     scene.add(furnGroup);
 
-    // === AMBULANCE & TROPICAL TREES ===
-    const amb = new THREE.Group();
-    amb.position.set(9.2, 0.04, 13.0);
-    addBox(amb, 4.4, 1.55, 1.9, 0, 0.95, 0, '#F8FAFC', { roughness: 0.35 });
-    addBox(amb, 3.6, 0.22, 0.02, 0, 1.05, 0.96, '#DC2626');
-    addBox(amb, 3.6, 0.22, 0.02, 0, 1.05, -0.96, '#DC2626');
-    addBox(amb, 0.35, 0.16, 0.85, 1.35, 1.82, 0, '#3d4ee8', { emissive: '#3d4ee8', emissiveIntensity: 0.5 });
-    scene.add(amb);
+    // === DETAILED RURAL AMBULANCE & TROPICAL TREES ===
+    const ambulance = buildDetailedAmbulance();
+    ambulance.position.set(9.2, 0.04, 13.0);
+    scene.add(ambulance);
 
     [
-      [-4.5, 1.5],
-      [-5.2, 8.2],
-      [21.2, 1.2],
-      [21.5, 9.5],
-      [15.8, -5.8],
-      [-3.0, 13.5],
-    ].forEach(([tx, tz]) => {
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8),
-        new THREE.MeshStandardMaterial({ color: '#5C4033', roughness: 0.92 })
-      );
-      trunk.position.set(tx, 1.6, tz);
-      trunk.castShadow = true;
-      scene.add(trunk);
-      const canopy = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.5, 1),
-        new THREE.MeshStandardMaterial({ color: '#335942', roughness: 0.88 })
-      );
-      canopy.position.set(tx, 3.4, tz);
-      canopy.castShadow = true;
-      scene.add(canopy);
+      [-5.2, 1.2, 1.05, true],
+      [-5.8, 8.8, 1.15, false],
+      [21.6, 0.8, 1.0, true],
+      [22.0, 9.8, 1.18, false],
+      [16.8, -6.2, 0.95, true],
+      [-3.5, 13.8, 1.1, false],
+      [1.2, 14.2, 0.92, true],
+    ].forEach(([tx, tz, sc, isPalm]) => {
+      scene.add(buildTropicalTree(tx as number, tz as number, sc as number, isPalm as boolean));
     });
+
+    // === 3D FLOATING ROOM & EQUIPMENT CALLOUT LABELS ===
+    const labelsGroup = new THREE.Group();
+    const roomLabelSpecs: Array<[string, string, number, number, number, string]> = [
+      ['Pendaftaran & Tunggu', '24 m2', 3.0, 2.95, 2.0, '#025aab'],
+      ['Ruang Triase', 'Vital Signs', 7.5, 2.95, 2.0, '#3d4ee8'],
+      ['Ruang Udara Bersih', 'HEPA & PM2.5', 11.0, 2.95, 2.0, '#3d4ee8'],
+      ['Konsultasi 1', 'Dokter Umum', 1.75, 2.95, 8.0, '#025aab'],
+      ['Konsultasi 2', 'Dokter Umum', 5.25, 2.95, 8.0, '#025aab'],
+      ['Ruang Tindakan', 'Oksigen & IGD', 9.0, 2.95, 8.0, '#DC2626'],
+      ['Sterilisasi', 'Autoklaf', 12.25, 2.95, 8.0, '#475569'],
+      ['Genset & Tangki Air', 'Daya Cadangan', 17.8, 3.65, 4.1, '#D97706'],
+    ];
+    roomLabelSpecs.forEach(([title, sub, lx, ly, lz, accent]) => {
+      const sp = createCalloutSprite(title, sub, accent);
+      sp.position.set(lx, ly, lz);
+      labelsGroup.add(sp);
+    });
+    scene.add(labelsGroup);
 
     // === ENGINEERING CONDUIT LINES ===
     const conduitGroup = new THREE.Group();
-    addBox(conduitGroup, 2.0, 0.08, 0.08, 16.4, 2.25, 2.65, '#F59E0B', { emissive: '#F59E0B', emissiveIntensity: 0.65, castShadow: false });
-    addBox(conduitGroup, 5.4, 0.08, 0.08, 12.8, 2.25, 2.0, '#F59E0B', { emissive: '#F59E0B', emissiveIntensity: 0.65, castShadow: false });
-    addBox(conduitGroup, 0.08, 0.08, 7.2, 10.35, 2.25, 5.5, '#F59E0B', { emissive: '#F59E0B', emissiveIntensity: 0.65, castShadow: false });
+    addStyledBox(conduitGroup, 2.3, 0.08, 0.08, 16.5, 2.35, 2.4, '#F59E0B', {
+      emissive: '#F59E0B',
+      emissiveIntensity: 0.7,
+      castShadow: false,
+    });
+    addStyledBox(conduitGroup, 5.4, 0.08, 0.08, 12.8, 2.35, 2.0, '#F59E0B', {
+      emissive: '#F59E0B',
+      emissiveIntensity: 0.7,
+      castShadow: false,
+    });
+    addStyledBox(conduitGroup, 0.08, 0.08, 7.2, 10.35, 2.35, 5.5, '#F59E0B', {
+      emissive: '#F59E0B',
+      emissiveIntensity: 0.7,
+      castShadow: false,
+    });
     conduitGroup.visible = false;
     scene.add(conduitGroup);
 
-    // === CLEAN AIR PARTICLES ===
-    const particleCount = 28;
+    // === CLEAN AIR CIRCULATION PARTICLES ===
+    const particleCount = 32;
     const particlesMesh = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 8, 8),
-      new THREE.MeshStandardMaterial({ color: '#6d7bf0', emissive: '#3d4ee8', emissiveIntensity: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: '#6d7bf0', emissive: '#3d4ee8', emissiveIntensity: 0.85 }),
       particleCount
     );
     const particleSeeds = Array.from({ length: particleCount }, (_, i) => ({
@@ -488,16 +757,19 @@ export function ClinicViewport3D() {
       controls,
       renderer,
       sunLight,
-      hemiLight,
       roofGroup,
       wallsGroup,
       furnGroup,
+      labelsGroup,
       conduitGroup,
       patientsGroup,
       staffGroup,
       wallMaterials,
       roomFloorMap,
       equipMaterialMap,
+      pmScreenMat,
+      pmNormalTex: textures.pmScreenNormal,
+      pmHazeTex: textures.pmScreenHaze,
       particlesMesh,
       particleSeeds,
       desiredCamPos: new THREE.Vector3(...initialPreset.pos),
@@ -505,7 +777,7 @@ export function ClinicViewport3D() {
       animatingCam: false,
     };
 
-    // Raycasting for clicking rooms, equipment, staff, patients
+    // Raycasting for object inspection
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -541,7 +813,6 @@ export function ClinicViewport3D() {
     };
     window.addEventListener('resize', onResize);
 
-    // Main Render & Animation Loop
     const dummy = new THREE.Object3D();
     let lastTime = performance.now();
     let rafId = 0;
@@ -555,38 +826,35 @@ export function ClinicViewport3D() {
       const refs = sceneRefs.current;
       if (!refs) return;
 
-      // Advance simulation clock when exploring freely
       if (!state.tourActive && state.simPlaying) {
         state.advanceSimTime(dt * 4.5);
       }
 
-      // Smooth Roof & Exploded Animations
       const isExt = state.viewingMode === 'exterior';
       const isExp = state.viewingMode === 'exploded';
       const isEng = state.viewingMode === 'engineering';
 
-      const targetRoofY = isExt ? 0 : isExp ? 3.5 : 8.5;
+      const targetRoofY = isExt ? 0 : isExp ? 3.6 : 9.0;
       refs.roofGroup.position.y = THREE.MathUtils.lerp(refs.roofGroup.position.y, targetRoofY, dt * 4.5);
-      refs.roofGroup.visible = isExt || isExp || refs.roofGroup.position.y < 7.8;
+      refs.roofGroup.visible = isExt || isExp || refs.roofGroup.position.y < 8.2;
 
-      refs.wallsGroup.position.y = THREE.MathUtils.lerp(refs.wallsGroup.position.y, isExp ? 1.25 : 0, dt * 4.5);
-      refs.furnGroup.position.y = THREE.MathUtils.lerp(refs.furnGroup.position.y, isExp ? 0.3 : 0, dt * 4.5);
+      refs.wallsGroup.position.y = THREE.MathUtils.lerp(refs.wallsGroup.position.y, isExp ? 1.3 : 0, dt * 4.5);
+      refs.furnGroup.position.y = THREE.MathUtils.lerp(refs.furnGroup.position.y, isExp ? 0.35 : 0, dt * 4.5);
 
       refs.wallMaterials.forEach((m) => {
         m.transparent = isEng;
-        m.opacity = isEng ? 0.24 : 1;
+        m.opacity = isEng ? 0.22 : 1;
       });
 
-      // Camera Animation / Tour Orbit / Walkthrough Collision Clamp
       if (state.tourActive && state.tourPlaying && state.viewingMode !== 'walkthrough') {
         const angle = (state.tourElapsedSec * 0.14) % (Math.PI * 2);
         const radius = isExt ? 19.5 : 17.5;
-        const height = isExt ? 9.5 : 14.2;
+        const height = isExt ? 9.5 : 14.0;
         camera.position.lerp(
           new THREE.Vector3(8.0 + Math.cos(angle) * radius, height, 5.0 + Math.sin(angle) * radius),
           dt * 1.8
         );
-        controls.target.lerp(new THREE.Vector3(8.0, 1.0, 5.0), dt * 2.5);
+        controls.target.lerp(new THREE.Vector3(8.0, 1.1, 5.0), dt * 2.5);
       } else if (refs.animatingCam) {
         camera.position.lerp(refs.desiredCamPos, dt * 4.2);
         controls.target.lerp(refs.desiredCamTarget, dt * 4.2);
@@ -603,7 +871,6 @@ export function ClinicViewport3D() {
         camera.position.y = Math.max(1.2, camera.position.y);
       }
 
-      // Clean Air Particles Animation
       const activeFilter = state.simParams.powerAvailable && state.simParams.filtrationPerformance > 0;
       const pSpeed = activeFilter ? 0.55 + (state.simParams.filtrationPerformance / 100) * 0.9 : 0.08;
       const tSec = now * 0.001;
@@ -615,7 +882,7 @@ export function ClinicViewport3D() {
           0.7 + ((s.y + Math.sin(a * 0.7) * 0.35) % 1.6),
           0.6 + ((s.z + Math.sin(a) * 0.5 + 2.8) % 2.8)
         );
-        dummy.scale.setScalar(activeFilter ? 0.055 : 0.035);
+        dummy.scale.setScalar(activeFilter ? 0.055 : 0.032);
         dummy.updateMatrix();
         refs.particlesMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -633,12 +900,15 @@ export function ClinicViewport3D() {
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
+      envTex.dispose();
+      pmrem.dispose();
+      textures.dispose();
       renderer.dispose();
       sceneRefs.current = null;
     };
   }, [viewingMode === 'floorplan', graphicsQuality, setSelectedObject]);
 
-  // Sync Camera Presets on ViewingMode or Reset
+  // Camera Presets
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs || viewingMode === 'floorplan') return;
@@ -648,7 +918,14 @@ export function ClinicViewport3D() {
     refs.animatingCam = true;
   }, [viewingMode, cameraResetNonce]);
 
-  // Sync Atmosphere Haze, Highlights, Conduits, Staff & Patients
+  // Sync labels visibility
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    refs.labelsGroup.visible = showLabels && viewingMode !== 'exterior' && viewingMode !== 'walkthrough';
+  }, [showLabels, viewingMode]);
+
+  // Sync Haze, Room/Equipment Highlights, Conduits, Staff & Live Patients
   const simTimeMin = useSimulatorStore((s) => s.simTimeMin);
   const activeEngineeringLayer = useSimulatorStore((s) => s.activeEngineeringLayer);
   const selectedObject = useSimulatorStore((s) => s.selectedObject);
@@ -657,19 +934,21 @@ export function ClinicViewport3D() {
     const refs = sceneRefs.current;
     if (!refs) return;
 
-    // Karhutla Atmospheric Haze
     const hazeFactor = Math.max(0, Math.min(1, (simParams.outdoorPm25 - 20) / 220));
-    const blended = new THREE.Color('#DCE9F2').lerp(new THREE.Color('#C7AA7F'), hazeFactor);
+    const blended = new THREE.Color('#D5E6F5').lerp(new THREE.Color('#C7AA7F'), hazeFactor);
     refs.scene.background = blended;
     refs.scene.fog = new THREE.Fog(
       blended,
-      THREE.MathUtils.lerp(42, 11, hazeFactor),
-      THREE.MathUtils.lerp(110, 44, hazeFactor)
+      THREE.MathUtils.lerp(44, 12, hazeFactor),
+      THREE.MathUtils.lerp(115, 46, hazeFactor)
     );
-    refs.sunLight.color.set(hazeFactor > 0.4 ? '#F5C487' : '#FFFDF7');
-    refs.sunLight.intensity = hazeFactor > 0.5 ? 1.1 : 1.55;
+    refs.sunLight.color.set(hazeFactor > 0.4 ? '#F5C487' : '#FFFDF8');
+    refs.sunLight.intensity = hazeFactor > 0.5 ? 1.15 : 1.65;
 
-    // Room Floor Colors
+    // Live PM2.5 wall screen texture swap
+    refs.pmScreenMat.map = simParams.outdoorPm25 > 80 ? refs.pmHazeTex : refs.pmNormalTex;
+    refs.pmScreenMat.needsUpdate = true;
+
     const showZoning = activeEngineeringLayer === 'zoning';
     CLINIC_ROOMS.forEach((room) => {
       const mat = refs.roomFloorMap.get(room.id);
@@ -677,11 +956,10 @@ export function ClinicViewport3D() {
       const isSelected = selectedObject?.id === room.id;
       const isBlocked = simResult.bottlenecks.roomConstrained && (room.id === 'consult1' || room.id === 'consult2');
       mat.color.set(
-        isSelected ? '#A5B4FC' : isBlocked ? '#FDE68A' : showZoning ? ZONE_COLORS[room.zone] : room.floorColor
+        isSelected ? '#A5B4FC' : isBlocked ? '#FDE68A' : showZoning ? ZONE_COLORS[room.zone] : '#FFFFFF'
       );
     });
 
-    // Equipment Emissive Highlights
     CLINIC_EQUIPMENT.forEach((eq) => {
       const mat = refs.equipMaterialMap.get(eq.id);
       if (!mat) return;
@@ -691,10 +969,10 @@ export function ClinicViewport3D() {
         (activeEngineeringLayer === 'backup' && eq.backupSupported);
       if (isSelected) {
         mat.emissive.set('#3d4ee8');
-        mat.emissiveIntensity = 0.7;
+        mat.emissiveIntensity = 0.72;
       } else if (isLayerMatch) {
         mat.emissive.set(activeEngineeringLayer === 'backup' ? '#F59E0B' : '#3d4ee8');
-        mat.emissiveIntensity = 0.48;
+        mat.emissiveIntensity = 0.5;
       } else {
         mat.emissive.set('#000000');
         mat.emissiveIntensity = 0;
@@ -704,72 +982,75 @@ export function ClinicViewport3D() {
     refs.conduitGroup.visible =
       activeEngineeringLayer === 'backup' || activeEngineeringLayer === 'electrical';
 
-    // Rebuild Staff Meshes
+    // Articulated Staff
     refs.staffGroup.clear();
-    const rec = createHumanMesh('#1E293B', '#3d4ee8');
-    rec.position.set(4.5, 0.27, 0.55);
+    const rec = createArticulatedHuman('#1E293B', '#0F172A', '#3d4ee8');
+    rec.position.set(4.55, 0.28, 0.55);
     refs.staffGroup.add(rec);
     if (simResult.activeConsultRooms >= 1) {
-      const d1 = createHumanMesh('#F8FAFC', '#025aab');
-      d1.position.set(1.05, 0.27, 6.85);
+      const d1 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', { isDoctor: true });
+      d1.position.set(1.05, 0.28, 6.75);
       refs.staffGroup.add(d1);
     }
     if (simResult.activeConsultRooms >= 2) {
-      const d2 = createHumanMesh('#F8FAFC', '#025aab');
-      d2.position.set(4.55, 0.27, 6.85);
+      const d2 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', { isDoctor: true });
+      d2.position.set(4.55, 0.28, 6.75);
       refs.staffGroup.add(d2);
     }
     if (simParams.nurses >= 1) {
-      const n1 = createHumanMesh('#025aab', '#DBEAFE');
-      n1.position.set(7.6, 0.27, 1.4);
+      const n1 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE');
+      n1.position.set(7.6, 0.28, 1.55);
       refs.staffGroup.add(n1);
     }
     if (simParams.nurses >= 2) {
-      const n2 = createHumanMesh('#025aab', '#DBEAFE');
-      n2.position.set(8.8, 0.27, 7.4);
+      const n2 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE');
+      n2.position.set(8.6, 0.28, 7.25);
       refs.staffGroup.add(n2);
     }
 
-    // Rebuild Live Patient Actors from Discrete-Event Simulation
+    // Articulated Simulated Patients
     refs.patientsGroup.clear();
     const pts = getPatientPositionsAtTime(simResult, simTimeMin);
     pts.forEach((pt) => {
-      const color = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#025aab';
-      const actor = createHumanMesh(color, '#F8FAFC', {
-        kind: 'patient',
-        id: `patient-${pt.patientId}`,
-        title: {
-          id: `Pasien Simulasi ${pt.patientId + 1}`,
-          en: `Simulated Patient ${pt.patientId + 1}`,
-        },
-        metricValue: pt.state.toUpperCase(),
-        metricLabel: {
-          id: pt.isRespiratory ? 'Keluhan pernapasan sintetis' : 'Kunjungan rawat jalan umum',
-          en: pt.isRespiratory ? 'Synthetic respiratory case' : 'General outpatient visit',
-        },
-        summary: {
-          id: pt.isWaiting
-            ? 'Sedang menunggu ketersediaan tenaga kesehatan atau ruang layanan'
-            : 'Sedang menjalani tahap pelayanan klinis sesuai jalur simulasi',
-          en: pt.isWaiting
-            ? 'Currently waiting for healthcare staff or room availability'
-            : 'Currently progressing through structured clinical service pathway',
-        },
-        details: [
-          {
-            id: 'Alur pasien bersifat ilustrasi perencanaan dan bukan algoritma keputusan klinis tervalidasi',
-            en: 'Patient pathways are planning illustrations rather than validated clinical decision algorithms',
+      const shirt = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#025aab';
+      const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
+        hasMask: pt.isRespiratory,
+        inspectData: {
+          kind: 'patient',
+          id: `patient-${pt.patientId}`,
+          title: {
+            id: `Pasien Simulasi ${pt.patientId + 1}`,
+            en: `Simulated Patient ${pt.patientId + 1}`,
           },
-        ],
-        evidence: 'simulation_result',
+          metricValue: pt.state.toUpperCase(),
+          metricLabel: {
+            id: pt.isRespiratory ? 'Keluhan pernapasan sintetis' : 'Kunjungan rawat jalan umum',
+            en: pt.isRespiratory ? 'Synthetic respiratory case' : 'General outpatient visit',
+          },
+          summary: {
+            id: pt.isWaiting
+              ? 'Sedang menunggu ketersediaan tenaga kesehatan atau ruang layanan'
+              : 'Sedang menjalani tahap pelayanan klinis sesuai jalur simulasi',
+            en: pt.isWaiting
+              ? 'Currently waiting for healthcare staff or room availability'
+              : 'Currently progressing through structured clinical service pathway',
+          },
+          details: [
+            {
+              id: 'Alur pasien bersifat ilustrasi perencanaan dan bukan algoritma keputusan klinis tervalidasi',
+              en: 'Patient pathways are planning illustrations rather than validated clinical decision algorithms',
+            },
+          ],
+          evidence: 'simulation_result',
+        },
       });
-      actor.position.set(pt.x, 0.27, pt.z);
+      actor.position.set(pt.x, 0.28, pt.z);
       if (pt.isWaiting) {
         const halo = new THREE.Mesh(
           new THREE.SphereGeometry(0.08, 10, 10),
           new THREE.MeshStandardMaterial({ color: '#F59E0B', emissive: '#F59E0B', emissiveIntensity: 0.9 })
         );
-        halo.position.y = 1.48;
+        halo.position.y = 1.66;
         actor.add(halo);
       }
       refs.patientsGroup.add(actor);
@@ -785,6 +1066,8 @@ export function ClinicViewport3D() {
             viewingMode={viewingMode}
             setViewingMode={setViewingMode}
             onReset={triggerCameraReset}
+            showLabels={showLabels}
+            onToggleLabels={() => setShowLabels((v) => !v)}
             labels={t.viewModes}
           />
         )}
@@ -815,6 +1098,8 @@ export function ClinicViewport3D() {
           viewingMode={viewingMode}
           setViewingMode={setViewingMode}
           onReset={triggerCameraReset}
+          showLabels={showLabels}
+          onToggleLabels={() => setShowLabels((v) => !v)}
           labels={t.viewModes}
         />
       )}
@@ -826,11 +1111,15 @@ function ViewingModeToolbar({
   viewingMode,
   setViewingMode,
   onReset,
+  showLabels,
+  onToggleLabels,
   labels,
 }: {
   viewingMode: ViewingMode;
   setViewingMode: (m: ViewingMode) => void;
   onReset: () => void;
+  showLabels: boolean;
+  onToggleLabels: () => void;
   labels: Record<ViewingMode, string>;
 }) {
   const modes: ViewingMode[] = [
@@ -843,8 +1132,8 @@ function ViewingModeToolbar({
   ];
 
   return (
-    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-lg bg-[#0B1724]/92 border border-slate-700/80 px-2 py-1.5 shadow-2xl">
-      <Eye className="w-3.5 h-3.5 text-[#3d4ee8] ml-1 mr-1 hidden sm:block" />
+    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-lg bg-[#0B1724]/94 border border-slate-700/80 px-2 py-1.5 shadow-2xl">
+      <Eye className="w-3.5 h-3.5 text-[#6d7bf0] ml-1 mr-1 hidden sm:block" />
       {modes.map((m) => (
         <button
           key={m}
@@ -853,7 +1142,7 @@ function ViewingModeToolbar({
           className={`px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-colors ${
             viewingMode === m
               ? 'bg-[#3d4ee8] text-white'
-              : 'text-slate-300 hover:bg-[#025aab]/40 hover:text-white'
+              : 'text-slate-300 hover:bg-[#025aab]/45 hover:text-white'
           }`}
         >
           {labels[m]}
@@ -861,9 +1150,19 @@ function ViewingModeToolbar({
       ))}
       <button
         type="button"
+        onClick={onToggleLabels}
+        title="Label Ruang 3D"
+        className={`ml-1 p-1.5 rounded transition-colors ${
+          showLabels ? 'bg-[#025aab] text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+        }`}
+      >
+        <Tag className="w-3.5 h-3.5" />
+      </button>
+      <button
+        type="button"
         onClick={onReset}
         title="Reset Camera"
-        className="ml-1 p-1.5 rounded text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+        className="p-1.5 rounded text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
       >
         <RotateCcw className="w-3.5 h-3.5" />
       </button>

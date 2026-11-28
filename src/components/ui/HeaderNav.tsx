@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import {
   UI_TEXT,
@@ -12,15 +12,31 @@ import {
 } from '@/data/translations';
 import { ClinicLogo, WAMonogram } from '@/components/branding/Logos';
 import type { AppModule } from '@/types/clinic';
-import { Play, SlidersHorizontal, Sparkles } from 'lucide-react';
+import {
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  ChevronDown,
+  MapPin,
+  Box,
+  Users,
+  Cpu,
+  Activity,
+  Briefcase,
+} from 'lucide-react';
 
-const NAV_ORDER: AppModule[] = [
-  'lokasi',
-  'model3d',
-  'alur',
-  'teknologi',
-  'simulasi',
-  'kelayakan',
+const NAV_ITEMS: Array<{
+  id: AppModule;
+  icon: React.ComponentType<{ className?: string }>;
+  descId: string;
+  descEn: string;
+}> = [
+  { id: 'lokasi', icon: MapPin, descId: 'Peta Indonesia hingga Desa Pangkalan Panduk', descEn: 'Indonesia to Pangkalan Panduk Village map' },
+  { id: 'model3d', icon: Box, descId: 'Arsitektur 3D 160 m2 dan 6 mode tampilan', descEn: '160 sq m 3D architecture and 6 viewing modes' },
+  { id: 'alur', icon: Users, descId: 'Simulasi perjalanan pasien dan antrean', descEn: 'Patient journey and queue simulation' },
+  { id: 'teknologi', icon: Cpu, descId: 'Filtrasi HEPA, oksigen, listrik cadangan', descEn: 'HEPA filtration, oxygen, backup power' },
+  { id: 'simulasi', icon: Activity, descId: 'Uji skenario Normal dan Karhutla', descEn: 'Normal and Karhutla scenario laboratory' },
+  { id: 'kelayakan', icon: Briefcase, descId: 'Model bisnis, titik impas, dan 6 kelayakan', descEn: 'Business model, break even, and 6 feasibility pillars' },
 ];
 
 export function HeaderNav() {
@@ -36,7 +52,22 @@ export function HeaderNav() {
   const graphicsQuality = useSimulatorStore((s) => s.graphicsQuality);
   const setGraphicsQuality = useSimulatorStore((s) => s.setGraphicsQuality);
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const t = UI_TEXT[language];
+
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, []);
+
+  const currentItem = NAV_ITEMS.find((n) => n.id === activeModule) ?? NAV_ITEMS[0];
+  const CurrentIcon = currentItem.icon;
 
   return (
     <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#0B1724]/95 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3">
@@ -46,7 +77,7 @@ export function HeaderNav() {
         <div className="min-w-0">
           <h1
             title={OFFICIAL_PROJECT_TITLE}
-            className="text-xs font-semibold text-slate-100 truncate max-w-[260px] lg:max-w-[360px]"
+            className="text-xs font-semibold text-slate-100 truncate max-w-[220px] md:max-w-[340px]"
           >
             {OFFICIAL_PROJECT_TITLE}
           </h1>
@@ -56,27 +87,53 @@ export function HeaderNav() {
         </div>
       </div>
 
-      {/* Center: Compact 6-module navigation toolbar */}
+      {/* Center: Clean Unified Dropdown Menu for All 6 Modules */}
       {hasStarted && (
-        <nav aria-label="Main Navigation" className="hidden md:flex items-center gap-1 bg-slate-900/75 rounded-md p-1 border border-slate-800">
-          {NAV_ORDER.map((mod) => {
-            const active = activeModule === mod;
-            return (
-              <button
-                key={mod}
-                type="button"
-                onClick={() => setActiveModule(mod)}
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-[#3d4ee8] text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-[#025aab]/40'
-                }`}
-              >
-                {t.nav[mod]}
-              </button>
-            );
-          })}
-        </nav>
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-label="Menu Modul"
+            className="flex items-center gap-2 rounded-md bg-slate-900/90 hover:bg-[#025aab]/40 border border-[#3d4ee8]/70 px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors"
+          >
+            <CurrentIcon className="w-3.5 h-3.5 text-[#6d7bf0]" />
+            <span>{t.nav[activeModule]}</span>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {menuOpen && (
+            <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-72 rounded-lg bg-[#0B1724] border border-[#025aab] shadow-2xl p-1.5 z-50">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeModule === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveModule(item.id);
+                      setMenuOpen(false);
+                    }}
+                    className={`w-full flex items-start gap-2.5 rounded-md px-3 py-2 text-left transition-colors ${
+                      active
+                        ? 'bg-[#3d4ee8] text-white'
+                        : 'text-slate-200 hover:bg-[#025aab]/35'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-white' : 'text-[#6d7bf0]'}`} />
+                    <div>
+                      <div className="text-xs font-semibold leading-tight">{t.nav[item.id]}</div>
+                      <div className={`text-[10px] mt-0.5 leading-snug ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                        {language === 'id' ? item.descId : item.descEn}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Right: Tour trigger, panel toggle, graphics quality, ID EN switch, personal branding */}
@@ -85,7 +142,7 @@ export function HeaderNav() {
           <button
             type="button"
             onClick={startGuidedTour}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#3d4ee8] hover:bg-[#025aab] text-white text-xs font-semibold transition-colors"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3d4ee8] hover:bg-[#025aab] text-white text-xs font-semibold transition-colors"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>{t.playGuidedTour}</span>
