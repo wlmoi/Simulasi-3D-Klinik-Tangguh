@@ -8,9 +8,10 @@ import {
   AUTHOR_CREDIT,
   PORTFOLIO_DISPLAY,
   PORTFOLIO_URL,
-  INSTITUTION_NAME,
+  ANTIGRAVITY_URL,
+  GROUP_LABEL,
 } from '@/data/translations';
-import { WAMonogram } from '@/components/branding/Logos';
+import { WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
 import {
   Play,
   Pause,
@@ -240,20 +241,32 @@ export function TourPlaybackBar() {
 
       {/* Final Chapter Credit Sequence */}
       {isFinalChapter && (
-        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl">
-          <p className="text-[11px] uppercase tracking-widest text-[#6d7bf0] font-semibold">
-            {INSTITUTION_NAME}
+        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl space-y-1.5">
+          <p className="text-[11px] uppercase tracking-wider text-[#6d7bf0] font-semibold">
+            {GROUP_LABEL[language]}
           </p>
-          <a
-            href={PORTFOLIO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-100 hover:text-[#6d7bf0]"
-          >
-            <WAMonogram className="w-5 h-5" />
-            <span className="font-semibold">{AUTHOR_CREDIT}</span>
-            <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
-          </a>
+          <div className="flex items-center justify-end gap-2 text-xs text-slate-100">
+            <a
+              href={PORTFOLIO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-[#6d7bf0]"
+            >
+              <WAMonogram className="w-5 h-5" />
+              <span className="font-semibold">{AUTHOR_CREDIT}</span>
+              <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
+            </a>
+            <a
+              href={ANTIGRAVITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded bg-slate-900 border border-slate-700 hover:border-[#3d4ee8] px-2 py-0.5 text-[11px] text-slate-200"
+            >
+              <span className="text-slate-400">with</span>
+              <AntigravityLogo className="w-3.5 h-3.5" />
+              <span>Antigravity</span>
+            </a>
+          </div>
         </div>
       )}
 

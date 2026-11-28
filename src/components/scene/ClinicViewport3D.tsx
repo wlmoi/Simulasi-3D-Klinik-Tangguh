@@ -256,6 +256,9 @@ export function ClinicViewport3D() {
     patientsGroup: THREE.Group;
     patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>;
     staffGroup: THREE.Group;
+    escortNurseMesh: THREE.Group | null;
+    doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean }>;
+    acLedMaterials: THREE.MeshStandardMaterial[];
     wallMaterials: THREE.MeshStandardMaterial[];
     roomFloorMap: Map<string, THREE.MeshStandardMaterial>;
     equipMaterialMap: Map<string, THREE.MeshStandardMaterial>;
@@ -426,28 +429,42 @@ export function ClinicViewport3D() {
     addStyledBox(scene, 3.8, 0.55, 0.65, 8.2, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
     addStyledBox(scene, 3.6, 0.55, 0.65, 13.4, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
 
-    // === MAIN CONCRETE PLINTH, PORCH, SIGNBOARD & ACCESSIBLE RAMP ===
+    // === MAIN CONCRETE PLINTH, WIDENED COVERED VERANDA, OUTDOOR WAITING BENCHES & ACCESSIBLE RAMP ===
     addStyledBox(scene, 16.4, 0.26, 10.4, 8, 0.13, 5, '#CBD5E1', { roughness: 0.78 });
-    addStyledBox(scene, 5.8, 0.26, 2.7, 3.0, 0.13, -1.3, '#E2E8F0', { roughness: 0.72 });
+    // Widened shaded front veranda (x: -0.2..9.8, width 10.0 m, depth 3.2 m) for drop-off, security post, and outdoor waiting
+    addStyledBox(scene, 10.0, 0.26, 3.2, 4.8, 0.13, -1.55, '#E2E8F0', { roughness: 0.72 });
+
+    // Outdoor Shaded Waiting Benches on Widened Veranda (for accompanying family & overflow waiting)
+    [6.65, 8.65].forEach((bx) => {
+      addStyledBox(scene, 1.55, 0.08, 0.52, bx, 0.56, -1.55, '#025aab', { roughness: 0.6 });
+      addStyledBox(scene, 1.55, 0.42, 0.07, bx, 0.8, -1.3, '#3d4ee8', { roughness: 0.6 });
+      [-0.62, 0.62].forEach((lx) =>
+        addStyledBox(scene, 0.07, 0.44, 0.48, bx + lx, 0.36, -1.55, '#334155', { metalness: 0.65 })
+      );
+    });
+    // Compact Security Check-in Podium on West Veranda beside ramp
+    addStyledBox(scene, 0.72, 1.05, 0.52, 0.65, 0.78, -2.35, '#1E3A5F', { roughness: 0.5 });
+    addStyledBox(scene, 0.78, 0.06, 0.58, 0.65, 1.32, -2.35, '#025aab', { roughness: 0.4 });
+
     // Accessible Pedestrian Ramp with Yellow Tactile Warning Strip & Double Handrails
-    addStyledBox(scene, 3.0, 0.14, 1.5, -1.25, 0.07, -1.3, '#CBD5E1', { rotZ: 0.06 });
-    addStyledBox(scene, 0.35, 0.02, 1.45, -2.55, 0.05, -1.3, '#F59E0B', { castShadow: false });
-    [-1.95, -0.65].forEach((rz) => {
-      addStyledBox(scene, 2.9, 0.045, 0.045, -1.25, 0.76, rz, '#025aab', { metalness: 0.65, roughness: 0.25 });
-      addStyledBox(scene, 2.9, 0.035, 0.035, -1.25, 0.48, rz, '#3d4ee8', { metalness: 0.65, roughness: 0.25 });
-      [-2.5, -1.25, 0.0].forEach((px) => {
+    addStyledBox(scene, 3.2, 0.14, 1.6, -1.75, 0.07, -1.55, '#CBD5E1', { rotZ: 0.06 });
+    addStyledBox(scene, 0.35, 0.02, 1.55, -3.15, 0.05, -1.55, '#F59E0B', { castShadow: false });
+    [-2.25, -0.85].forEach((rz) => {
+      addStyledBox(scene, 3.1, 0.045, 0.045, -1.75, 0.76, rz, '#025aab', { metalness: 0.65, roughness: 0.25 });
+      addStyledBox(scene, 3.1, 0.035, 0.035, -1.75, 0.48, rz, '#3d4ee8', { metalness: 0.65, roughness: 0.25 });
+      [-3.1, -1.75, -0.35].forEach((px) => {
         addStyledBox(scene, 0.045, 0.76, 0.045, px, 0.38, rz, '#475569', { metalness: 0.7 });
       });
     });
 
-    // Porch Architectural Columns with Stone Plinth Bases
-    [0.45, 5.55].forEach((cx) => {
-      addStyledBox(scene, 0.38, 0.65, 0.38, cx, 0.45, -2.35, '#64748B', { roughness: 0.8 });
-      addStyledBox(scene, 0.26, 2.6, 0.26, cx, 2.0, -2.35, '#F8FAFC', { roughness: 0.5 });
+    // Widened Porch Architectural Columns with Stone Plinth Bases
+    [0.15, 4.95, 9.55].forEach((cx) => {
+      addStyledBox(scene, 0.38, 0.65, 0.38, cx, 0.45, -2.85, '#64748B', { roughness: 0.8 });
+      addStyledBox(scene, 0.26, 2.6, 0.26, cx, 2.0, -2.85, '#F8FAFC', { roughness: 0.5 });
     });
-    // Entrance Canopy Fascia & Crisp Clinic Signboard ("KLINIK PRATAMA TANGGUH KARHUTLA")
-    addStyledBox(scene, 6.2, 0.24, 2.9, 3.0, 3.22, -1.35, '#025aab', { roughness: 0.4 });
-    addStyledBox(scene, 5.9, 0.92, 0.12, 3.0, 3.74, -2.72, '#FFFFFF', {
+    // Widened Entrance Canopy Fascia & Crisp Clinic Signboard ("KLINIK PRATAMA TANGGUH KARHUTLA")
+    addStyledBox(scene, 10.2, 0.24, 3.4, 4.8, 3.22, -1.6, '#025aab', { roughness: 0.4 });
+    addStyledBox(scene, 6.4, 0.96, 0.12, 4.8, 3.74, -3.22, '#FFFFFF', {
       map: textures.facadeSign,
       roughness: 0.3,
       metalness: 0.1,
@@ -568,6 +585,111 @@ export function ClinicViewport3D() {
     addPartition(2.6, 0.14, 7.1, 6.0);
     addPartition(2.2, 0.14, 10.7, 6.0);
     addPartition(1.6, 0.14, 13.5, 6.0);
+
+    // === INTERACTIVE HINGED ROOM DOORS (Auto-Open for Patients/Nurses + Click to Open/Close!) ===
+    const doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean }> = [];
+    CLINIC_ROOMS.forEach((room) => {
+      if (room.doorOrientation !== 'horizontal') return;
+      const dx = room.door[0];
+      const dz = room.door[1];
+      const dw = Math.min(1.05, room.doorWidth);
+      const hingeX = dx - dw / 2;
+      const openDir = dz <= 4.1 ? -1 : 1; // Swing inward into each room
+
+      const pivot = new THREE.Group();
+      pivot.position.set(hingeX, 0.28, dz);
+
+      const doorInspect: InspectableObject = {
+        kind: 'equipment',
+        id: `door-${room.id}`,
+        title: { id: `Pintu ${room.name.id}`, en: `${room.name.en} Door` },
+        metricValue: `${Math.round(dw * 100)} cm`,
+        metricLabel: { id: 'Klik pintu untuk buka atau tutup manual', en: 'Click door to toggle open or closed' },
+        summary: {
+          id: 'Pintu klinis berengsel dengan kaca intip yang terbuka otomatis saat pasien atau suster melintas dan dapat dibuka tutup manual',
+          en: 'Hinged clinical vision panel door opening automatically for patients or nurses and clickable to toggle manually',
+        },
+        details: [
+          {
+            id: 'Lebar bukaan ramah aksesibilitas pasien serta kursi roda',
+            en: 'Clear opening width sized for patient and wheelchair accessibility',
+          },
+        ],
+        evidence: 'planning_assumption',
+      };
+
+      // Door leaf (wood-slate architectural finish) + vision glass + chrome handle
+      const leaf = addStyledBox(pivot, dw - 0.04, 2.15, 0.06, dw / 2, 1.075, 0, '#CBD5E1', {
+        roughness: 0.45,
+        metalness: 0.15,
+        inspectData: doorInspect,
+      });
+      leaf.userData.doorId = room.id;
+      const glassPanel = addStyledBox(pivot, 0.24, 0.72, 0.075, dw * 0.65, 1.48, 0, '#93C5FD', {
+        roughness: 0.1,
+        metalness: 0.6,
+        opacity: 0.65,
+        transparent: true,
+        castShadow: false,
+        inspectData: doorInspect,
+      });
+      glassPanel.userData.doorId = room.id;
+      const handle = addStyledBox(pivot, 0.14, 0.04, 0.14, dw - 0.14, 1.02, 0, '#334155', {
+        metalness: 0.85,
+        roughness: 0.2,
+        inspectData: doorInspect,
+      });
+      handle.userData.doorId = room.id;
+
+      wallsGroup.add(pivot);
+      doors.push({ id: room.id, pivot, x: dx, z: dz, openDir, manualOpen: false });
+    });
+
+    // === INDOOR SPLIT AIR CONDITIONING (AC) UNITS IN CLINICAL ROOMS ===
+    const acLedMaterials: THREE.MeshStandardMaterial[] = [];
+    const acPlacements: Array<{ id: string; roomName: string; x: number; z: number; rotY: number }> = [
+      { id: 'ac-wait', roomName: 'Pendaftaran dan Ruang Tunggu', x: 2.8, z: 0.24, rotY: 0 },
+      { id: 'ac-triage', roomName: 'Ruang Triase', x: 7.5, z: 0.24, rotY: 0 },
+      { id: 'ac-clean', roomName: 'Ruang Udara Bersih', x: 11.2, z: 0.24, rotY: 0 },
+      { id: 'ac-c1', roomName: 'Ruang Konsultasi 1', x: 1.75, z: 9.76, rotY: Math.PI },
+      { id: 'ac-c2', roomName: 'Ruang Konsultasi 2', x: 5.25, z: 9.76, rotY: Math.PI },
+      { id: 'ac-treat', roomName: 'Ruang Tindakan', x: 9.0, z: 9.76, rotY: Math.PI },
+    ];
+    acPlacements.forEach((ac) => {
+      const acGroup = new THREE.Group();
+      acGroup.position.set(ac.x, 2.58, ac.z);
+      acGroup.rotation.y = ac.rotY;
+
+      const acInspect: InspectableObject = {
+        kind: 'equipment',
+        id: ac.id,
+        title: { id: `Air Conditioning Split (${ac.roomName})`, en: `Split Air Conditioning (${ac.roomName})` },
+        metricValue: '1 PK Inverter',
+        metricLabel: { id: 'Pendingin udara ruang klinis tropis', en: 'Tropical clinical room cooling unit' },
+        summary: {
+          id: 'Menjaga kenyamanan termal dan kelembapan ruang layanan medis di iklim tropis Riau serta terhubung ke unit kondensor luar ruang',
+          en: 'Maintains thermal comfort and humidity in tropical Riau climate linked to exterior condenser units',
+        },
+        details: [
+          {
+            id: 'Saat listrik padam, AC dimatikan agar daya cadangan diprioritaskan untuk filtrasi HEPA dan oksigen medis',
+            en: 'During power outage, AC sheds load so backup power prioritizes HEPA filtration and medical oxygen',
+          },
+        ],
+        evidence: 'planning_assumption',
+      };
+
+      addStyledBox(acGroup, 0.92, 0.28, 0.22, 0, 0, 0, '#F8FAFC', { roughness: 0.3, metalness: 0.1, inspectData: acInspect });
+      addStyledBox(acGroup, 0.84, 0.05, 0.04, 0, -0.1, 0.11, '#334155', { inspectData: acInspect });
+      const ledMesh = addStyledBox(acGroup, 0.16, 0.03, 0.02, 0.3, 0.04, 0.115, '#38BDF8', {
+        emissive: '#38BDF8',
+        emissiveIntensity: 0.85,
+        inspectData: acInspect,
+      });
+      acLedMaterials.push(ledMesh.material as THREE.MeshStandardMaterial);
+      wallsGroup.add(acGroup);
+    });
+
     scene.add(wallsGroup);
 
     // === DETAILED TROPICAL PITCHED ROOF WITH CLOSED GABLES & DOWNSPOUTS ===
@@ -886,6 +1008,9 @@ export function ClinicViewport3D() {
       patientsGroup,
       patientMeshMap,
       staffGroup,
+      escortNurseMesh: null,
+      doors,
+      acLedMaterials,
       wallMaterials,
       roomFloorMap,
       equipMaterialMap,
@@ -917,6 +1042,14 @@ export function ClinicViewport3D() {
       const hits = raycaster.intersectObjects(scene.children, true);
       const hitWithData = hits.find((h) => h.object.userData?.inspect);
       if (hitWithData) {
+        if (hitWithData.object.userData?.doorId && sceneRefs.current) {
+          const targetDoor = sceneRefs.current.doors.find(
+            (d) => d.id === hitWithData.object.userData.doorId
+          );
+          if (targetDoor) {
+            targetDoor.manualOpen = !targetDoor.manualOpen;
+          }
+        }
         setSelectedObject(hitWithData.object.userData.inspect as InspectableObject);
       } else {
         setSelectedObject(null);
@@ -977,8 +1110,10 @@ export function ClinicViewport3D() {
         tree.rotation.x = Math.cos(tSec * 0.42 + idx * 0.7) * 0.012;
       });
 
-      // Smooth patient walking interpolation, facing direction, and gentle step bob
-      refs.patientMeshMap.forEach((entry, pid) => {
+      // Smooth patient walking interpolation + find actively moving patient for Nurse Escort!
+      let escortedX: number | null = null;
+      let escortedZ: number | null = null;
+      for (const [pid, entry] of refs.patientMeshMap.entries()) {
         const dx = entry.targetX - entry.mesh.position.x;
         const dz = entry.targetZ - entry.mesh.position.z;
         const dist = Math.hypot(dx, dz);
@@ -988,9 +1123,49 @@ export function ClinicViewport3D() {
           const desiredRot = Math.atan2(dx, dz);
           entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, desiredRot, dt * 5.0);
           entry.mesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.2 + pid)) * 0.045;
+          if (escortedX === null && entry.mesh.position.z > 2.2 && entry.mesh.position.z < 9.5) {
+            escortedX = entry.mesh.position.x;
+            escortedZ = entry.mesh.position.z;
+          }
         } else {
           entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, 0.28, dt * 5.0);
         }
+      }
+
+      // Realistic Nurse Escort (Suster 1 picks up & escorts moving patient along corridor to Doctor / Equipment!)
+      if (refs.escortNurseMesh) {
+        const nxTarget = escortedX !== null ? Math.min(14.5, escortedX + 0.55) : 7.6;
+        const nzTarget = escortedZ !== null ? escortedZ : 1.55;
+        const ndx = nxTarget - refs.escortNurseMesh.position.x;
+        const ndz = nzTarget - refs.escortNurseMesh.position.z;
+        const ndist = Math.hypot(ndx, ndz);
+        refs.escortNurseMesh.position.x = THREE.MathUtils.lerp(refs.escortNurseMesh.position.x, nxTarget, dt * 2.4);
+        refs.escortNurseMesh.position.z = THREE.MathUtils.lerp(refs.escortNurseMesh.position.z, nzTarget, dt * 2.4);
+        if (ndist > 0.08) {
+          refs.escortNurseMesh.rotation.y = THREE.MathUtils.lerp(refs.escortNurseMesh.rotation.y, Math.atan2(ndx, ndz), dt * 4.5);
+          refs.escortNurseMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.0)) * 0.04;
+        } else {
+          refs.escortNurseMesh.position.y = THREE.MathUtils.lerp(refs.escortNurseMesh.position.y, 0.28, dt * 4.5);
+        }
+      }
+
+      // Smooth Hinged Door Auto-Open (when Patient or Nurse approaches) + Manual Toggle
+      refs.doors.forEach((door) => {
+        let nearPerson = door.manualOpen;
+        if (!nearPerson) {
+          refs.patientMeshMap.forEach((entry) => {
+            if (Math.hypot(entry.mesh.position.x - door.x, entry.mesh.position.z - door.z) < 1.65) {
+              nearPerson = true;
+            }
+          });
+        }
+        if (!nearPerson && refs.escortNurseMesh) {
+          if (Math.hypot(refs.escortNurseMesh.position.x - door.x, refs.escortNurseMesh.position.z - door.z) < 1.65) {
+            nearPerson = true;
+          }
+        }
+        const targetAngle = nearPerson ? door.openDir * 1.38 : 0;
+        door.pivot.rotation.y = THREE.MathUtils.lerp(door.pivot.rotation.y, targetAngle, dt * 4.2);
       });
 
       // Slow dignified camera orbit during guided tour
@@ -1153,8 +1328,16 @@ export function ClinicViewport3D() {
     refs.conduitGroup.visible =
       activeEngineeringLayer === 'backup' || activeEngineeringLayer === 'electrical';
 
-    // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses, and 1 Maintenance / Clinical Engineer
+    // Sync AC LED power status indicators
+    refs.acLedMaterials.forEach((mat) => {
+      mat.color.set(simParams.powerAvailable ? '#38BDF8' : '#334155');
+      mat.emissive.set(simParams.powerAvailable ? '#38BDF8' : '#000000');
+      mat.emissiveIntensity = simParams.powerAvailable ? 0.85 : 0;
+    });
+
+    // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), and 1 Maintenance / Clinical Engineer
     refs.staffGroup.clear();
+    refs.escortNurseMesh = null;
 
     // 1. Manajemen Keuangan & Administrasi (at Reception / Billing Desk)
     const financeOfficer = createArticulatedHuman('#4F46E5', '#0F172A', '#E0E7FF', {
@@ -1271,6 +1454,7 @@ export function ClinicViewport3D() {
       });
       n1.position.set(7.6, 0.28, 1.55);
       refs.staffGroup.add(n1);
+      refs.escortNurseMesh = n1;
     }
     if (simParams.nurses >= 2) {
       const n2 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {

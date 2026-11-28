@@ -74,3 +74,29 @@ export function WAMonogram({ className = 'w-7 h-7' }: { className?: string }) {
     </svg>
   );
 }
+
+export function AntigravityLogo({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-label="Antigravity Logo"
+    >
+      <defs>
+        <linearGradient id="agArchGrad" x1="4" y1="28" x2="28" y2="4" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#2563EB" />
+          <stop offset="32%" stopColor="#34A853" />
+          <stop offset="56%" stopColor="#FBBC05" />
+          <stop offset="76%" stopColor="#EA4335" />
+          <stop offset="100%" stopColor="#4285F4" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M4.5 27.5C7.6 17.8 11.2 4.5 16 4.5C20.8 4.5 24.4 17.8 27.5 27.5C25.2 27.5 23.4 26.8 22.1 24.5C20.7 21.8 18.8 19.2 16 19.2C13.2 19.2 11.3 21.8 9.9 24.5C8.6 26.8 6.8 27.5 4.5 27.5Z"
+        fill="url(#agArchGrad)"
+      />
+    </svg>
+  );
+}

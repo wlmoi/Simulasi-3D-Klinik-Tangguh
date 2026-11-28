@@ -5,12 +5,13 @@ import { useSimulatorStore } from '@/store/useSimulatorStore';
 import {
   UI_TEXT,
   OFFICIAL_PROJECT_TITLE,
-  INSTITUTION_NAME,
+  GROUP_LABEL,
   AUTHOR_CREDIT,
   PORTFOLIO_DISPLAY,
   PORTFOLIO_URL,
+  ANTIGRAVITY_URL,
 } from '@/data/translations';
-import { ClinicLogo, WAMonogram } from '@/components/branding/Logos';
+import { ClinicLogo, WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
 import type { AppModule } from '@/types/clinic';
 import {
   Play,
@@ -82,7 +83,7 @@ export function HeaderNav() {
             {OFFICIAL_PROJECT_TITLE}
           </h1>
           <p className="text-[10px] text-slate-400 truncate">
-            {INSTITUTION_NAME}
+            {GROUP_LABEL[language]}
           </p>
         </div>
       </div>
@@ -196,20 +197,32 @@ export function HeaderNav() {
           </button>
         </div>
 
-        {/* Refined Personal Branding */}
-        <a
-          href={PORTFOLIO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`${AUTHOR_CREDIT} ${PORTFOLIO_DISPLAY}`}
-          className="hidden xl:flex items-center gap-1.5 pl-2 border-l border-slate-800 hover:opacity-90 transition-opacity"
-        >
-          <WAMonogram className="w-6 h-6" />
-          <div className="leading-tight">
-            <div className="text-[10px] font-semibold text-slate-200">{AUTHOR_CREDIT}</div>
-            <div className="text-[9px] text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</div>
-          </div>
-        </a>
+        {/* Refined Personal Branding + Antigravity */}
+        <div className="hidden xl:flex items-center gap-2 pl-2 border-l border-slate-800">
+          <a
+            href={PORTFOLIO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`${AUTHOR_CREDIT} ${PORTFOLIO_DISPLAY}`}
+            className="flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+          >
+            <WAMonogram className="w-6 h-6" />
+            <div className="leading-tight">
+              <div className="text-[10px] font-semibold text-slate-200">{AUTHOR_CREDIT}</div>
+              <div className="text-[9px] text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</div>
+            </div>
+          </a>
+          <a
+            href={ANTIGRAVITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Built with Google Antigravity"
+            className="flex items-center gap-1 rounded bg-slate-900 border border-slate-700/80 hover:border-[#3d4ee8] px-1.5 py-1 text-[10px] text-slate-300 hover:text-white transition-colors"
+          >
+            <span className="text-slate-400">with</span>
+            <AntigravityLogo className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
     </header>
   );

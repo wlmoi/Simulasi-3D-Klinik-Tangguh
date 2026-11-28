@@ -6,12 +6,13 @@ import { useSimulatorStore } from '@/store/useSimulatorStore';
 import {
   UI_TEXT,
   OFFICIAL_PROJECT_TITLE,
-  INSTITUTION_NAME,
+  GROUP_LABEL,
   AUTHOR_CREDIT,
   PORTFOLIO_DISPLAY,
   PORTFOLIO_URL,
+  ANTIGRAVITY_URL,
 } from '@/data/translations';
-import { ClinicLogo, WAMonogram } from '@/components/branding/Logos';
+import { ClinicLogo, WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
 import { Play, Compass } from 'lucide-react';
 
 export function OpeningOverlay() {
@@ -33,8 +34,8 @@ export function OpeningOverlay() {
       <div className="pointer-events-auto max-w-2xl space-y-5">
         <div className="flex items-center gap-3">
           <ClinicLogo className="w-10 h-10" />
-          <span className="text-xs uppercase tracking-[0.22em] text-[#6d7bf0] font-semibold">
-            {INSTITUTION_NAME}
+          <span className="text-xs uppercase tracking-[0.16em] text-[#6d7bf0] font-semibold">
+            {GROUP_LABEL[language]}
           </span>
         </div>
 
@@ -73,16 +74,29 @@ export function OpeningOverlay() {
 
       <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
         <span>{t.conceptualNotice}</span>
-        <a
-          href={PORTFOLIO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 text-slate-300 hover:text-[#6d7bf0] transition-colors"
-        >
-          <WAMonogram className="w-5 h-5" />
-          <span>{AUTHOR_CREDIT}</span>
-          <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
-        </a>
+        <div className="flex flex-wrap items-center gap-2.5 text-slate-300">
+          <a
+            href={PORTFOLIO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 hover:text-[#6d7bf0] transition-colors"
+          >
+            <WAMonogram className="w-5 h-5" />
+            <span>{AUTHOR_CREDIT}</span>
+            <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
+          </a>
+          <a
+            href={ANTIGRAVITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Built with Google Antigravity"
+            className="flex items-center gap-1.5 rounded bg-slate-900/90 border border-slate-700 hover:border-[#3d4ee8] px-2 py-0.5 text-[11px] text-slate-200 hover:text-white transition-colors"
+          >
+            <span className="text-slate-400">with</span>
+            <AntigravityLogo className="w-4 h-4" />
+            <span>Antigravity</span>
+          </a>
+        </div>
       </div>
     </motion.div>
   );

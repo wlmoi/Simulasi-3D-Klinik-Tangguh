@@ -3,10 +3,14 @@ import type { Language, AppModule, ViewingMode, EngineeringLayer, EvidenceCatego
 export const OFFICIAL_PROJECT_TITLE =
   'Studi Kelayakan dan Perencanaan Klinik Pratama Tangguh Karhutla di Desa Pangkalan Panduk, Kabupaten Pelalawan, Riau';
 
-export const INSTITUTION_NAME = 'Institut Teknologi Bandung';
+export const GROUP_LABEL: Record<Language, string> = {
+  id: 'Kelompok 5 EB4013 Asesmen dan Manajemen Teknologi Kesehatan',
+  en: 'Group 5 EB4013 Health Technology Assessment and Management',
+};
 export const AUTHOR_CREDIT = 'Made by William Anthony';
 export const PORTFOLIO_DISPLAY = 'wlmoi.vercel.app';
 export const PORTFOLIO_URL = 'https://wlmoi.vercel.app';
+export const ANTIGRAVITY_URL = 'https://antigravity.google';
 
 export const UI_TEXT: Record<Language, {
   heroTitle: string;

@@ -11,8 +11,8 @@ import { TourPlaybackBar } from '@/components/ui/TourPlaybackBar';
 import { ScenarioLabPanel } from '@/components/ui/ScenarioLabPanel';
 import { TechnologyPanel } from '@/components/ui/TechnologyPanel';
 import { FeasibilityPanel } from '@/components/ui/FeasibilityPanel';
-import { UI_TEXT, AUTHOR_CREDIT, PORTFOLIO_DISPLAY, PORTFOLIO_URL } from '@/data/translations';
-import { WAMonogram } from '@/components/branding/Logos';
+import { UI_TEXT, AUTHOR_CREDIT, PORTFOLIO_DISPLAY, PORTFOLIO_URL, ANTIGRAVITY_URL } from '@/data/translations';
+import { WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
 
 const GeographicViewport = dynamic(
   () => import('@/components/geo/GeographicViewport').then((m) => m.GeographicViewport),
@@ -83,11 +83,22 @@ export function AppShell() {
             href={PORTFOLIO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 hover:text-[#6d7bf0] transition-colors"
+            className="flex items-center gap-1.5 hover:text-[#6d7bf0] transition-colors"
           >
             <WAMonogram className="w-4 h-4" />
             <span>{AUTHOR_CREDIT}</span>
             <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
+          </a>
+          <a
+            href={ANTIGRAVITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Built with Google Antigravity"
+            className="flex items-center gap-1 pl-1.5 border-l border-slate-700 hover:text-white transition-colors"
+          >
+            <span>with</span>
+            <AntigravityLogo className="w-3.5 h-3.5" />
+            <span>Antigravity</span>
           </a>
         </footer>
       )}
