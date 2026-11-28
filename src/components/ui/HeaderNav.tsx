@@ -71,14 +71,14 @@ export function HeaderNav() {
   const CurrentIcon = currentItem.icon;
 
   return (
-    <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#0B1724]/95 border-b border-slate-800/90 px-4 flex items-center justify-between gap-3">
+    <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#0B1724] border-b border-slate-800/90 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3">
       {/* Left: Project identity */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <ClinicLogo className="w-8 h-8 shrink-0" />
-        <div className="min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
+        <ClinicLogo className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+        <div className="min-w-0 hidden sm:block">
           <h1
             title={OFFICIAL_PROJECT_TITLE}
-            className="text-xs font-semibold text-slate-100 truncate max-w-[220px] md:max-w-[340px]"
+            className="text-xs font-semibold text-slate-100 truncate max-w-[180px] md:max-w-[300px] lg:max-w-[340px]"
           >
             {OFFICIAL_PROJECT_TITLE}
           </h1>
@@ -96,15 +96,15 @@ export function HeaderNav() {
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-label="Menu Modul"
-            className="flex items-center gap-2 rounded-md bg-slate-900/90 hover:bg-[#025aab]/40 border border-[#3d4ee8]/70 px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors"
+            className="flex items-center gap-1.5 sm:gap-2 rounded-md bg-slate-900 hover:bg-[#025aab]/40 border border-[#3d4ee8]/80 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors"
           >
-            <CurrentIcon className="w-3.5 h-3.5 text-[#6d7bf0]" />
-            <span>{t.nav[activeModule]}</span>
-            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+            <CurrentIcon className="w-3.5 h-3.5 text-[#6d7bf0] shrink-0" />
+            <span className="max-w-[110px] sm:max-w-none truncate">{t.nav[activeModule]}</span>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {menuOpen && (
-            <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-72 rounded-lg bg-[#0B1724] border border-[#025aab] shadow-2xl p-1.5 z-50">
+            <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-lg bg-[#0B1724] border border-[#025aab] shadow-2xl p-1.5 z-50">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeModule === item.id;

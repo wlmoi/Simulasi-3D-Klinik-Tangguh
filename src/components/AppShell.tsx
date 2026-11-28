@@ -69,7 +69,7 @@ export function AppShell() {
       )}
 
       {hasStarted && !tourActive && !isGeoScene && (
-        <div className="pointer-events-none fixed top-16 left-4 z-10 rounded bg-[#0B1724] border border-slate-700/80 px-3 py-1.5 text-[11px] text-slate-300 shadow">
+        <div className="hidden sm:block pointer-events-none fixed top-16 left-4 z-10 rounded bg-[#0B1724] border border-slate-700/80 px-3 py-1.5 text-[11px] text-slate-300 shadow">
           {t.inspect.clickHint}
         </div>
       )}

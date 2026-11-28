@@ -46,36 +46,36 @@ export function OpeningOverlay() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.55 }}
-      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between pt-20 pb-8 px-8 md:px-14 bg-gradient-to-r from-[#0B1724]/95 via-[#0B1724]/65 to-transparent"
+      className="fixed inset-0 z-20 overflow-y-auto flex flex-col justify-between pt-16 sm:pt-20 pb-6 sm:pb-8 px-4 sm:px-8 md:px-14 bg-gradient-to-r from-[#0B1724]/95 via-[#0B1724]/75 to-[#0B1724]/30 sm:to-transparent"
     >
-      <div />
+      <div className="hidden sm:block" />
 
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.65, ease: 'easeOut' }}
-        className="pointer-events-auto max-w-2xl space-y-5"
+        className="pointer-events-auto max-w-2xl space-y-3.5 sm:space-y-5 my-auto py-4"
       >
         {/* Clinical Academic Identity Badge */}
-        <div className="inline-flex items-center gap-3 rounded-full bg-[#0B1724] border border-[#025aab] px-3.5 py-1.5 shadow-lg">
-          <ClinicLogo className="w-6 h-6" />
-          <span className="text-[11px] uppercase tracking-[0.14em] text-[#6d7bf0] font-semibold">
+        <div className="inline-flex items-center gap-2.5 rounded-full bg-[#0B1724] border border-[#025aab] px-3 py-1.5 shadow-lg max-w-full">
+          <ClinicLogo className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+          <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.14em] text-[#6d7bf0] font-semibold leading-tight">
             {GROUP_LABEL[language]}
           </span>
         </div>
 
         {/* Main Hero Title */}
-        <div className="space-y-2">
-          <h2 className="text-[44px] md:text-[56px] leading-[1.04] font-bold tracking-tight text-slate-50">
+        <div className="space-y-1.5 sm:space-y-2">
+          <h2 className="text-3xl sm:text-[44px] md:text-[56px] leading-[1.06] font-bold tracking-tight text-slate-50">
             {t.heroTitle}
           </h2>
-          <p className="text-[20px] md:text-[22px] text-blue-100 font-normal leading-snug">
+          <p className="text-base sm:text-[20px] md:text-[22px] text-blue-100 font-normal leading-snug">
             {t.heroSubtitle}
           </p>
         </div>
 
         {/* Animated Clinical ECG Precision Pulse Line */}
-        <div className="w-72 h-7 overflow-hidden">
+        <div className="w-56 sm:w-72 h-6 sm:h-7 overflow-hidden">
           <svg viewBox="0 0 320 32" fill="none" className="w-full h-full" aria-hidden="true">
             <motion.path
               d="M0 16 H78 L90 16 L98 5 L108 27 L117 11 L126 16 H204 L214 16 L221 7 L230 25 L238 13 L246 16 H320"

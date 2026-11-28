@@ -38,12 +38,20 @@ const CAMERA_PRESETS: Record<
   ViewingMode,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  exterior: { pos: [-7.0, 10.5, -10.0], target: [8.0, 1.8, 4.8] },
-  cutaway: { pos: [8.0, 16.0, -8.8], target: [8.0, 0.7, 5.0] },
+  exterior: { pos: [-6.4, 9.2, -9.6], target: [7.6, 1.8, 3.8] },
+  cutaway: { pos: [8.0, 14.8, -7.8], target: [8.0, 0.7, 5.0] },
   floorplan: { pos: [8.0, 24.0, 5.01], target: [8.0, 0.0, 5.0] },
   walkthrough: { pos: [2.8, 1.65, 5.0], target: [9.5, 1.55, 5.0] },
   exploded: { pos: [-6.2, 12.8, -9.5], target: [8.0, 2.3, 5.0] },
   engineering: { pos: [21.5, 12.2, -6.0], target: [9.5, 1.3, 5.0] },
+};
+
+const SUBTLE_ROOM_TINTS: Record<RoomSpec['zone'], string> = {
+  public: '#F8FAFC',
+  clinical: '#EFF6FF',
+  resilience: '#E0E7FF',
+  support: '#F1F5F9',
+  utility: '#FEF9C3',
 };
 
 const ZONE_COLORS: Record<RoomSpec['zone'], string> = {
@@ -517,9 +525,15 @@ export function ClinicViewport3D() {
     const addWall = (w: number, d: number, x: number, z: number, color = '#F8FAFC', useStucco = true) => {
       const m = addStyledBox(wallsGroup, w, wh, d, x, wh / 2 + 0.26, z, color, {
         map: useStucco ? textures.stuccoWall : undefined,
-        roughness: 0.82,
+        roughness: 0.78,
       });
       wallMaterials.push(m.material as THREE.MeshStandardMaterial);
+      // Crisp dark-slate architectural section-cut top coping strip so every room boundary is razor-clear!
+      const cap = addStyledBox(wallsGroup, w + 0.01, 0.05, d + 0.01, x, wh + 0.285, z, '#1E293B', {
+        roughness: 0.5,
+        castShadow: false,
+      });
+      wallMaterials.push(cap.material as THREE.MeshStandardMaterial);
     };
     // Exterior Perimeter Walls
     addWall(2.1, 0.16, 1.05, 0.08);
@@ -1372,7 +1386,7 @@ export function ClinicViewport3D() {
       const isSelected = selectedObject?.id === room.id;
       const isBlocked = simResult.bottlenecks.roomConstrained && (room.id === 'consult1' || room.id === 'consult2');
       mat.color.set(
-        isSelected ? '#A5B4FC' : isBlocked ? '#FDE68A' : showZoning ? ZONE_COLORS[room.zone] : '#FFFFFF'
+        isSelected ? '#A5B4FC' : isBlocked ? '#FDE68A' : showZoning ? ZONE_COLORS[room.zone] : SUBTLE_ROOM_TINTS[room.zone]
       );
     });
 
@@ -1711,18 +1725,18 @@ export function ClinicViewport3D() {
         <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       )}
 
-      {/* Crisp 3D Role Legend & Live Total People Counter (Top-Left) */}
+      {/* Crisp 3D Role Legend & Live Total People Counter (Compact on Mobile, Full Grid on Desktop) */}
       {!tourActive && (
-        <div className="pointer-events-none absolute top-14 left-4 z-10 rounded-lg bg-[#0B1724] border border-[#025aab] px-3 py-2.5 text-[11px] text-slate-200 shadow-xl space-y-2">
-          <div className="flex items-center justify-between gap-4 border-b border-slate-800 pb-1.5">
+        <div className="pointer-events-none absolute top-16 sm:top-14 left-2 sm:left-4 z-10 rounded-lg bg-[#0B1724] border border-[#025aab] px-2.5 sm:px-3 py-1.5 sm:py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4 sm:border-b sm:border-slate-800 sm:pb-1.5">
             <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
               {language === 'id' ? 'Total di Area Klinik' : 'Total Around Clinic'}
             </span>
-            <span className="rounded bg-[#3d4ee8] px-2 py-0.5 text-xs font-bold text-white">
+            <span className="rounded bg-[#3d4ee8] px-2 py-0.5 text-[11px] sm:text-xs font-bold text-white">
               {totalPeopleAround} {language === 'id' ? 'orang' : 'people'}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+          <div className="hidden sm:grid grid-cols-2 gap-x-4 gap-y-1">
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
@@ -1773,7 +1787,7 @@ function ViewingModeToolbar({
   ];
 
   return (
-    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-lg bg-[#0B1724] border border-[#025aab] px-2 py-1.5 shadow-2xl">
+    <div className="absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-16px)] overflow-x-auto flex items-center gap-1 rounded-lg bg-[#0B1724] border border-[#025aab] px-2 py-1.5 shadow-2xl">
       <Eye className="w-3.5 h-3.5 text-[#6d7bf0] ml-1 mr-1 hidden sm:block" />
       {modes.map((m) => (
         <button

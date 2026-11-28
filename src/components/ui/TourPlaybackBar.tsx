@@ -199,18 +199,18 @@ export function TourPlaybackBar() {
   return (
     <>
       {/* Large Minimal Typography Chapter Overlay */}
-      <div className="pointer-events-none fixed top-20 left-6 right-6 z-20 flex items-start justify-between gap-6">
+      <div className="pointer-events-none fixed top-16 sm:top-20 left-3 right-3 sm:left-6 sm:right-6 z-20 flex items-start justify-between gap-4 sm:gap-6">
         <div className="max-w-2xl">
-          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-[#6d7bf0] font-semibold">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[10px] sm:text-xs uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#6d7bf0] font-semibold">
             <span>
               {t.tour.chapterPrefix} {chapter.index + 1} dari {TOUR_CHAPTERS.length}
             </span>
             <span className="text-slate-300">{chapter.title[language]}</span>
           </div>
-          <h2 className="mt-1 text-[40px] md:text-[48px] leading-[1.08] font-bold text-slate-50 drop-shadow-lg tracking-tight">
+          <h2 className="mt-1 text-2xl sm:text-[40px] md:text-[48px] leading-[1.08] font-bold text-slate-50 drop-shadow-lg tracking-tight">
             {chapter.headline[language]}
           </h2>
-          <p className="mt-2 text-[18px] text-slate-200 leading-snug max-w-xl drop-shadow">
+          <p className="mt-1.5 sm:mt-2 text-xs sm:text-[18px] text-slate-200 leading-snug max-w-xl drop-shadow">
             {chapter.subtitle[language]}
           </p>
 
@@ -272,15 +272,15 @@ export function TourPlaybackBar() {
 
       {/* Subtitle Caption Strip */}
       {subtitlesEnabled && (
-        <div className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-3xl w-[90%] text-center">
-          <div className="inline-block rounded-md bg-[#0B1724] border border-[#025aab] px-4 py-2 text-sm text-slate-100 leading-relaxed shadow-xl">
+        <div className="pointer-events-none fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-3xl w-[94%] sm:w-[90%] text-center">
+          <div className="inline-block rounded-md bg-[#0B1724] border border-[#025aab] px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm text-slate-100 leading-relaxed shadow-xl">
             {chapter.narration[language]}
           </div>
         </div>
       )}
 
       {/* Media Playback Control Bar */}
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-5xl rounded-lg bg-[#0B1724] border border-[#025aab] px-4 py-2.5 shadow-2xl">
+      <div className="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-5xl rounded-lg bg-[#0B1724] border border-[#025aab] px-3 sm:px-4 py-2 sm:py-2.5 shadow-2xl">
         <div className="flex items-center gap-1 mb-2">
           {TOUR_CHAPTERS.map((ch) => {
             const isActive = ch.index === chapter.index;

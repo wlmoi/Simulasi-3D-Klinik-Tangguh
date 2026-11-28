@@ -47,7 +47,7 @@ export function TechnologyPanel() {
   };
 
   return (
-    <aside className="fixed top-16 right-4 z-20 w-[390px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-4 text-slate-100 shadow-2xl space-y-4">
+    <aside className="fixed inset-x-2 bottom-16 max-h-[54vh] sm:inset-x-auto sm:top-16 sm:right-4 sm:bottom-auto sm:w-[390px] sm:max-h-[calc(100vh-92px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
       <div className="space-y-2.5">
         <div className="flex items-center gap-2">
           <Cpu className="w-4 h-4 text-[#6d7bf0]" />

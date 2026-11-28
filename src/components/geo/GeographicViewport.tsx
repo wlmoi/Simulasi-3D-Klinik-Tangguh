@@ -318,14 +318,14 @@ export function GeographicViewport() {
 
       {/* Large typographic location indicator (Section 04 & 17) */}
       {hasStarted && !tourActive && (
-        <div className="pointer-events-none absolute top-20 left-6 z-10 max-w-xl">
-          <p className="text-xs uppercase tracking-[0.2em] text-[#6d7bf0] font-semibold">
+        <div className="pointer-events-none absolute top-16 sm:top-20 left-3 sm:left-6 z-10 max-w-[calc(100vw-24px)] sm:max-w-xl">
+          <p className="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-[#6d7bf0] font-semibold">
             {currentStop.level[language]}
           </p>
-          <h2 className="text-[40px] leading-tight font-bold text-slate-50 tracking-tight drop-shadow-md">
+          <h2 className="text-2xl sm:text-[40px] leading-tight font-bold text-slate-50 tracking-tight drop-shadow-md">
             {currentStop.name[language]}
           </h2>
-          <p className="mt-1 text-[18px] text-slate-300 leading-snug max-w-lg">
+          <p className="mt-1 text-xs sm:text-[18px] text-slate-300 leading-snug max-w-lg">
             {currentStop.subtitle[language]}
           </p>
         </div>
@@ -333,7 +333,7 @@ export function GeographicViewport() {
 
       {/* Geographic camera sequence rail + layers panel when exploring freely */}
       {hasStarted && !tourActive && panelOpen && (
-        <aside className="absolute top-20 right-5 z-20 w-80 max-h-[calc(100vh-140px)] overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-4 text-slate-100 shadow-2xl space-y-4">
+        <aside className="absolute inset-x-2 bottom-10 max-h-[52vh] sm:inset-x-auto sm:top-20 sm:right-5 sm:bottom-auto sm:w-80 sm:max-h-[calc(100vh-140px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
           {/* Administrative sequence selector */}
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">

@@ -260,15 +260,17 @@ export const useSimulatorStore = create<SimulatorStoreState>((set, get) => ({
     });
   },
 
-  exploreFreely: () =>
+  exploreFreely: () => {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     set({
       hasStarted: true,
       tourActive: false,
       tourPlaying: false,
       activeModule: 'lokasi',
       activeGeoStopId: 'pangkalan-panduk',
-      panelOpen: true,
-    }),
+      panelOpen: !isMobile,
+    });
+  },
 
   toggleTourPlay: () =>
     set((s) => ({
