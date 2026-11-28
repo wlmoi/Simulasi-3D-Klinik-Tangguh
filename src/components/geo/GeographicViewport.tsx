@@ -134,7 +134,7 @@ export function GeographicViewport() {
             type: 'fill',
             source: 'candidate-zone',
             paint: {
-              'fill-color': '#0F766E',
+              'fill-color': '#025aab',
               'fill-opacity': 0.22,
             },
           },
@@ -143,7 +143,7 @@ export function GeographicViewport() {
             type: 'line',
             source: 'candidate-zone',
             paint: {
-              'line-color': '#14B8A6',
+              'line-color': '#3d4ee8',
               'line-width': 2.2,
               'line-dasharray': [3, 2],
             },
@@ -171,8 +171,8 @@ export function GeographicViewport() {
         anchorEl.type = 'button';
         anchorEl.className = 'group relative flex items-center justify-center cursor-pointer';
         anchorEl.innerHTML = `
-          <span class="absolute w-10 h-10 rounded-full bg-teal-500/30 animate-ping"></span>
-          <span class="relative w-4 h-4 rounded-full bg-teal-400 border-2 border-white shadow-lg"></span>
+          <span class="absolute w-10 h-10 rounded-full bg-[#3d4ee8]/35 animate-ping"></span>
+          <span class="relative w-4 h-4 rounded-full bg-[#3d4ee8] border-2 border-white shadow-lg"></span>
         `;
         anchorEl.onclick = () => {
           setSelectedObject({
@@ -213,9 +213,9 @@ export function GeographicViewport() {
           const el = document.createElement('button');
           el.type = 'button';
           el.className =
-            'px-2.5 py-1 rounded-md bg-[#0B1724]/95 border border-amber-400/70 text-[11px] font-semibold text-slate-100 shadow-lg hover:border-teal-400 transition-colors flex items-center gap-1.5 cursor-pointer';
+            'px-2.5 py-1 rounded-md bg-[#0B1724]/95 border border-amber-400/70 text-[11px] font-semibold text-slate-100 shadow-lg hover:border-[#3d4ee8] transition-colors flex items-center gap-1.5 cursor-pointer';
           el.innerHTML = `<span class="w-2 h-2 rounded-full ${
-            fac.coordinateVerified ? 'bg-emerald-400' : 'bg-amber-400'
+            fac.coordinateVerified ? 'bg-[#3d4ee8]' : 'bg-amber-400'
           }"></span><span>${fac.name}</span>`;
           el.onclick = () => {
             setSelectedObject({
@@ -319,7 +319,7 @@ export function GeographicViewport() {
       {/* Large typographic location indicator (Section 04 & 17) */}
       {hasStarted && !tourActive && (
         <div className="pointer-events-none absolute top-20 left-6 z-10 max-w-xl">
-          <p className="text-xs uppercase tracking-[0.2em] text-teal-400 font-semibold">
+          <p className="text-xs uppercase tracking-[0.2em] text-[#6d7bf0] font-semibold">
             {currentStop.level[language]}
           </p>
           <h2 className="text-[40px] leading-tight font-bold text-slate-50 tracking-tight drop-shadow-md">
@@ -337,7 +337,7 @@ export function GeographicViewport() {
           {/* Administrative sequence selector */}
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              <MapPin className="w-3.5 h-3.5 text-teal-400" />
+              <MapPin className="w-3.5 h-3.5 text-[#6d7bf0]" />
               <span>{language === 'id' ? 'Urutan Skala Geografis' : 'Geographic Scale Sequence'}</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -350,7 +350,7 @@ export function GeographicViewport() {
                     onClick={() => setActiveGeoStopId(stop.id)}
                     className={`text-left px-2.5 py-1.5 rounded text-xs font-medium border transition-colors ${
                       active
-                        ? 'bg-teal-700/35 border-teal-400 text-white'
+                        ? 'bg-[#3d4ee8]/35 border-[#3d4ee8] text-white'
                         : 'bg-slate-900/60 border-slate-700/70 text-slate-300 hover:border-slate-500'
                     }`}
                   >
@@ -364,7 +364,7 @@ export function GeographicViewport() {
           {/* Geographic Layers */}
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              <Layers className="w-3.5 h-3.5 text-teal-400" />
+              <Layers className="w-3.5 h-3.5 text-[#6d7bf0]" />
               <span>{t.geo.layersTitle}</span>
             </div>
             <div className="space-y-1.5">
@@ -381,14 +381,14 @@ export function GeographicViewport() {
                           type="checkbox"
                           checked={enabled}
                           onChange={() => toggleGeoLayer(layer.id)}
-                          className="accent-teal-500 mt-0.5"
+                          className="accent-[#3d4ee8] mt-0.5"
                         />
                         <span className="text-xs font-medium text-slate-100">
                           {layer.name[language]}
                         </span>
                       </div>
                       {layer.hasVerifiedGeometry ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-400 shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#6d7bf0] shrink-0 mt-0.5" />
                       ) : (
                         <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                       )}
@@ -432,7 +432,7 @@ export function GeographicViewport() {
                       evidence: fac.evidence,
                     });
                   }}
-                  className="w-full text-left rounded border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 hover:border-teal-400 transition-colors"
+                  className="w-full text-left rounded border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 hover:border-[#3d4ee8] transition-colors"
                 >
                   <div className="text-xs font-semibold text-slate-100">{fac.name}</div>
                   <div className="text-[11px] text-slate-400">{fac.type[language]}</div>
@@ -445,7 +445,7 @@ export function GeographicViewport() {
           <button
             type="button"
             onClick={enterClinicFromMap}
-            className="w-full flex items-center justify-center gap-2 rounded-md bg-teal-700 hover:bg-teal-600 text-white text-xs font-semibold py-2.5 px-3 transition-colors"
+            className="w-full flex items-center justify-center gap-2 rounded-md bg-[#3d4ee8] hover:bg-[#025aab] text-white text-xs font-semibold py-2.5 px-3 transition-colors"
           >
             <span>{t.geo.enterClinicBtn}</span>
             <ArrowRight className="w-4 h-4" />
@@ -460,7 +460,7 @@ export function GeographicViewport() {
       {/* Seamless Geographic to Architectural Transition Overlay (Section 05) */}
       {transitioningToClinic && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#0B1724]/88 transition-opacity duration-500">
-          <p className="text-xs uppercase tracking-[0.24em] text-teal-400 font-semibold mb-2">
+          <p className="text-xs uppercase tracking-[0.24em] text-[#6d7bf0] font-semibold mb-2">
             Desa Pangkalan Panduk, Riau
           </p>
           <h3 className="text-4xl font-bold text-slate-50 tracking-tight text-center px-6">

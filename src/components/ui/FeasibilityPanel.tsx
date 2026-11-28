@@ -36,7 +36,7 @@ export function FeasibilityPanel() {
   const statusBadge = (status: FeasibilityStatus) => {
     if (status === 'meets_simulation') {
       return {
-        cls: 'bg-teal-900/50 border-teal-500/60 text-teal-300',
+        cls: 'bg-[#025aab]/45 border-[#3d4ee8]/80 text-[#6d7bf0]',
         Icon: CheckCircle2,
       };
     }
@@ -73,7 +73,7 @@ export function FeasibilityPanel() {
       {/* Primary Economic KPIs */}
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded bg-slate-900/80 border border-slate-800 p-2">
-          <div className="text-lg font-bold text-teal-400">
+          <div className="text-lg font-bold text-[#6d7bf0]">
             {Number.isFinite(fin.breakEvenVisitsPerMonth)
               ? fin.breakEvenVisitsPerMonth
               : language === 'id'
@@ -93,7 +93,7 @@ export function FeasibilityPanel() {
         <div className="rounded bg-slate-900/80 border border-slate-800 p-2">
           <div
             className={`text-lg font-bold ${
-              fin.monthlyOperatingBalanceIdr >= 0 ? 'text-teal-400' : 'text-red-400'
+              fin.monthlyOperatingBalanceIdr >= 0 ? 'text-[#6d7bf0]' : 'text-red-400'
             }`}
           >
             {(fin.monthlyOperatingBalanceIdr / 1_000_000).toFixed(1)} jt
@@ -112,7 +112,7 @@ export function FeasibilityPanel() {
         <div>
           <div className="flex justify-between mb-0.5">
             <span className="text-slate-300">{t.feasibility.revenuePerVisit}</span>
-            <span className="font-mono text-teal-300">
+            <span className="font-mono text-[#6d7bf0]">
               Rp {simParams.revenuePerVisitIdr.toLocaleString('id-ID')}
             </span>
           </div>
@@ -123,13 +123,13 @@ export function FeasibilityPanel() {
             step={5000}
             value={simParams.revenuePerVisitIdr}
             onChange={(e) => updateSimParam('revenuePerVisitIdr', Number(e.target.value))}
-            className="w-full accent-teal-500 h-1.5"
+            className="w-full accent-[#3d4ee8] h-1.5"
           />
         </div>
         <div>
           <div className="flex justify-between mb-0.5">
             <span className="text-slate-300">{t.feasibility.variableCost}</span>
-            <span className="font-mono text-teal-300">
+            <span className="font-mono text-[#6d7bf0]">
               Rp {simParams.variableCostPerVisitIdr.toLocaleString('id-ID')}
             </span>
           </div>
@@ -140,13 +140,13 @@ export function FeasibilityPanel() {
             step={5000}
             value={simParams.variableCostPerVisitIdr}
             onChange={(e) => updateSimParam('variableCostPerVisitIdr', Number(e.target.value))}
-            className="w-full accent-teal-500 h-1.5"
+            className="w-full accent-[#3d4ee8] h-1.5"
           />
         </div>
         <div>
           <div className="flex justify-between mb-0.5">
             <span className="text-slate-300">{t.feasibility.fixedMonthly}</span>
-            <span className="font-mono text-teal-300">
+            <span className="font-mono text-[#6d7bf0]">
               Rp {(simParams.fixedMonthlyCostIdr / 1_000_000).toFixed(0)} jt
             </span>
           </div>
@@ -157,7 +157,7 @@ export function FeasibilityPanel() {
             step={2500000}
             value={simParams.fixedMonthlyCostIdr}
             onChange={(e) => updateSimParam('fixedMonthlyCostIdr', Number(e.target.value))}
-            className="w-full accent-teal-500 h-1.5"
+            className="w-full accent-[#3d4ee8] h-1.5"
           />
         </div>
       </div>
@@ -181,7 +181,7 @@ export function FeasibilityPanel() {
                   fontSize: '11px',
                 }}
               />
-              <Bar dataKey="cashM" fill="#0F766E" radius={[3, 3, 0, 0]} name="Rp Juta" />
+              <Bar dataKey="cashM" fill="#025aab" radius={[3, 3, 0, 0]} name="Rp Juta" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -206,7 +206,7 @@ export function FeasibilityPanel() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 leading-snug">{cat.summary[language]}</p>
-              <p className="text-[10px] text-teal-400 leading-snug">
+              <p className="text-[10px] text-[#6d7bf0] leading-snug">
                 {t.feasibility.supportedLabel}: {cat.supportedFinding[language]}
               </p>
               <p className="text-[10px] text-amber-300/90 leading-snug">

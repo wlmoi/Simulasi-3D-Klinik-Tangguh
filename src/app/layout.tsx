@@ -4,7 +4,7 @@ import { OFFICIAL_PROJECT_TITLE, INSTITUTION_NAME } from '@/data/translations';
 
 export const metadata: Metadata = {
   title: OFFICIAL_PROJECT_TITLE,
-  description: `${OFFICIAL_PROJECT_TITLE} · ${INSTITUTION_NAME}`,
+  description: `${OFFICIAL_PROJECT_TITLE}  ${INSTITUTION_NAME}`,
 };
 
 export default function RootLayout({

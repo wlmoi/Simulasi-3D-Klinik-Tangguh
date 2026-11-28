@@ -29,7 +29,7 @@ export function TechnologyPanel() {
   return (
     <aside className="fixed top-16 right-4 z-20 w-80 max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724]/94 border border-slate-700/85 p-4 text-slate-100 shadow-2xl space-y-4">
       <div className="flex items-center gap-2">
-        <Cpu className="w-4 h-4 text-teal-400" />
+        <Cpu className="w-4 h-4 text-[#6d7bf0]" />
         <h3 className="text-sm font-bold text-slate-50">{t.nav.teknologi}</h3>
       </div>
 
@@ -44,7 +44,7 @@ export function TechnologyPanel() {
               onClick={() => setActiveEngineeringLayer(active ? null : layer)}
               className={`text-left px-2.5 py-2 rounded text-xs font-medium border transition-colors ${
                 active
-                  ? 'bg-teal-700/40 border-teal-400 text-white'
+                  ? 'bg-[#3d4ee8]/35 border-[#3d4ee8] text-white'
                   : 'bg-slate-900/65 border-slate-700/80 text-slate-300 hover:border-slate-500'
               }`}
             >
@@ -87,7 +87,7 @@ export function TechnologyPanel() {
               }
               className={`w-full text-left rounded border p-2.5 transition-colors ${
                 highlighted
-                  ? 'border-teal-500/60 bg-slate-900/80 hover:border-teal-400'
+                  ? 'border-[#3d4ee8]/80 bg-slate-900/80 hover:border-[#3d4ee8]'
                   : 'border-slate-800 bg-slate-950/40 opacity-55 hover:opacity-90'
               }`}
             >

@@ -14,10 +14,10 @@ module.exports = {
           lighter: '#1C334B',
           dark: '#07101A',
         },
-        teal: {
-          clinical: '#0F766E',
-          light: '#14B8A6',
-          dark: '#0A544E',
+        brand: {
+          primary: '#3d4ee8',
+          deep: '#025aab',
+          soft: '#6d7bf0',
         },
         surface: '#F8FAFC',
         muted: '#94A3B8',

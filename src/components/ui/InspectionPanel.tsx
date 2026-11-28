@@ -16,10 +16,10 @@ export function InspectionPanel() {
   const t = UI_TEXT[language];
 
   return (
-    <aside className="fixed bottom-20 left-5 z-30 w-80 rounded-lg bg-[#0B1724]/95 border border-teal-500/60 p-4 text-slate-100 shadow-2xl">
+    <aside className="fixed bottom-20 left-5 z-30 w-80 rounded-lg bg-[#0B1724]/95 border border-[#3d4ee8]/70 p-4 text-slate-100 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-teal-400 font-semibold">
+          <p className="text-[10px] uppercase tracking-wider text-[#6d7bf0] font-semibold">
             {selectedObject.evidence ? t.evidence[selectedObject.evidence] : t.inspect.evidenceClass}
           </p>
           <h3 className="text-base font-bold text-slate-50 leading-snug mt-0.5">
@@ -39,9 +39,8 @@ export function InspectionPanel() {
         </button>
       </div>
 
-      {/* Primary Numerical Indicator */}
       <div className="mt-3 pb-3 border-b border-slate-800 flex items-baseline gap-2.5">
-        <span className="text-3xl font-bold text-teal-400 tracking-tight">
+        <span className="text-3xl font-bold text-[#6d7bf0] tracking-tight">
           {selectedObject.metricValue}
         </span>
         <span className="text-xs text-slate-300 leading-tight">
@@ -49,18 +48,16 @@ export function InspectionPanel() {
         </span>
       </div>
 
-      {/* Concise Primary Function */}
       <p className="mt-2.5 text-xs text-slate-200 leading-relaxed">
         {selectedObject.summary[language]}
       </p>
 
-      {/* Expandable Technical Details */}
       {selectedObject.details.length > 0 && (
         <div className="mt-3">
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-400 hover:text-teal-300"
+            className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6d7bf0] hover:text-white"
           >
             <Info className="w-3.5 h-3.5" />
             <span>{expanded ? t.inspect.collapseDetails : t.inspect.expandDetails}</span>
@@ -68,9 +65,9 @@ export function InspectionPanel() {
           </button>
 
           {expanded && (
-            <ul className="mt-2 space-y-1.5 text-[11px] text-slate-400 leading-relaxed border-t border-slate-800 pt-2">
+            <ul className="mt-2 space-y-2 text-[11px] text-slate-400 leading-relaxed border-t border-slate-800 pt-2">
               {selectedObject.details.map((d, idx) => (
-                <li key={idx}>· {d[language]}</li>
+                <li key={idx}>{d[language]}</li>
               ))}
             </ul>
           )}

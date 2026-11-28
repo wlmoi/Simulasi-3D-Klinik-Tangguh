@@ -3,6 +3,7 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeaderNav } from '@/components/ui/HeaderNav';
 import { OpeningOverlay } from '@/components/ui/OpeningOverlay';
 import { InspectionPanel } from '@/components/ui/InspectionPanel';
@@ -19,7 +20,7 @@ const GeographicViewport = dynamic(
     ssr: false,
     loading: () => (
       <div className="w-full h-full flex items-center justify-center bg-[#0B1724] text-slate-300 text-sm">
-        Memuat konteks geografis Indonesia dan Riau...
+        Memuat konteks geografis Indonesia dan Riau
       </div>
     ),
   }
@@ -31,7 +32,7 @@ const ClinicViewport3D = dynamic(
     ssr: false,
     loading: () => (
       <div className="w-full h-full flex items-center justify-center bg-[#0B1724] text-slate-300 text-sm">
-        Memuat model arsitektur 3D klinik...
+        Memuat model arsitektur 3D klinik
       </div>
     ),
   }
@@ -51,48 +52,42 @@ export function AppShell() {
     <main className="relative w-screen h-screen overflow-hidden bg-[#0B1724] text-slate-100 select-none">
       <HeaderNav />
 
-      {/* Dominant Fullscreen Geographic or 3D Architectural Viewport */}
       <div className="w-full h-full pt-14">
-        {isGeoScene ? <GeographicViewport /> : <ClinicViewport3D />}
+        <ErrorBoundary>
+          {isGeoScene ? <GeographicViewport /> : <ClinicViewport3D />}
+        </ErrorBoundary>
       </div>
 
-      {/* Opening Experience Overlay on first load */}
       {!hasStarted && <OpeningOverlay />}
 
-      {/* Contextual Panels when exploring freely */}
       {hasStarted && !tourActive && panelOpen && (
-        <>
+        <ErrorBoundary>
           {(activeModule === 'simulasi' || activeModule === 'alur') && <ScenarioLabPanel />}
           {activeModule === 'teknologi' && <TechnologyPanel />}
           {activeModule === 'kelayakan' && <FeasibilityPanel />}
-        </>
+        </ErrorBoundary>
       )}
 
-      {/* Subtle click-to-inspect hint in 3D modes */}
       {hasStarted && !tourActive && !isGeoScene && (
-        <div className="pointer-events-none fixed top-20 left-5 z-10 rounded bg-[#0B1724]/82 border border-slate-700/70 px-3 py-1.5 text-[11px] text-slate-300">
+        <div className="pointer-events-none fixed top-20 left-5 z-10 rounded bg-[#0B1724]/85 border border-slate-700/70 px-3 py-1.5 text-[11px] text-slate-300">
           {t.inspect.clickHint}
         </div>
       )}
 
-      {/* Compact Object Inspection Panel */}
       <InspectionPanel />
-
-      {/* Authoritative Guided Tour Playback Bar & Captions */}
       <TourPlaybackBar />
 
-      {/* Understated Footer Personal Branding when exploring freely */}
       {hasStarted && !tourActive && !isGeoScene && (
-        <footer className="fixed bottom-2 left-4 z-10 flex items-center gap-2 text-[10px] text-slate-400 bg-[#0B1724]/80 px-2.5 py-1 rounded">
+        <footer className="fixed bottom-2 left-4 z-10 flex items-center gap-2 text-[10px] text-slate-400 bg-[#0B1724]/85 px-2.5 py-1 rounded">
           <a
             href={PORTFOLIO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 hover:text-teal-300 transition-colors"
+            className="flex items-center gap-2 hover:text-[#6d7bf0] transition-colors"
           >
             <WAMonogram className="w-4 h-4" />
             <span>{AUTHOR_CREDIT}</span>
-            <span className="text-teal-400">· {PORTFOLIO_DISPLAY}</span>
+            <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
           </a>
         </footer>
       )}

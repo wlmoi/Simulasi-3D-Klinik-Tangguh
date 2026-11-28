@@ -20,16 +20,16 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
 
   const zoneFill: Record<RoomSpec['zone'], string> = {
     public: '#163447',
-    clinical: '#113A3B',
-    resilience: '#0E4842',
+    clinical: '#122645',
+    resilience: '#172E58',
     support: '#1E293B',
     utility: '#362B19',
   };
 
   const zoneStroke: Record<RoomSpec['zone'], string> = {
     public: '#38BDF8',
-    clinical: '#14B8A6',
-    resilience: '#2DD4BF',
+    clinical: '#3d4ee8',
+    resilience: '#6d7bf0',
     support: '#64748B',
     utility: '#F59E0B',
   };
@@ -40,10 +40,10 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
   return (
     <div className="w-full h-full flex flex-col items-center justify-center bg-[#0B1724] p-6 pb-20 overflow-auto">
       <div className="mb-3 text-center">
-        <p className="text-xs uppercase tracking-[0.2em] text-teal-400 font-semibold">
+        <p className="text-xs uppercase tracking-[0.2em] text-[#6d7bf0] font-semibold">
           {language === 'id'
-            ? 'Denah Ortografis Terpadu · 16,0 m × 10,0 m · 160 m² Konseptual'
-            : 'Unified Orthographic Floor Plan · 16.0 m × 10.0 m · 160 m² Conceptual'}
+            ? 'Denah Ortografis Terpadu  16,0 m × 10,0 m  160 m² Konseptual'
+            : 'Unified Orthographic Floor Plan  16.0 m × 10.0 m  160 m² Conceptual'}
         </p>
       </div>
 
@@ -90,8 +90,8 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
           letterSpacing="2"
         >
           {language === 'id'
-            ? 'KORIDOR SIRKULASI UTAMA · 2,0 m × 16,0 m (32 m²)'
-            : 'MAIN CIRCULATION CORRIDOR · 2.0 m × 16.0 m (32 m²)'}
+            ? 'KORIDOR SIRKULASI UTAMA  2,0 m × 16,0 m (32 m²)'
+            : 'MAIN CIRCULATION CORRIDOR  2.0 m × 16.0 m (32 m²)'}
         </text>
 
         {/* Individual Rooms from shared spatial data model */}
@@ -113,8 +113,8 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
                   title: room.name,
                   metricValue: `${room.w * room.d} m²`,
                   metricLabel: {
-                    id: `${room.w} m × ${room.d} m · Kapasitas ${room.patientCapacity} pasien`,
-                    en: `${room.w} m × ${room.d} m · Capacity ${room.patientCapacity} patients`,
+                    id: `${room.w} m × ${room.d} m  Kapasitas ${room.patientCapacity} pasien`,
+                    en: `${room.w} m × ${room.d} m  Capacity ${room.patientCapacity} patients`,
                   },
                   summary: room.functionSummary,
                   details: [room.technicalDetails, room.regulationNote],
@@ -172,7 +172,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             cx={PAD_X + eq.position[0] * SCALE}
             cy={PAD_Y + eq.position[2] * SCALE}
             r={5}
-            fill="#2DD4BF"
+            fill="#6d7bf0"
             stroke="#0B1724"
             strokeWidth={1.5}
           />

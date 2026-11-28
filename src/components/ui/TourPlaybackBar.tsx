@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { TOUR_CHAPTERS, TOTAL_TOUR_DURATION_SEC, getChapterAtTime } from '@/data/tourChapters';
 import {
@@ -31,6 +31,26 @@ function formatTime(sec: number): string {
   return `${m}:${rem.toString().padStart(2, '0')}`;
 }
 
+function pickVoiceForLanguage(voices: SpeechSynthesisVoice[], lang: 'id' | 'en'): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  if (lang === 'id') {
+    // Prefer exact Indonesian voices (Google Bahasa Indonesia, Microsoft Gadis/Ardi, or any id-ID / id voice)
+    return (
+      voices.find((v) => v.lang.toLowerCase() === 'id-id' && v.name.toLowerCase().includes('google')) ||
+      voices.find((v) => v.lang.toLowerCase() === 'id-id' && (v.name.toLowerCase().includes('gadis') || v.name.toLowerCase().includes('ardi'))) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('id')) ||
+      voices.find((v) => v.name.toLowerCase().includes('indonesia')) ||
+      null
+    );
+  }
+  return (
+    voices.find((v) => v.lang.toLowerCase() === 'en-us' && v.name.toLowerCase().includes('google')) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
+    null
+  );
+}
+
 export function TourPlaybackBar() {
   const language = useSimulatorStore((s) => s.language);
   const tourActive = useSimulatorStore((s) => s.tourActive);
@@ -53,8 +73,24 @@ export function TourPlaybackBar() {
   const toggleSubtitles = useSimulatorStore((s) => s.toggleSubtitles);
 
   const lastSpokenKey = useRef<string>('');
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const t = UI_TEXT[language];
   const chapter = getChapterAtTime(tourElapsedSec);
+
+  // Load browser voices cleanly (handles async voiceschanged in Chrome and Edge)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    const loadVoices = () => {
+      const list = synth.getVoices();
+      if (list.length > 0) setVoices(list);
+    };
+    loadVoices();
+    synth.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      synth.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
 
   // Authoritative playback timer
   useEffect(() => {
@@ -72,7 +108,7 @@ export function TourPlaybackBar() {
     return () => cancelAnimationFrame(rafId);
   }, [tourActive, tourPlaying, tickTour]);
 
-  // Synchronized browser SpeechSynthesis narration (cancels cleanly on pause, exit, seek, or language switch)
+  // Synchronized Indonesian / English SpeechSynthesis narration
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const synth = window.speechSynthesis;
@@ -83,20 +119,26 @@ export function TourPlaybackBar() {
       return;
     }
 
-    const speakKey = `${chapter.id}-${language}`;
+    const availableVoices = voices.length ? voices : synth.getVoices();
+    const chosenVoice = pickVoiceForLanguage(availableVoices, language);
+    const speakKey = `${chapter.id}-${language}-${chosenVoice?.name || 'default'}`;
     if (lastSpokenKey.current === speakKey) return;
     lastSpokenKey.current = speakKey;
 
     synth.cancel();
     const utter = new SpeechSynthesisUtterance(chapter.narration[language]);
     utter.lang = language === 'id' ? 'id-ID' : 'en-US';
-    utter.rate = Math.min(1.5, Math.max(0.8, tourSpeed));
+    if (chosenVoice) {
+      utter.voice = chosenVoice;
+    }
+    utter.rate = Math.min(1.4, Math.max(0.85, tourSpeed));
+    utter.pitch = 1.0;
     synth.speak(utter);
 
     return () => {
       synth.cancel();
     };
-  }, [tourActive, tourPlaying, narrationEnabled, chapter, language, tourSpeed]);
+  }, [tourActive, tourPlaying, narrationEnabled, chapter, language, tourSpeed, voices]);
 
   if (!tourActive) return null;
 
@@ -113,15 +155,14 @@ export function TourPlaybackBar() {
 
   return (
     <>
-      {/* Large Minimal Typography Chapter Overlay (Section 09 & 17) */}
+      {/* Large Minimal Typography Chapter Overlay */}
       <div className="pointer-events-none fixed top-20 left-6 right-6 z-20 flex items-start justify-between gap-6">
         <div className="max-w-2xl">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-teal-400 font-semibold">
+          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-[#6d7bf0] font-semibold">
             <span>
               {t.tour.chapterPrefix} {chapter.index + 1} dari {TOUR_CHAPTERS.length}
             </span>
-            <span>·</span>
-            <span>{chapter.title[language]}</span>
+            <span className="text-slate-300">{chapter.title[language]}</span>
           </div>
           <h2 className="mt-1 text-[40px] md:text-[48px] leading-[1.08] font-bold text-slate-50 drop-shadow-lg tracking-tight">
             {chapter.headline[language]}
@@ -139,8 +180,8 @@ export function TourPlaybackBar() {
 
         {/* Dominant Numerical Metric Indicator */}
         {chapter.metricValue && chapter.metricLabel && (
-          <div className="hidden md:block text-right rounded-lg bg-[#0B1724]/88 border border-slate-700/80 px-5 py-3.5 shadow-xl">
-            <div className="text-[46px] leading-none font-bold text-teal-400 tracking-tight">
+          <div className="hidden md:block text-right rounded-lg bg-[#0B1724]/90 border border-[#025aab]/70 px-5 py-3.5 shadow-xl">
+            <div className="text-[46px] leading-none font-bold text-[#6d7bf0] tracking-tight">
               {chapter.metricValue}
             </div>
             <div className="mt-1.5 text-xs font-medium text-slate-200">
@@ -155,21 +196,21 @@ export function TourPlaybackBar() {
         )}
       </div>
 
-      {/* Final Chapter Credit Sequence (Section 20) */}
+      {/* Final Chapter Credit Sequence */}
       {isFinalChapter && (
-        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724]/92 border border-teal-500/50 px-4 py-3 text-right shadow-xl">
-          <p className="text-[11px] uppercase tracking-widest text-teal-400 font-semibold">
+        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724]/92 border border-[#3d4ee8]/60 px-4 py-3 text-right shadow-xl">
+          <p className="text-[11px] uppercase tracking-widest text-[#6d7bf0] font-semibold">
             {INSTITUTION_NAME}
           </p>
           <a
             href={PORTFOLIO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-100 hover:text-teal-300"
+            className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-100 hover:text-[#6d7bf0]"
           >
             <WAMonogram className="w-5 h-5" />
             <span className="font-semibold">{AUTHOR_CREDIT}</span>
-            <span className="text-teal-400">· {PORTFOLIO_DISPLAY}</span>
+            <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
           </a>
         </div>
       )}
@@ -183,9 +224,8 @@ export function TourPlaybackBar() {
         </div>
       )}
 
-      {/* Premium Media Style Playback Control Bar (Section 10) */}
+      {/* Media Playback Control Bar */}
       <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-5xl rounded-lg bg-[#0B1724]/95 border border-slate-700/90 px-4 py-2.5 shadow-2xl">
-        {/* Visual Chapter Timeline */}
         <div className="flex items-center gap-1 mb-2">
           {TOUR_CHAPTERS.map((ch) => {
             const isActive = ch.index === chapter.index;
@@ -195,13 +235,13 @@ export function TourPlaybackBar() {
                 key={ch.id}
                 type="button"
                 onClick={() => goToChapter(ch.index)}
-                title={`${ch.index + 1}. ${ch.title[language]}`}
+                title={`${ch.index + 1} ${ch.title[language]}`}
                 style={{ flexGrow: ch.durationSec }}
                 className={`h-2 rounded-full transition-colors ${
                   isActive
-                    ? 'bg-teal-400'
+                    ? 'bg-[#3d4ee8]'
                     : isPast
-                    ? 'bg-teal-700'
+                    ? 'bg-[#025aab]'
                     : 'bg-slate-700 hover:bg-slate-600'
                 }`}
               />
@@ -209,13 +249,12 @@ export function TourPlaybackBar() {
           })}
         </div>
 
-        {/* Controls Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-slate-200">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={toggleTourPlay}
-              className="flex items-center gap-1.5 rounded bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 text-xs font-semibold"
+              className="flex items-center gap-1.5 rounded bg-[#3d4ee8] hover:bg-[#025aab] text-white px-3 py-1.5 text-xs font-semibold transition-colors"
             >
               {tourPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
               <span>{tourPlaying ? t.tour.pause : t.tour.resume}</span>
@@ -247,11 +286,10 @@ export function TourPlaybackBar() {
             </button>
 
             <span className="ml-2 text-xs font-mono text-slate-300">
-              {formatTime(tourElapsedSec)} · {formatTime(TOTAL_TOUR_DURATION_SEC)}
+              {formatTime(tourElapsedSec)} dari {formatTime(TOTAL_TOUR_DURATION_SEC)}
             </span>
           </div>
 
-          {/* Seek Slider */}
           <input
             type="range"
             min={0}
@@ -260,10 +298,9 @@ export function TourPlaybackBar() {
             value={tourElapsedSec}
             onChange={(e) => seekTour(Number(e.target.value))}
             aria-label="Tour Timeline"
-            className="flex-1 min-w-[140px] accent-teal-500 cursor-pointer"
+            className="flex-1 min-w-[140px] accent-[#3d4ee8] cursor-pointer"
           />
 
-          {/* Right Controls: Speed, Narration, Subtitles, Fullscreen, Exit */}
           <div className="flex items-center gap-1.5">
             <select
               value={tourSpeed}
@@ -282,7 +319,7 @@ export function TourPlaybackBar() {
               onClick={toggleNarration}
               title={narrationEnabled ? t.tour.narrationOn : t.tour.narrationOff}
               className={`p-1.5 rounded ${
-                narrationEnabled ? 'text-teal-400 bg-teal-900/30' : 'text-slate-400 hover:bg-slate-800'
+                narrationEnabled ? 'text-[#6d7bf0] bg-[#3d4ee8]/20' : 'text-slate-400 hover:bg-slate-800'
               }`}
             >
               {narrationEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -293,7 +330,7 @@ export function TourPlaybackBar() {
               onClick={toggleSubtitles}
               title={subtitlesEnabled ? t.tour.subtitlesOn : t.tour.subtitlesOff}
               className={`p-1.5 rounded ${
-                subtitlesEnabled ? 'text-teal-400 bg-teal-900/30' : 'text-slate-400 hover:bg-slate-800'
+                subtitlesEnabled ? 'text-[#6d7bf0] bg-[#3d4ee8]/20' : 'text-slate-400 hover:bg-slate-800'
               }`}
             >
               <Subtitles className="w-4 h-4" />
