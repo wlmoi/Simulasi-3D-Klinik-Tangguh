@@ -5,6 +5,8 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   Tooltip,
@@ -18,7 +20,7 @@ import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { calculateFinance, evaluateFeasibility } from '@/engines/financeEngine';
 import { UI_TEXT } from '@/data/translations';
 import type { FeasibilityStatus } from '@/types/clinic';
-import { Briefcase, ClipboardCheck, TrendingUp, TrendingDown } from 'lucide-react';
+import { Briefcase, ClipboardCheck, TrendingUp, TrendingDown, Users } from 'lucide-react';
 
 function formatIdrMillions(val: number): string {
   const sign = val < 0 ? '-' : '';
@@ -57,6 +59,10 @@ export function FeasibilityPanel() {
     : 0;
   const isSurplus = finance.monthlyOperatingBalanceIdr >= 0;
 
+  // Payback period calculation (years to recover initial Capex)
+  const annualBalance = finance.monthlyOperatingBalanceIdr * 12;
+  const paybackYears = annualBalance > 0 ? simParams.initialCapexIdr / annualBalance : null;
+
   const badgeStyle: Record<FeasibilityStatus, string> = {
     meets_simulation: 'bg-[#3d4ee8]/30 border-[#3d4ee8] text-blue-200',
     requires_validation: 'bg-[#025aab]/35 border-[#025aab] text-sky-200',
@@ -82,17 +88,50 @@ export function FeasibilityPanel() {
     },
   ];
 
-  const projectionData = finance.projections.map((p) => ({
-    name: `T${p.year}`,
-    cashM: Number((p.cumulativeCashIdr / 1_000_000).toFixed(1)),
-  }));
+  // Cumulative 5-Year Cash Curve starting at Tahun 0 = -Capex through Tahun 5 (academic financial PDF format)
+  const cumulativeCurveData = [
+    {
+      name: 'T0',
+      cashM: Number((-simParams.initialCapexIdr / 1_000_000).toFixed(1)),
+    },
+    ...finance.projections.map((p) => ({
+      name: `T${p.year}`,
+      cashM: Number((p.cumulativeCashIdr / 1_000_000).toFixed(1)),
+    })),
+  ];
 
-  // Illustrative monthly fixed cost breakdown
-  const fixedBreakdown = [
-    { label: language === 'id' ? 'Tenaga Medis dan Staf' : 'Medical and Clinic Staff', pct: 60, color: '#3d4ee8' },
-    { label: language === 'id' ? 'Utilitas Listrik dan Air' : 'Power and Water Utilities', pct: 15, color: '#025aab' },
-    { label: language === 'id' ? 'Pemeliharaan Alat dan HEPA' : 'Equipment and HEPA Filter', pct: 15, color: '#60A5FA' },
-    { label: language === 'id' ? 'Administrasi dan Limbah B3' : 'Admin and Medical Waste', pct: 10, color: '#94A3B8' },
+  // Explicit Clinic Staffing & Financial Management Roster (Illustrative Allocation)
+  const staffingRoster = [
+    {
+      role: language === 'id' ? 'Dokter Umum (Staff Medis)' : 'General Practitioners (Medical)',
+      count: `${simParams.doctors} orang`,
+      color: '#F8FAFC',
+      share: '34%',
+    },
+    {
+      role: language === 'id' ? 'Suster Perawat (Staff Medis)' : 'Nurses (Medical Staff)',
+      count: `${simParams.nurses} orang`,
+      color: '#025aab',
+      share: '16%',
+    },
+    {
+      role: language === 'id' ? 'Maintenance (Teknisi Clinical Engineer)' : 'Maintenance (Clinical Engineer)',
+      count: '1 orang',
+      color: '#F59E0B',
+      share: '10%',
+    },
+    {
+      role: language === 'id' ? 'Manajemen Keuangan dan Kasir' : 'Financial Management and Admin',
+      count: '1 orang',
+      color: '#6366F1',
+      share: '10%',
+    },
+    {
+      role: language === 'id' ? 'Utilitas, Filter HEPA, dan Limbah B3' : 'Utilities, HEPA Filter, Medical Waste',
+      count: 'Operasional',
+      color: '#64748B',
+      share: '30%',
+    },
   ];
 
   const applyBusinessCase = (arrivals: number, revenue: number) => {
@@ -101,8 +140,7 @@ export function FeasibilityPanel() {
   };
 
   return (
-    <aside className="fixed top-16 right-4 z-20 w-[410px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-4 text-slate-100 shadow-2xl space-y-4">
-      {/* Header & Clean 2-Tab Switch */}
+    <aside className="fixed top-16 right-4 z-20 w-[415px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-4 text-slate-100 shadow-2xl space-y-4">
       <div className="space-y-2.5">
         <div>
           <h3 className="text-sm font-bold text-slate-50">{t.feasibility.title}</h3>
@@ -111,7 +149,7 @@ export function FeasibilityPanel() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 rounded-md bg-slate-900/90 p-1 border border-slate-800">
+        <div className="grid grid-cols-2 gap-1.5 rounded-md bg-slate-900 p-1 border border-slate-800">
           <button
             type="button"
             onClick={() => setActiveTab('business')}
@@ -150,28 +188,28 @@ export function FeasibilityPanel() {
               <button
                 type="button"
                 onClick={() => applyBusinessCase(25, 120000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900/80 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
+                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
                 {language === 'id' ? 'Normal 25 pasien (Rp120 rb)' : 'Normal 25 patients (Rp120k)'}
               </button>
               <button
                 type="button"
                 onClick={() => applyBusinessCase(32, 120000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900/80 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
+                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
                 {language === 'id' ? 'Optimal 32 pasien (Rp120 rb)' : 'Optimal 32 patients (Rp120k)'}
               </button>
               <button
                 type="button"
                 onClick={() => applyBusinessCase(45, 120000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900/80 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
+                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
                 {language === 'id' ? 'Lonjakan Karhutla 45 pasien' : 'Karhutla Surge 45 patients'}
               </button>
               <button
                 type="button"
                 onClick={() => applyBusinessCase(25, 90000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900/80 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
+                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
               >
                 {language === 'id' ? 'Tarif Terjangkau (Rp90 rb)' : 'Subsidized Tariff (Rp90k)'}
               </button>
@@ -179,7 +217,7 @@ export function FeasibilityPanel() {
           </div>
 
           {/* 1. Unit Economics Visual Card */}
-          <div className="rounded-lg border border-[#025aab]/70 bg-slate-900/75 p-3 space-y-2">
+          <div className="rounded-lg border border-[#025aab] bg-slate-900 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-200">
                 {language === 'id' ? 'Ekonomi per 1 Kunjungan Pasien' : 'Unit Economics per Patient Visit'}
@@ -188,18 +226,9 @@ export function FeasibilityPanel() {
                 Margin {formatIdrThousands(contributionMargin)} ({marginPct}%)
               </span>
             </div>
-            {/* Visual Stacked Unit Bar */}
             <div className="w-full h-3 rounded-full overflow-hidden flex bg-slate-800">
-              <div
-                style={{ width: `${marginPct}%` }}
-                className="bg-[#3d4ee8] h-full transition-all"
-                title="Margin Kontribusi"
-              />
-              <div
-                style={{ width: `${Math.max(0, 100 - marginPct)}%` }}
-                className="bg-amber-500 h-full transition-all"
-                title="Biaya Variabel Medis"
-              />
+              <div style={{ width: `${marginPct}%` }} className="bg-[#3d4ee8] h-full transition-all" />
+              <div style={{ width: `${Math.max(0, 100 - marginPct)}%` }} className="bg-amber-500 h-full transition-all" />
             </div>
             <div className="flex justify-between text-[10px] text-slate-400">
               <span>{language === 'id' ? 'Tarif' : 'Tariff'}: {formatIdrThousands(simParams.revenuePerVisitIdr)}</span>
@@ -209,7 +238,7 @@ export function FeasibilityPanel() {
           </div>
 
           {/* 2. Break-Even Visual Progress Gauge */}
-          <div className="rounded-lg border border-slate-800 bg-slate-900/75 p-3 space-y-2">
+          <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-semibold text-slate-200">
@@ -236,12 +265,89 @@ export function FeasibilityPanel() {
             </div>
           </div>
 
-          {/* 3. Monthly Revenue vs Cost Bar Chart */}
+          {/* 3. Five-Year Cumulative Cash Curve (T0 -Capex to T5, PDF Financial Curve Style) */}
+          <div className="rounded-lg border border-[#025aab] bg-slate-900 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold text-slate-100">
+                {t.feasibility.fiveYearTitle} (T0 hingga T5)
+              </p>
+              <span className="text-[10px] font-semibold text-[#6d7bf0]">
+                {paybackYears && paybackYears <= 5
+                  ? `Payback ~${paybackYears.toFixed(1)} thn`
+                  : language === 'id'
+                  ? 'Belum balik modal 5 thn'
+                  : 'Payback exceeds 5 yrs'}
+              </span>
+            </div>
+            <div className="h-36 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={cumulativeCurveData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="cashFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3d4ee8" stopOpacity={0.5} />
+                      <stop offset="95%" stopColor="#025aab" stopOpacity={0.05} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                  <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} />
+                  <YAxis stroke="#94A3B8" fontSize={10} />
+                  <ReferenceLine y={0} stroke="#F59E0B" strokeDasharray="4 3" strokeWidth={1.5} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0B1724',
+                      borderColor: '#3d4ee8',
+                      fontSize: '11px',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="cashM"
+                    stroke="#3d4ee8"
+                    strokeWidth={2.5}
+                    fill="url(#cashFill)"
+                    dot={{ r: 3.5, fill: '#6d7bf0', stroke: '#FFFFFF', strokeWidth: 1 }}
+                    name="Kas Kumulatif Rp Juta"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex justify-between text-[10px] text-slate-400">
+              <span>Investasi Awal T0: {formatIdrMillions(-simParams.initialCapexIdr)}</span>
+              <span>Posisi T5: {formatIdrMillions(finance.projections[4]?.cumulativeCashIdr ?? 0)}</span>
+            </div>
+          </div>
+
+          {/* 4. Staffing Organization & Financial Management Breakdown */}
+          <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 font-semibold text-slate-100">
+                <Users className="w-3.5 h-3.5 text-[#6d7bf0]" />
+                <span>{language === 'id' ? 'Organisasi SDM dan Alokasi Biaya Tetap' : 'Staffing Roster and Fixed Cost Allocation'}</span>
+              </span>
+              <span className="font-mono text-slate-300">{formatIdrMillions(simParams.fixedMonthlyCostIdr)}</span>
+            </div>
+            <div className="space-y-1.5">
+              {staffingRoster.map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between text-[11px] bg-slate-950/70 rounded px-2 py-1.5 border border-slate-800/80">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-slate-600" style={{ backgroundColor: item.color }} />
+                    <span className="text-slate-200 truncate">{item.role}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 font-mono text-[10px]">
+                    <span className="text-blue-200">{item.count}</span>
+                    <span className="text-slate-400">{item.share}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 5. Monthly Revenue vs Cost Bar Chart */}
           <div>
             <p className="text-[11px] font-semibold text-slate-300 mb-1.5">
-              {language === 'id' ? 'Arus Kas Operasional Bulanan (Rp Juta)' : 'Monthly Operating Cash Comparison (Rp Million)'}
+              {language === 'id' ? 'Perbandingan Arus Kas Bulanan (Rp Juta)' : 'Monthly Cash Comparison (Rp Million)'}
             </p>
-            <div className="h-28 w-full">
+            <div className="h-24 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyComparisonData} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
@@ -264,60 +370,8 @@ export function FeasibilityPanel() {
             </div>
           </div>
 
-          {/* 4. Illustrative Monthly Fixed Cost Allocation */}
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-slate-200">
-                {language === 'id' ? 'Struktur Biaya Tetap Bulanan (Ilustratif)' : 'Illustrative Fixed Cost Structure'}
-              </span>
-              <span className="font-mono text-slate-300">{formatIdrMillions(simParams.fixedMonthlyCostIdr)}</span>
-            </div>
-            <div className="w-full h-2.5 rounded-full overflow-hidden flex">
-              {fixedBreakdown.map((b, i) => (
-                <div key={i} style={{ width: `${b.pct}%`, backgroundColor: b.color }} />
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-              {fixedBreakdown.map((b, i) => (
-                <div key={i} className="flex items-center gap-1.5 text-slate-300">
-                  <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: b.color }} />
-                  <span className="truncate">{b.label} ({b.pct}%)</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 5. Five-Year Cumulative Cash Projection */}
-          <div>
-            <p className="text-[11px] font-semibold text-slate-300 mb-1.5">
-              {t.feasibility.fiveYearTitle} (Rp Juta, Capex {formatIdrMillions(simParams.initialCapexIdr)})
-            </p>
-            <div className="h-28 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={projectionData} margin={{ top: 4, right: 6, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} />
-                  <YAxis stroke="#64748B" fontSize={10} />
-                  <ReferenceLine y={0} stroke="#94A3B8" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0B1724',
-                      borderColor: '#025aab',
-                      fontSize: '11px',
-                    }}
-                  />
-                  <Bar dataKey="cashM" radius={[3, 3, 0, 0]} name="Kas Kumulatif Rp Juta">
-                    {projectionData.map((d, idx) => (
-                      <Cell key={`p-${idx}`} fill={d.cashM >= 0 ? '#3d4ee8' : '#DC2626'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
           {/* 6. Editable Financial Inputs */}
-          <div className="rounded border border-slate-800 bg-slate-900/55 p-3 space-y-2 text-xs">
+          <div className="rounded border border-slate-800 bg-slate-900 p-3 space-y-2 text-xs">
             <p className="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
               {t.feasibility.financialInputs}
             </p>
@@ -371,12 +425,11 @@ export function FeasibilityPanel() {
           </div>
         </div>
       ) : (
-        /* Tab 2: Six Academic Feasibility Categories */
         <div className="space-y-2.5">
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="rounded border border-slate-800 bg-slate-900/65 p-2.5 space-y-1.5"
+              className="rounded border border-slate-800 bg-slate-900 p-2.5 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-100">{cat.title[language]}</span>

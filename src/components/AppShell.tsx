@@ -69,7 +69,7 @@ export function AppShell() {
       )}
 
       {hasStarted && !tourActive && !isGeoScene && (
-        <div className="pointer-events-none fixed top-20 left-5 z-10 rounded bg-[#0B1724]/85 border border-slate-700/70 px-3 py-1.5 text-[11px] text-slate-300">
+        <div className="pointer-events-none fixed top-16 left-4 z-10 rounded bg-[#0B1724] border border-slate-700/80 px-3 py-1.5 text-[11px] text-slate-300 shadow">
           {t.inspect.clickHint}
         </div>
       )}
@@ -78,7 +78,7 @@ export function AppShell() {
       <TourPlaybackBar />
 
       {hasStarted && !tourActive && !isGeoScene && (
-        <footer className="fixed bottom-2 left-4 z-10 flex items-center gap-2 text-[10px] text-slate-400 bg-[#0B1724]/85 px-2.5 py-1 rounded">
+        <footer className="hidden lg:flex fixed bottom-3 left-4 z-10 items-center gap-2 text-[10px] text-slate-400 bg-[#0B1724] border border-slate-800 px-2.5 py-1 rounded">
           <a
             href={PORTFOLIO_URL}
             target="_blank"

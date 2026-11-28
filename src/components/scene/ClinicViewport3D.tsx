@@ -96,14 +96,44 @@ function addStyledBox(
   return mesh;
 }
 
+function createMiniRoleTag(label: string, bgColor: string, textColor = '#FFFFFF'): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bgColor;
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 240, 48, 16);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = textColor;
+  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 128, 33);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(1.25, 0.31, 1);
+  sp.position.y = 1.82;
+  sp.renderOrder = 12;
+  return sp;
+}
+
 function createArticulatedHuman(
   coatColor: string,
   pantsColor: string,
   accentColor: string,
-  options?: { hasMask?: boolean; isDoctor?: boolean; inspectData?: InspectableObject }
+  options?: {
+    hasMask?: boolean;
+    hasHelmet?: boolean;
+    roleTag?: { label: string; bg: string; text?: string };
+    inspectData?: InspectableObject;
+  }
 ) {
   const group = new THREE.Group();
-  // Legs / trousers
   [-0.08, 0.08].forEach((lx) => {
     const leg = new THREE.Mesh(
       new THREE.CylinderGeometry(0.06, 0.055, 0.62, 10),
@@ -113,7 +143,6 @@ function createArticulatedHuman(
     leg.castShadow = true;
     group.add(leg);
   });
-  // Torso / Coat
   const torso = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.16, 0.44, 6, 12),
     new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.55 })
@@ -122,7 +151,6 @@ function createArticulatedHuman(
   torso.castShadow = true;
   group.add(torso);
 
-  // Arms
   [-0.21, 0.21].forEach((ax) => {
     const arm = new THREE.Mesh(
       new THREE.CylinderGeometry(0.045, 0.04, 0.46, 8),
@@ -134,7 +162,6 @@ function createArticulatedHuman(
     group.add(arm);
   });
 
-  // Head & Hair
   const head = new THREE.Mesh(
     new THREE.SphereGeometry(0.14, 14, 14),
     new THREE.MeshStandardMaterial({ color: '#E5C2A3', roughness: 0.68 })
@@ -143,14 +170,22 @@ function createArticulatedHuman(
   head.castShadow = true;
   group.add(head);
 
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.85 })
-  );
-  hair.position.y = 1.36;
-  group.add(hair);
+  if (options?.hasHelmet) {
+    const helmet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.3, metalness: 0.15 })
+    );
+    helmet.position.y = 1.38;
+    group.add(helmet);
+  } else {
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.85 })
+    );
+    hair.position.y = 1.36;
+    group.add(hair);
+  }
 
-  // Badge or Stethoscope accent
   const badge = new THREE.Mesh(
     new THREE.BoxGeometry(0.1, 0.12, 0.03),
     new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.4 })
@@ -165,6 +200,10 @@ function createArticulatedHuman(
     );
     mask.position.set(0, 1.3, 0.12);
     group.add(mask);
+  }
+
+  if (options?.roleTag) {
+    group.add(createMiniRoleTag(options.roleTag.label, options.roleTag.bg, options.roleTag.text));
   }
 
   if (options?.inspectData) {
@@ -1014,28 +1053,140 @@ export function ClinicViewport3D() {
     refs.conduitGroup.visible =
       activeEngineeringLayer === 'backup' || activeEngineeringLayer === 'electrical';
 
-    // Articulated Staff
+    // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses, and 1 Maintenance / Clinical Engineer
     refs.staffGroup.clear();
-    const rec = createArticulatedHuman('#1E293B', '#0F172A', '#3d4ee8');
-    rec.position.set(4.55, 0.28, 0.55);
-    refs.staffGroup.add(rec);
+
+    // 1. Manajemen Keuangan & Administrasi (at Reception / Billing Desk)
+    const financeOfficer = createArticulatedHuman('#4F46E5', '#0F172A', '#E0E7FF', {
+      roleTag: { label: 'Keuangan', bg: '#4F46E5' },
+      inspectData: {
+        kind: 'staff',
+        id: 'staff-finance',
+        title: { id: 'Manajemen Keuangan dan Kasir', en: 'Financial Management and Billing' },
+        metricValue: '1 orang',
+        metricLabel: { id: 'Administrasi, kasir, dan pelaporan', en: 'Administration, billing, and finance' },
+        summary: {
+          id: 'Mengelola pendaftaran pasien, penagihan kunjungan, pencatatan arus kas harian, serta pengendalian biaya operasional klinik',
+          en: 'Manages patient check in, visit billing, daily cash flow logging, and clinic operating cost control',
+        },
+        details: [
+          {
+            id: 'Memantau pencapaian titik impas operasional 579 kunjungan selesai per bulan pada asumsi awal',
+            en: 'Tracks monthly operating break even of 579 completed visits under initial assumptions',
+          },
+        ],
+        evidence: 'planning_assumption',
+      },
+    });
+    financeOfficer.position.set(4.55, 0.28, 0.55);
+    refs.staffGroup.add(financeOfficer);
+
+    // 2. Maintenance / Teknisi & Clinical Engineer (1 orang inspecting Utility & HEPA)
+    const clinicalEng = createArticulatedHuman('#F59E0B', '#334155', '#0F172A', {
+      hasHelmet: true,
+      roleTag: { label: 'Teknisi CE', bg: '#D97706' },
+      inspectData: {
+        kind: 'staff',
+        id: 'staff-engineer',
+        title: { id: 'Maintenance Teknisi dan Clinical Engineer', en: 'Maintenance Technician and Clinical Engineer' },
+        metricValue: '1 orang',
+        metricLabel: { id: 'Pemeliharaan alat medis dan utilitas', en: 'Medical device and utility maintenance' },
+        summary: {
+          id: 'Bertanggung jawab atas kalibrasi alat medis, penggantian filter HEPA ruang udara bersih, uji daya cadangan genset, dan pengelolaan limbah B3',
+          en: 'Responsible for medical equipment calibration, HEPA filter replacement, backup generator testing, and B3 waste handling',
+        },
+        details: [
+          {
+            id: 'Menjaga kontinuitas sistem filtrasi PM2.5 dan pasokan oksigen medis saat skenario tekanan karhutla',
+            en: 'Ensures continuity of PM2.5 filtration and medical oxygen systems during wildfire stress events',
+          },
+        ],
+        evidence: 'planning_assumption',
+      },
+    });
+    clinicalEng.position.set(14.35, 0.28, 3.15);
+    refs.staffGroup.add(clinicalEng);
+
+    // 3. Staff Medis: Dokter Umum 1 & 2
     if (simResult.activeConsultRooms >= 1) {
-      const d1 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', { isDoctor: true });
+      const d1 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
+        roleTag: { label: 'Dokter 1', bg: '#0F172A', text: '#F8FAFC' },
+        inspectData: {
+          kind: 'staff',
+          id: 'doctor-1',
+          title: { id: 'Dokter Umum 1 (Staff Medis)', en: 'General Practitioner 1 (Medical Staff)' },
+          metricValue: `${simParams.consultMinutes} mnt`,
+          metricLabel: { id: 'Durasi konsultasi nominal', en: 'Nominal consultation duration' },
+          summary: {
+            id: 'Melayani konsultasi klinis rawat jalan di Ruang Konsultasi 1 dengan produktivitas 80 persen',
+            en: 'Conducts outpatient clinical consultations in Consultation Room 1 at 80 percent productivity',
+          },
+          details: [],
+          evidence: 'planning_assumption',
+        },
+      });
       d1.position.set(1.05, 0.28, 6.75);
       refs.staffGroup.add(d1);
     }
     if (simResult.activeConsultRooms >= 2) {
-      const d2 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', { isDoctor: true });
+      const d2 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
+        roleTag: { label: 'Dokter 2', bg: '#0F172A', text: '#F8FAFC' },
+        inspectData: {
+          kind: 'staff',
+          id: 'doctor-2',
+          title: { id: 'Dokter Umum 2 (Staff Medis)', en: 'General Practitioner 2 (Medical Staff)' },
+          metricValue: `${simParams.consultMinutes} mnt`,
+          metricLabel: { id: 'Durasi konsultasi nominal', en: 'Nominal consultation duration' },
+          summary: {
+            id: 'Melayani konsultasi paralel di Ruang Konsultasi 2 untuk menjaga kapasitas harian',
+            en: 'Conducts parallel outpatient consultations in Consultation Room 2',
+          },
+          details: [],
+          evidence: 'planning_assumption',
+        },
+      });
       d2.position.set(4.55, 0.28, 6.75);
       refs.staffGroup.add(d2);
     }
+
+    // 4. Staff Medis: Suster / Perawat 1 & 2
     if (simParams.nurses >= 1) {
-      const n1 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE');
+      const n1 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {
+        roleTag: { label: 'Suster 1', bg: '#025aab' },
+        inspectData: {
+          kind: 'staff',
+          id: 'nurse-1',
+          title: { id: 'Suster Perawat Triase (Staff Medis)', en: 'Triage Nurse (Medical Staff)' },
+          metricValue: `${simParams.triageMinutes} mnt`,
+          metricLabel: { id: 'Durasi asesmen triase', en: 'Triage screening duration' },
+          summary: {
+            id: 'Melakukan pemeriksaan tanda vital, saturasi oksigen SpO2, dan skrining gejala pernapasan di Ruang Triase',
+            en: 'Performs vital signs check, SpO2 screening, and respiratory symptom triage',
+          },
+          details: [],
+          evidence: 'planning_assumption',
+        },
+      });
       n1.position.set(7.6, 0.28, 1.55);
       refs.staffGroup.add(n1);
     }
     if (simParams.nurses >= 2) {
-      const n2 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE');
+      const n2 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {
+        roleTag: { label: 'Suster 2', bg: '#025aab' },
+        inspectData: {
+          kind: 'staff',
+          id: 'nurse-2',
+          title: { id: 'Suster Perawat Tindakan (Staff Medis)', en: 'Treatment Nurse (Medical Staff)' },
+          metricValue: '12 mnt',
+          metricLabel: { id: 'Asumsi durasi tindakan', en: 'Assumed treatment duration' },
+          summary: {
+            id: 'Menangani terapi oksigen medis, nebulisasi pasien sesak napas, dan stabilisasi rujukan',
+            en: 'Administers medical oxygen therapy, nebulization, and pre-referral stabilization',
+          },
+          details: [],
+          evidence: 'planning_assumption',
+        },
+      });
       n2.position.set(8.6, 0.28, 7.25);
       refs.staffGroup.add(n2);
     }
@@ -1059,9 +1210,12 @@ export function ClinicViewport3D() {
       if (existing) {
         refs.patientsGroup.remove(existing.mesh);
       }
-      const shirt = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#025aab';
+      const shirt = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#0EA5E9';
       const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
         hasMask: pt.isRespiratory,
+        roleTag: pt.isWaiting
+          ? { label: 'Pasien Antre', bg: '#D97706' }
+          : { label: 'Pasien', bg: pt.isRespiratory ? '#3d4ee8' : '#0284C7' },
         inspectData: {
           kind: 'patient',
           id: `patient-${pt.patientId}`,
@@ -1139,6 +1293,23 @@ export function ClinicViewport3D() {
         </div>
       ) : (
         <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      )}
+
+      {/* Crisp 3D Role & Character Legend (Top-Left) */}
+      {!tourActive && (
+        <div className="pointer-events-none absolute top-14 left-4 z-10 rounded-lg bg-[#0B1724] border border-[#025aab] px-3 py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5">
+          <p className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
+            {language === 'id' ? 'Peran Karakter 3D' : '3D Character Roles'}
+          </p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre</span>
+          </div>
+        </div>
       )}
 
       {!tourActive && (

@@ -31,20 +31,17 @@ function formatTime(sec: number): string {
   return `${m}:${rem.toString().padStart(2, '0')}`;
 }
 
-function pickVoiceForLanguage(voices: SpeechSynthesisVoice[], lang: 'id' | 'en'): SpeechSynthesisVoice | null {
+function pickBrowserVoice(voices: SpeechSynthesisVoice[], lang: 'id' | 'en'): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
   if (lang === 'id') {
-    // Prefer exact Indonesian voices (Google Bahasa Indonesia, Microsoft Gadis/Ardi, or any id-ID / id voice)
     return (
       voices.find((v) => v.lang.toLowerCase() === 'id-id' && v.name.toLowerCase().includes('google')) ||
-      voices.find((v) => v.lang.toLowerCase() === 'id-id' && (v.name.toLowerCase().includes('gadis') || v.name.toLowerCase().includes('ardi'))) ||
       voices.find((v) => v.lang.toLowerCase().startsWith('id')) ||
       voices.find((v) => v.name.toLowerCase().includes('indonesia')) ||
       null
     );
   }
   return (
-    voices.find((v) => v.lang.toLowerCase() === 'en-us' && v.name.toLowerCase().includes('google')) ||
     voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
     voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
     null
@@ -73,11 +70,14 @@ export function TourPlaybackBar() {
   const toggleSubtitles = useSimulatorStore((s) => s.toggleSubtitles);
 
   const lastSpokenKey = useRef<string>('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const blobUrlCacheRef = useRef<Map<string, string>>(new Map());
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+
   const t = UI_TEXT[language];
   const chapter = getChapterAtTime(tourElapsedSec);
 
-  // Load browser voices cleanly (handles async voiceschanged in Chrome and Edge)
+  // Preload browser fallback voices
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const synth = window.speechSynthesis;
@@ -108,35 +108,77 @@ export function TourPlaybackBar() {
     return () => cancelAnimationFrame(rafId);
   }, [tourActive, tourPlaying, tickTour]);
 
-  // Synchronized Indonesian / English SpeechSynthesis narration
+  // Synchronized High-Clarity TTS Narration (/api/tts using TTSMaker v2 + Clear Indonesian MP3, with SpeechSynthesis offline fallback)
   useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const synth = window.speechSynthesis;
+    if (typeof window === 'undefined') return;
+    const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+    let cancelled = false;
+
+    const stopAllAudio = () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
+      synth?.cancel();
+    };
 
     if (!tourActive || !tourPlaying || !narrationEnabled) {
-      synth.cancel();
+      stopAllAudio();
       lastSpokenKey.current = '';
       return;
     }
 
-    const availableVoices = voices.length ? voices : synth.getVoices();
-    const chosenVoice = pickVoiceForLanguage(availableVoices, language);
-    const speakKey = `${chapter.id}-${language}-${chosenVoice?.name || 'default'}`;
-    if (lastSpokenKey.current === speakKey) return;
-    lastSpokenKey.current = speakKey;
-
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(chapter.narration[language]);
-    utter.lang = language === 'id' ? 'id-ID' : 'en-US';
-    if (chosenVoice) {
-      utter.voice = chosenVoice;
+    const speakKey = `${chapter.id}-${language}`;
+    if (lastSpokenKey.current === speakKey) {
+      if (audioRef.current) {
+        audioRef.current.playbackRate = Math.min(1.5, Math.max(0.75, tourSpeed));
+      }
+      return;
     }
-    utter.rate = Math.min(1.4, Math.max(0.85, tourSpeed));
-    utter.pitch = 1.0;
-    synth.speak(utter);
+    lastSpokenKey.current = speakKey;
+    stopAllAudio();
+
+    const playFallbackSpeech = () => {
+      if (cancelled || !synth) return;
+      const available = voices.length ? voices : synth.getVoices();
+      const chosen = pickBrowserVoice(available, language);
+      const utter = new SpeechSynthesisUtterance(chapter.narration[language]);
+      utter.lang = language === 'id' ? 'id-ID' : 'en-US';
+      if (chosen) utter.voice = chosen;
+      utter.rate = Math.min(1.4, Math.max(0.85, tourSpeed));
+      synth.speak(utter);
+    };
+
+    (async () => {
+      try {
+        let blobUrl = blobUrlCacheRef.current.get(speakKey);
+        if (!blobUrl) {
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: chapter.narration[language],
+              lang: language,
+            }),
+          });
+          if (!res.ok) throw new Error('TTS API failed');
+          const blob = await res.blob();
+          blobUrl = URL.createObjectURL(blob);
+          blobUrlCacheRef.current.set(speakKey, blobUrl);
+        }
+        if (cancelled) return;
+        const audio = new Audio(blobUrl);
+        audio.playbackRate = Math.min(1.5, Math.max(0.75, tourSpeed));
+        audioRef.current = audio;
+        await audio.play();
+      } catch {
+        playFallbackSpeech();
+      }
+    })();
 
     return () => {
-      synth.cancel();
+      cancelled = true;
+      stopAllAudio();
     };
   }, [tourActive, tourPlaying, narrationEnabled, chapter, language, tourSpeed, voices]);
 
@@ -180,7 +222,7 @@ export function TourPlaybackBar() {
 
         {/* Dominant Numerical Metric Indicator */}
         {chapter.metricValue && chapter.metricLabel && (
-          <div className="hidden md:block text-right rounded-lg bg-[#0B1724]/90 border border-[#025aab]/70 px-5 py-3.5 shadow-xl">
+          <div className="hidden md:block text-right rounded-lg bg-[#0B1724] border border-[#025aab] px-5 py-3.5 shadow-xl">
             <div className="text-[46px] leading-none font-bold text-[#6d7bf0] tracking-tight">
               {chapter.metricValue}
             </div>
@@ -198,7 +240,7 @@ export function TourPlaybackBar() {
 
       {/* Final Chapter Credit Sequence */}
       {isFinalChapter && (
-        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724]/92 border border-[#3d4ee8]/60 px-4 py-3 text-right shadow-xl">
+        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl">
           <p className="text-[11px] uppercase tracking-widest text-[#6d7bf0] font-semibold">
             {INSTITUTION_NAME}
           </p>
