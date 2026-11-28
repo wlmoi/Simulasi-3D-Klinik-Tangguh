@@ -274,8 +274,6 @@ export function ClinicViewport3D() {
     pmScreenMat: THREE.MeshStandardMaterial;
     pmNormalTex: THREE.CanvasTexture;
     pmHazeTex: THREE.CanvasTexture;
-    particlesMesh: THREE.InstancedMesh;
-    particleSeeds: Array<{ x: number; y: number; z: number; phase: number }>;
     desiredCamPos: THREE.Vector3;
     desiredCamTarget: THREE.Vector3;
     animatingCam: boolean;
@@ -1081,21 +1079,6 @@ export function ClinicViewport3D() {
     conduitGroup.visible = false;
     scene.add(conduitGroup);
 
-    // === CLEAN AIR CIRCULATION PARTICLES (Integrated in HEPA Waiting Lounge x: 1.0..7.8, z: 0.6..3.4) ===
-    const particleCount = 32;
-    const particlesMesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(1, 8, 8),
-      new THREE.MeshStandardMaterial({ color: '#6d7bf0', emissive: '#3d4ee8', emissiveIntensity: 0.85 }),
-      particleCount
-    );
-    const particleSeeds = Array.from({ length: particleCount }, (_, i) => ({
-      x: 1.1 + ((i * 53) % 66) / 10,
-      y: 0.6 + ((i * 19) % 16) / 10,
-      z: 0.6 + ((i * 29) % 28) / 10,
-      phase: i * 0.45,
-    }));
-    scene.add(particlesMesh);
-
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
     const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>();
@@ -1127,8 +1110,6 @@ export function ClinicViewport3D() {
       pmScreenMat,
       pmNormalTex: textures.pmScreenNormal,
       pmHazeTex: textures.pmScreenHaze,
-      particlesMesh,
-      particleSeeds,
       desiredCamPos: new THREE.Vector3(...initialPreset.pos),
       desiredCamTarget: new THREE.Vector3(...initialPreset.target),
       animatingCam: false,
@@ -1178,7 +1159,6 @@ export function ClinicViewport3D() {
     };
     window.addEventListener('resize', onResize);
 
-    const dummy = new THREE.Object3D();
     let lastTime = performance.now();
     let rafId = 0;
 
@@ -1384,22 +1364,6 @@ export function ClinicViewport3D() {
       } else {
         camera.position.y = Math.max(1.2, camera.position.y);
       }
-
-      const activeFilter = state.simParams.powerAvailable && state.simParams.filtrationPerformance > 0;
-      const pSpeed = activeFilter ? 0.35 + (state.simParams.filtrationPerformance / 100) * 0.55 : 0.06;
-      for (let i = 0; i < refs.particleSeeds.length; i++) {
-        const s = refs.particleSeeds[i];
-        const a = tSec * pSpeed + s.phase;
-        dummy.position.set(
-          1.1 + ((s.x - 1.1 + Math.cos(a) * 0.6 + 6.6) % 6.6),
-          0.7 + ((s.y + Math.sin(a * 0.7) * 0.35) % 1.6),
-          0.6 + ((s.z + Math.sin(a) * 0.5 + 2.8) % 2.8)
-        );
-        dummy.scale.setScalar(activeFilter ? 0.052 : 0.03);
-        dummy.updateMatrix();
-        refs.particlesMesh.setMatrixAt(i, dummy.matrix);
-      }
-      refs.particlesMesh.instanceMatrix.needsUpdate = true;
 
       controls.update();
       renderer.render(scene, camera);
@@ -1703,7 +1667,89 @@ export function ClinicViewport3D() {
     securityGuard.rotation.y = Math.PI; // Facing North toward parking lot & arriving patients
     refs.staffGroup.add(securityGuard);
 
-    // Ensure staff role tags obey current showLabels toggle (default hidden)
+    // 6. Outdoor Visitors & Accompanying Family (4 orang waiting on shaded veranda benches & walking from parking)
+    const outdoorSpecs: Array<{
+      id: string;
+      label: string;
+      shirt: string;
+      pants: string;
+      x: number;
+      y: number;
+      z: number;
+      rotY: number;
+      summaryId: string;
+      summaryEn: string;
+    }> = [
+      {
+        id: 'visitor-veranda-1',
+        label: 'Pengantar',
+        shirt: '#64748B',
+        pants: '#1E293B',
+        x: 6.45,
+        y: 0.28,
+        z: -1.95,
+        rotY: Math.PI * 0.92,
+        summaryId: 'Keluarga pengantar pasien yang menunggu dengan nyaman di kursi teras luar yang teduh',
+        summaryEn: 'Accompanying family member waiting comfortably by the shaded outdoor veranda benches',
+      },
+      {
+        id: 'visitor-veranda-2',
+        label: 'Pengantar',
+        shirt: '#0D9488',
+        pants: '#334155',
+        x: 8.55,
+        y: 0.28,
+        z: -1.95,
+        rotY: -Math.PI * 0.85,
+        summaryId: 'Pengunjung luar yang menunggu pasien di area teras terbuka agar ruang tunggu dalam tetap lapang',
+        summaryEn: 'Outdoor companion waiting on the covered veranda to keep indoor waiting room uncrowded',
+      },
+      {
+        id: 'visitor-carpark-1',
+        label: 'Pengunjung',
+        shirt: '#475569',
+        pants: '#0F172A',
+        x: -1.95,
+        y: 0.06,
+        z: -3.55,
+        rotY: 0.35,
+        summaryId: 'Pengunjung yang baru turun dari area parkir mobil menuju ramp aksesibel dan pos satpam',
+        summaryEn: 'Arriving visitor walking from the car parking bay toward the accessible ramp and security post',
+      },
+      {
+        id: 'visitor-motopark-1',
+        label: 'Pengunjung',
+        shirt: '#6366F1',
+        pants: '#1E293B',
+        x: 11.45,
+        y: 0.06,
+        z: -3.65,
+        rotY: -0.65,
+        summaryId: 'Pengunjung yang berjalan dari area parkir motor menuju teras depan dan pintu masuk utama',
+        summaryEn: 'Arriving visitor walking from the motorcycle parking bay toward the front veranda entrance',
+      },
+    ];
+    outdoorSpecs.forEach((vis) => {
+      const person = createArticulatedHuman(vis.shirt, vis.pants, '#E2E8F0', {
+        hasMask: simParams.outdoorPm25 > 80,
+        roleTag: { label: vis.label, bg: '#475569' },
+        inspectData: {
+          kind: 'patient',
+          id: vis.id,
+          title: { id: 'Pengunjung dan Keluarga Pengantar Luar', en: 'Outdoor Visitor and Family Companion' },
+          metricValue: 'Area Luar',
+          metricLabel: { id: 'Teras tunggu luar dan area parkir', en: 'Outdoor veranda and parking zone' },
+          summary: { id: vis.summaryId, en: vis.summaryEn },
+          details: [],
+          evidence: 'planning_assumption',
+        },
+      });
+      person.position.set(vis.x, vis.y, vis.z);
+      person.rotation.y = vis.rotY;
+      refs.staffGroup.add(person);
+    });
+
+    // Ensure staff & outdoor visitor role tags obey current showLabels toggle (default hidden)
     refs.staffGroup.traverse((obj) => {
       if (obj.userData?.isRoleTag) obj.visible = showLabels;
     });
@@ -1801,11 +1847,12 @@ export function ClinicViewport3D() {
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
   const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 3; // Doctors + Nurses + 1 Engineer + 1 Finance + 1 Security
-  const totalPeopleAround = activeStaffCount + activePatientsNow.length;
+  const outdoorVisitorsCount = 4;
+  const totalPeopleAround = activeStaffCount + activePatientsNow.length + outdoorVisitorsCount;
 
   if (viewingMode === 'floorplan') {
     return (
-      <div className="relative w-full h-full bg-[#0B1724]">
+      <div className="relative w-full h-full bg-[#F1F5F9]">
         <FloorPlanView simResult={simResult} />
         {!tourActive && (
           <ViewingModeToolbar
@@ -1858,6 +1905,7 @@ export function ClinicViewport3D() {
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />Pengunjung Luar ({outdoorVisitorsCount})</span>
           </div>
         </div>
       )}
@@ -1901,7 +1949,7 @@ function ViewingModeToolbar({
   ];
 
   return (
-    <div className="absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-16px)] overflow-x-auto flex items-center gap-1 rounded-lg bg-[#0B1724] border border-[#025aab] px-2 py-1.5 shadow-2xl">
+    <div className="no-print absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-16px)] overflow-x-auto flex items-center gap-1 rounded-lg bg-[#0B1724] border border-[#025aab] px-2 py-1.5 shadow-2xl">
       <Eye className="w-3.5 h-3.5 text-[#6d7bf0] ml-1 mr-1 hidden sm:block" />
       {modes.map((m) => (
         <button
