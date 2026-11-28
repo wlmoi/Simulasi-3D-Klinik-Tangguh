@@ -1,7 +1,6 @@
 import type { Language, AppModule, ViewingMode, EngineeringLayer, EvidenceCategory, FeasibilityStatus } from '@/types/clinic';
 
-export const OFFICIAL_PROJECT_TITLE =
-  'Studi Kelayakan dan Perencanaan Klinik Pratama Tangguh Karhutla di Desa Pangkalan Panduk, Kabupaten Pelalawan, Riau';
+export const OFFICIAL_PROJECT_TITLE = 'Klinik Pratama Tangguh';
 
 export const GROUP_LABEL: Record<Language, string> = {
   id: 'Kelompok 5 EB4013 Asesmen dan Manajemen Teknologi Kesehatan',

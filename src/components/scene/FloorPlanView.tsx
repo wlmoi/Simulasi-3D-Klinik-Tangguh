@@ -105,7 +105,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
                 : 'CONCEPTUAL ARCHITECTURAL FLOOR PLAN  SCALE 1:100'}
             </p>
             <h2 className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 leading-snug">
-              Studi Kelayakan dan Perencanaan Klinik Pratama Tangguh Karhutla di Desa Pangkalan Panduk, Kabupaten Pelalawan, Riau
+              Klinik Pratama Tangguh
             </h2>
             <p className="text-[11px] text-slate-600 mt-0.5">
               {language === 'id'
