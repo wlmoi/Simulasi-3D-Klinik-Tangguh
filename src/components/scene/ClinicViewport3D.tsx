@@ -1047,10 +1047,25 @@ export function ClinicViewport3D() {
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((m) => {
+            const sm = m as THREE.MeshStandardMaterial;
+            if (sm.map && sm.map.dispose) sm.map.dispose();
+            m.dispose();
+          });
+        }
+      });
       envTex.dispose();
       pmrem.dispose();
       textures.dispose();
       renderer.dispose();
+      if (renderer.domElement.parentNode) {
+        renderer.domElement.parentNode.removeChild(renderer.domElement);
+      }
       sceneRefs.current = null;
     };
   }, [viewingMode === 'floorplan', graphicsQuality, setSelectedObject]);
@@ -1278,11 +1293,33 @@ export function ClinicViewport3D() {
       refs.staffGroup.add(n2);
     }
 
-    // Persistent Smoothly Walking Simulated Patients (no abrupt clear/popping!)
+    // Ensure staff role tags obey current showLabels toggle (default hidden)
+    refs.staffGroup.traverse((obj) => {
+      if (obj.userData?.isRoleTag) obj.visible = showLabels;
+    });
+  }, [simParams, simResult, activeEngineeringLayer, selectedObject, showLabels]);
+
+  // Lightweight per-tick Patient Position Update (ZERO staff rebuilds, ZERO GPU texture leaks!)
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+
     const pts = getPatientPositionsAtTime(simResult, simTimeMin);
     const activeIds = new Set(pts.map((p) => p.patientId));
     refs.patientMeshMap.forEach((entry, pid) => {
       if (!activeIds.has(pid)) {
+        entry.mesh.traverse((obj) => {
+          const m = obj as THREE.Mesh;
+          if (m.geometry) m.geometry.dispose();
+          if (m.material) {
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            mats.forEach((mt) => {
+              const sm = mt as THREE.MeshStandardMaterial;
+              if (sm.map && sm.map.dispose) sm.map.dispose();
+              mt.dispose();
+            });
+          }
+        });
         refs.patientsGroup.remove(entry.mesh);
         refs.patientMeshMap.delete(pid);
       }
@@ -1300,6 +1337,7 @@ export function ClinicViewport3D() {
       const shirt = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#0EA5E9';
       const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
         hasMask: pt.isRespiratory,
+        showRoleTag: showLabels,
         roleTag: pt.isWaiting
           ? { label: 'Pasien Antre', bg: '#D97706' }
           : { label: 'Pasien', bg: pt.isRespiratory ? '#3d4ee8' : '#0284C7' },
@@ -1344,17 +1382,7 @@ export function ClinicViewport3D() {
       refs.patientsGroup.add(actor);
       refs.patientMeshMap.set(pt.patientId, { mesh: actor, targetX: pt.x, targetZ: pt.z, isWaiting: pt.isWaiting });
     });
-    // Ensure newly spawned staff and patients obey current showLabels toggle (default hidden)
-    const syncNewTags = (grp: THREE.Group) => {
-      grp.traverse((obj) => {
-        if (obj.userData?.isRoleTag) {
-          obj.visible = showLabels;
-        }
-      });
-    };
-    syncNewTags(refs.staffGroup);
-    syncNewTags(refs.patientsGroup);
-  }, [simParams, simResult, simTimeMin, activeEngineeringLayer, selectedObject, showLabels]);
+  }, [simResult, simTimeMin, showLabels]);
 
   const activePatientsNow = useMemo(
     () => getPatientPositionsAtTime(simResult, simTimeMin),
