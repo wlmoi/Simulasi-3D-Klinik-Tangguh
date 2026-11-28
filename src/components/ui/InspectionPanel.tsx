@@ -16,7 +16,7 @@ export function InspectionPanel() {
   const t = UI_TEXT[language];
 
   return (
-    <aside className="fixed bottom-20 left-5 z-30 w-80 rounded-lg bg-[#0B1724]/95 border border-[#3d4ee8]/70 p-4 text-slate-100 shadow-2xl">
+    <aside className="fixed bottom-20 left-5 z-30 w-80 rounded-lg bg-[#0B1724] border border-[#3d4ee8] p-4 text-slate-100 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[10px] uppercase tracking-wider text-[#6d7bf0] font-semibold">

@@ -218,14 +218,14 @@ export function TourPlaybackBar() {
       {/* Subtitle Caption Strip */}
       {subtitlesEnabled && (
         <div className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-3xl w-[90%] text-center">
-          <div className="inline-block rounded-md bg-[#0B1724]/92 border border-slate-700/80 px-4 py-2 text-sm text-slate-100 leading-relaxed shadow-xl">
+          <div className="inline-block rounded-md bg-[#0B1724] border border-[#025aab] px-4 py-2 text-sm text-slate-100 leading-relaxed shadow-xl">
             {chapter.narration[language]}
           </div>
         </div>
       )}
 
       {/* Media Playback Control Bar */}
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-5xl rounded-lg bg-[#0B1724]/95 border border-slate-700/90 px-4 py-2.5 shadow-2xl">
+      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-5xl rounded-lg bg-[#0B1724] border border-[#025aab] px-4 py-2.5 shadow-2xl">
         <div className="flex items-center gap-1 mb-2">
           {TOUR_CHAPTERS.map((ch) => {
             const isActive = ch.index === chapter.index;

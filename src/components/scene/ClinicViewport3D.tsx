@@ -202,9 +202,11 @@ export function ClinicViewport3D() {
     roofGroup: THREE.Group;
     wallsGroup: THREE.Group;
     furnGroup: THREE.Group;
+    treesGroup: THREE.Group;
     labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
     patientsGroup: THREE.Group;
+    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>;
     staffGroup: THREE.Group;
     wallMaterials: THREE.MeshStandardMaterial[];
     roomFloorMap: Map<string, THREE.MeshStandardMaterial>;
@@ -675,11 +677,12 @@ export function ClinicViewport3D() {
     });
     scene.add(furnGroup);
 
-    // === DETAILED RURAL AMBULANCE & TROPICAL TREES ===
+    // === DETAILED RURAL AMBULANCE & TROPICAL TREES (with gentle breeze group) ===
     const ambulance = buildDetailedAmbulance();
     ambulance.position.set(9.2, 0.04, 13.0);
     scene.add(ambulance);
 
+    const treesGroup = new THREE.Group();
     [
       [-5.2, 1.2, 1.05, true],
       [-5.8, 8.8, 1.15, false],
@@ -689,8 +692,9 @@ export function ClinicViewport3D() {
       [-3.5, 13.8, 1.1, false],
       [1.2, 14.2, 0.92, true],
     ].forEach(([tx, tz, sc, isPalm]) => {
-      scene.add(buildTropicalTree(tx as number, tz as number, sc as number, isPalm as boolean));
+      treesGroup.add(buildTropicalTree(tx as number, tz as number, sc as number, isPalm as boolean));
     });
+    scene.add(treesGroup);
 
     // === 3D FLOATING ROOM & EQUIPMENT CALLOUT LABELS ===
     const labelsGroup = new THREE.Group();
@@ -748,6 +752,7 @@ export function ClinicViewport3D() {
 
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
+    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>();
     scene.add(staffGroup);
     scene.add(patientsGroup);
 
@@ -760,9 +765,11 @@ export function ClinicViewport3D() {
       roofGroup,
       wallsGroup,
       furnGroup,
+      treesGroup,
       labelsGroup,
       conduitGroup,
       patientsGroup,
+      patientMeshMap,
       staffGroup,
       wallMaterials,
       roomFloorMap,
@@ -826,38 +833,64 @@ export function ClinicViewport3D() {
       const refs = sceneRefs.current;
       if (!refs) return;
 
+      // Calm, realistic simulation speed (1.35 sim minutes per real second)
       if (!state.tourActive && state.simPlaying) {
-        state.advanceSimTime(dt * 4.5);
+        state.advanceSimTime(dt * 1.35);
       }
 
       const isExt = state.viewingMode === 'exterior';
       const isExp = state.viewingMode === 'exploded';
       const isEng = state.viewingMode === 'engineering';
 
-      const targetRoofY = isExt ? 0 : isExp ? 3.6 : 9.0;
-      refs.roofGroup.position.y = THREE.MathUtils.lerp(refs.roofGroup.position.y, targetRoofY, dt * 4.5);
-      refs.roofGroup.visible = isExt || isExp || refs.roofGroup.position.y < 8.2;
+      // Smooth, slow architectural roof lift & exploded easing
+      const targetRoofY = isExt ? 0 : isExp ? 3.5 : 9.0;
+      refs.roofGroup.position.y = THREE.MathUtils.lerp(refs.roofGroup.position.y, targetRoofY, dt * 2.2);
+      refs.roofGroup.visible = isExt || isExp || refs.roofGroup.position.y < 8.4;
 
-      refs.wallsGroup.position.y = THREE.MathUtils.lerp(refs.wallsGroup.position.y, isExp ? 1.3 : 0, dt * 4.5);
-      refs.furnGroup.position.y = THREE.MathUtils.lerp(refs.furnGroup.position.y, isExp ? 0.35 : 0, dt * 4.5);
+      refs.wallsGroup.position.y = THREE.MathUtils.lerp(refs.wallsGroup.position.y, isExp ? 1.25 : 0, dt * 2.2);
+      refs.furnGroup.position.y = THREE.MathUtils.lerp(refs.furnGroup.position.y, isExp ? 0.3 : 0, dt * 2.2);
 
       refs.wallMaterials.forEach((m) => {
         m.transparent = isEng;
         m.opacity = isEng ? 0.22 : 1;
       });
 
+      // Gentle slow tropical breeze sway on perimeter trees
+      const tSec = now * 0.001;
+      refs.treesGroup.children.forEach((tree, idx) => {
+        tree.rotation.z = Math.sin(tSec * 0.55 + idx * 1.1) * 0.016;
+        tree.rotation.x = Math.cos(tSec * 0.42 + idx * 0.7) * 0.012;
+      });
+
+      // Smooth patient walking interpolation, facing direction, and gentle step bob
+      refs.patientMeshMap.forEach((entry, pid) => {
+        const dx = entry.targetX - entry.mesh.position.x;
+        const dz = entry.targetZ - entry.mesh.position.z;
+        const dist = Math.hypot(dx, dz);
+        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetX, dt * 3.0);
+        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetZ, dt * 3.0);
+        if (dist > 0.06) {
+          const desiredRot = Math.atan2(dx, dz);
+          entry.mesh.rotation.y = THREE.MathUtils.lerp(entry.mesh.rotation.y, desiredRot, dt * 5.0);
+          entry.mesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.2 + pid)) * 0.045;
+        } else {
+          entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, 0.28, dt * 5.0);
+        }
+      });
+
+      // Slow dignified camera orbit during guided tour
       if (state.tourActive && state.tourPlaying && state.viewingMode !== 'walkthrough') {
-        const angle = (state.tourElapsedSec * 0.14) % (Math.PI * 2);
+        const angle = (state.tourElapsedSec * 0.075) % (Math.PI * 2);
         const radius = isExt ? 19.5 : 17.5;
         const height = isExt ? 9.5 : 14.0;
         camera.position.lerp(
           new THREE.Vector3(8.0 + Math.cos(angle) * radius, height, 5.0 + Math.sin(angle) * radius),
-          dt * 1.8
+          dt * 1.2
         );
-        controls.target.lerp(new THREE.Vector3(8.0, 1.1, 5.0), dt * 2.5);
+        controls.target.lerp(new THREE.Vector3(8.0, 1.1, 5.0), dt * 1.8);
       } else if (refs.animatingCam) {
-        camera.position.lerp(refs.desiredCamPos, dt * 4.2);
-        controls.target.lerp(refs.desiredCamTarget, dt * 4.2);
+        camera.position.lerp(refs.desiredCamPos, dt * 2.5);
+        controls.target.lerp(refs.desiredCamTarget, dt * 2.5);
         if (camera.position.distanceTo(refs.desiredCamPos) < 0.08) {
           refs.animatingCam = false;
         }
@@ -872,8 +905,7 @@ export function ClinicViewport3D() {
       }
 
       const activeFilter = state.simParams.powerAvailable && state.simParams.filtrationPerformance > 0;
-      const pSpeed = activeFilter ? 0.55 + (state.simParams.filtrationPerformance / 100) * 0.9 : 0.08;
-      const tSec = now * 0.001;
+      const pSpeed = activeFilter ? 0.35 + (state.simParams.filtrationPerformance / 100) * 0.55 : 0.06;
       for (let i = 0; i < refs.particleSeeds.length; i++) {
         const s = refs.particleSeeds[i];
         const a = tSec * pSpeed + s.phase;
@@ -882,7 +914,7 @@ export function ClinicViewport3D() {
           0.7 + ((s.y + Math.sin(a * 0.7) * 0.35) % 1.6),
           0.6 + ((s.z + Math.sin(a) * 0.5 + 2.8) % 2.8)
         );
-        dummy.scale.setScalar(activeFilter ? 0.055 : 0.032);
+        dummy.scale.setScalar(activeFilter ? 0.052 : 0.03);
         dummy.updateMatrix();
         refs.particlesMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -1008,10 +1040,25 @@ export function ClinicViewport3D() {
       refs.staffGroup.add(n2);
     }
 
-    // Articulated Simulated Patients
-    refs.patientsGroup.clear();
+    // Persistent Smoothly Walking Simulated Patients (no abrupt clear/popping!)
     const pts = getPatientPositionsAtTime(simResult, simTimeMin);
+    const activeIds = new Set(pts.map((p) => p.patientId));
+    refs.patientMeshMap.forEach((entry, pid) => {
+      if (!activeIds.has(pid)) {
+        refs.patientsGroup.remove(entry.mesh);
+        refs.patientMeshMap.delete(pid);
+      }
+    });
     pts.forEach((pt) => {
+      const existing = refs.patientMeshMap.get(pt.patientId);
+      if (existing && existing.isWaiting === pt.isWaiting) {
+        existing.targetX = pt.x;
+        existing.targetZ = pt.z;
+        return;
+      }
+      if (existing) {
+        refs.patientsGroup.remove(existing.mesh);
+      }
       const shirt = pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#025aab';
       const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
         hasMask: pt.isRespiratory,
@@ -1044,7 +1091,7 @@ export function ClinicViewport3D() {
           evidence: 'simulation_result',
         },
       });
-      actor.position.set(pt.x, 0.28, pt.z);
+      actor.position.set(existing ? existing.mesh.position.x : pt.x, 0.28, existing ? existing.mesh.position.z : pt.z);
       if (pt.isWaiting) {
         const halo = new THREE.Mesh(
           new THREE.SphereGeometry(0.08, 10, 10),
@@ -1054,6 +1101,7 @@ export function ClinicViewport3D() {
         actor.add(halo);
       }
       refs.patientsGroup.add(actor);
+      refs.patientMeshMap.set(pt.patientId, { mesh: actor, targetX: pt.x, targetZ: pt.z, isWaiting: pt.isWaiting });
     });
   }, [simParams, simResult, simTimeMin, activeEngineeringLayer, selectedObject]);
 
@@ -1132,7 +1180,7 @@ function ViewingModeToolbar({
   ];
 
   return (
-    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-lg bg-[#0B1724]/94 border border-slate-700/80 px-2 py-1.5 shadow-2xl">
+    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-lg bg-[#0B1724] border border-[#025aab] px-2 py-1.5 shadow-2xl">
       <Eye className="w-3.5 h-3.5 text-[#6d7bf0] ml-1 mr-1 hidden sm:block" />
       {modes.map((m) => (
         <button

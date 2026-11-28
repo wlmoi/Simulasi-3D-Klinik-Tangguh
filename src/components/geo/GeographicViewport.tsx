@@ -333,7 +333,7 @@ export function GeographicViewport() {
 
       {/* Geographic camera sequence rail + layers panel when exploring freely */}
       {hasStarted && !tourActive && panelOpen && (
-        <aside className="absolute top-20 right-5 z-20 w-80 max-h-[calc(100vh-140px)] overflow-y-auto rounded-lg bg-[#0B1724]/92 border border-slate-700/80 p-4 text-slate-100 shadow-2xl space-y-4">
+        <aside className="absolute top-20 right-5 z-20 w-80 max-h-[calc(100vh-140px)] overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-4 text-slate-100 shadow-2xl space-y-4">
           {/* Administrative sequence selector */}
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">

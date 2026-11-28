@@ -46,7 +46,7 @@ export function ScenarioLabPanel() {
     .padStart(2, '0')}`;
 
   return (
-    <aside className="fixed top-16 right-4 z-20 w-[350px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724]/95 border border-slate-700/85 p-4 text-slate-100 shadow-2xl space-y-4">
+    <aside className="fixed top-16 right-4 z-20 w-[350px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-4 text-slate-100 shadow-2xl space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-slate-50">{t.sim.title}</h3>
         <button

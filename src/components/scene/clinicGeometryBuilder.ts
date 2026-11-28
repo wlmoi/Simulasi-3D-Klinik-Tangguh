@@ -474,79 +474,94 @@ export function buildDetailedAmbulance(): THREE.Group {
 }
 
 /**
- * Detailed Gable Roof Assembly with closed triangular gable walls, louvered vents, overhangs, gutters & 4 downspouts.
+ * Detailed A-Frame Tropical Gable Roof Assembly with closed triangular gable walls,
+ * louvered vents, overhangs, gutters & 4 corner downspouts.
+ * Math verified with Three.js right-hand rule:
+ * - Ridge at z = 5.0, y = 5.21
+ * - Wall top at y = 3.36 (z = 0.08 and z = 9.92)
+ * - Eaves at z = -0.85 and z = 10.85, y = 3.05
+ * - North slope (z = 2.075): rotation.x = -0.354 raises +Z (ridge) and lowers -Z (eave)
+ * - South slope (z = 7.925): rotation.x = +0.354 raises -Z (ridge) and lowers +Z (eave)
  */
 export function buildTropicalRoof(textures: ClinicTexturePack): THREE.Group {
   const g = new THREE.Group();
   const roofMat = new THREE.MeshStandardMaterial({
     map: textures.metalRoof,
-    roughness: 0.55,
-    metalness: 0.3,
+    roughness: 0.52,
+    metalness: 0.28,
   });
 
-  // North & South pitched metal slopes
-  const slopeN = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.14, 6.4), roofMat);
-  slopeN.position.set(8, 4.24, 2.25);
-  slopeN.rotation.x = 0.33;
+  const pitchAngle = Math.atan2(1.85, 5.0); // ~0.3544 rad (~20.3 deg tropical pitch)
+
+  // North pitched roof slope (sloping DOWN toward North front z = -0.85, UP to ridge z = 5.0)
+  const slopeN = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.14, 6.26), roofMat);
+  slopeN.position.set(8.0, 4.14, 2.075);
+  slopeN.rotation.x = -pitchAngle;
   slopeN.castShadow = true;
   slopeN.receiveShadow = true;
   g.add(slopeN);
 
-  const slopeS = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.14, 6.4), roofMat);
-  slopeS.position.set(8, 4.24, 7.75);
-  slopeS.rotation.x = -0.33;
+  // South pitched roof slope (sloping DOWN toward South rear z = 10.85, UP to ridge z = 5.0)
+  const slopeS = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.14, 6.26), roofMat);
+  slopeS.position.set(8.0, 4.14, 7.925);
+  slopeS.rotation.x = pitchAngle;
   slopeS.castShadow = true;
   slopeS.receiveShadow = true;
   g.add(slopeS);
 
-  // Ridge beam cap
-  const ridge = box(18.1, 0.18, 0.34, '#1E293B', { metalness: 0.4, roughness: 0.45 });
-  ridge.position.set(8, 5.26, 5.0);
+  // Ridge beam cap cleanly sealing the A-frame peak
+  const ridge = box(18.12, 0.18, 0.36, '#1E293B', { metalness: 0.4, roughness: 0.45 });
+  ridge.position.set(8.0, 5.24, 5.0);
   g.add(ridge);
 
-  // Triangular Gable End Infill Walls (West x=0.07 and East x=15.93) using ExtrudeGeometry
+  // Closed Triangular Gable End Infill Walls (West x = 0.08..0.24, East x = 15.76..15.92)
+  // Shape in XY where shape-X spans 0..9.84 -> mapped cleanly to world Z = 0.08..9.92 via rotateY(Math.PI/2) + position.z = 9.92
   const gableShape = new THREE.Shape();
   gableShape.moveTo(0, 0);
-  gableShape.lineTo(10.0, 0);
-  gableShape.lineTo(5.0, 1.85);
+  gableShape.lineTo(9.84, 0);
+  gableShape.lineTo(4.92, 1.85);
   gableShape.closePath();
 
-  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.18, bevelEnabled: false });
+  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.16, bevelEnabled: false });
+  // Rotate around Y by -90 deg: local +X -> world +Z, local +Z (depth) -> world -X
   gableGeo.rotateY(-Math.PI / 2);
   const gableMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', roughness: 0.78 });
 
   const gableWest = new THREE.Mesh(gableGeo, gableMat);
-  gableWest.position.set(0.24, 3.34, 10.0);
+  gableWest.position.set(0.24, 3.36, 0.08);
   gableWest.castShadow = true;
+  gableWest.receiveShadow = true;
   g.add(gableWest);
 
   const gableEast = new THREE.Mesh(gableGeo, gableMat);
-  gableEast.position.set(15.96, 3.34, 10.0);
+  gableEast.position.set(15.92, 3.36, 0.08);
   gableEast.castShadow = true;
+  gableEast.receiveShadow = true;
   g.add(gableEast);
 
-  // Gable ventilation louver panels in #025aab
-  [0.02, 15.98].forEach((gx) => {
-    const louver = box(0.08, 0.55, 2.2, '#025aab', { roughness: 0.5 });
-    louver.position.set(gx, 4.18, 5.0);
+  // Gable ventilation louver panels in #025aab centered under the A-frame peak
+  [0.06, 15.94].forEach((gx) => {
+    const louver = box(0.08, 0.52, 2.1, '#025aab', { roughness: 0.5 });
+    louver.position.set(gx, 4.15, 5.0);
     g.add(louver);
   });
 
-  // Fascia Boards & Rainwater Gutters in #025aab
-  [-0.82, 10.82].forEach((gz) => {
-    const gutter = box(18.0, 0.14, 0.16, '#025aab', { metalness: 0.35, roughness: 0.4 });
-    gutter.position.set(8, 3.22, gz);
+  // Fascia Boards & Rainwater Gutters in #025aab flush at the lower eaves
+  [-0.88, 10.88].forEach((gz) => {
+    const gutter = box(18.04, 0.14, 0.16, '#025aab', { metalness: 0.35, roughness: 0.4 });
+    gutter.position.set(8.0, 3.04, gz);
     g.add(gutter);
   });
-  // 4 Corner Rainwater Downspouts
+
+  // 4 Corner Rainwater Downspouts running from eaves to perimeter drain
   [
-    [-0.1, -0.78],
-    [16.1, -0.78],
-    [-0.1, 10.78],
-    [16.1, 10.78],
+    [-0.1, -0.82],
+    [16.1, -0.82],
+    [-0.1, 10.82],
+    [16.1, 10.82],
   ].forEach(([dx, dz]) => {
-    const pipe = cyl(0.045, 0.045, 3.1, '#CBD5E1', { metalness: 0.5 });
-    pipe.position.set(dx, 1.65, dz);
+    const pipe = cyl(0.045, 0.045, 3.0, '#CBD5E1', { metalness: 0.5 });
+    pipe.position.set(dx, 1.54, dz);
     g.add(pipe);
   });
 
