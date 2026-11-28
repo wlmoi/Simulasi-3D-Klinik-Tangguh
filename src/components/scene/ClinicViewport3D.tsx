@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { simulateClinic, getPatientPositionsAtTime } from '@/engines/simulationEngine';
+import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
 import {
@@ -32,7 +33,7 @@ import {
 import { FloorPlanView } from './FloorPlanView';
 import { UI_TEXT } from '@/data/translations';
 import type { ViewingMode, InspectableObject, RoomSpec } from '@/types/clinic';
-import { RotateCcw, Eye, Tag } from 'lucide-react';
+import { RotateCcw, Eye, Tag, Flame, ShieldCheck } from 'lucide-react';
 
 const CAMERA_PRESETS: Record<
   ViewingMode,
@@ -241,6 +242,7 @@ export function ClinicViewport3D() {
   const setViewingMode = useSimulatorStore((s) => s.setViewingMode);
   const graphicsQuality = useSimulatorStore((s) => s.graphicsQuality);
   const simParams = useSimulatorStore((s) => s.simParams);
+  const applyScenarioPreset = useSimulatorStore((s) => s.applyScenarioPreset);
   const triggerCameraReset = useSimulatorStore((s) => s.triggerCameraReset);
   const cameraResetNonce = useSimulatorStore((s) => s.cameraResetNonce);
   const tourActive = useSimulatorStore((s) => s.tourActive);
@@ -248,6 +250,7 @@ export function ClinicViewport3D() {
 
   const t = UI_TEXT[language];
   const simResult = useMemo(() => simulateClinic(simParams), [simParams]);
+  const airResult = useMemo(() => simulateAirQuality(simParams), [simParams]);
 
   const sceneRefs = useRef<{
     scene: THREE.Scene;
@@ -274,6 +277,9 @@ export function ClinicViewport3D() {
     pmScreenMat: THREE.MeshStandardMaterial;
     pmNormalTex: THREE.CanvasTexture;
     pmHazeTex: THREE.CanvasTexture;
+    outdoorSmokeMesh: THREE.InstancedMesh;
+    outdoorSmokeMat: THREE.MeshStandardMaterial;
+    smokeSeeds: Array<{ x: number; y: number; z: number; radius: number; phase: number }>;
     desiredCamPos: THREE.Vector3;
     desiredCamTarget: THREE.Vector3;
     animatingCam: boolean;
@@ -1079,6 +1085,38 @@ export function ClinicViewport3D() {
     conduitGroup.visible = false;
     scene.add(conduitGroup);
 
+    // === EXTERIOR KARHUTLA SMOKE BUBBLES (Strictly OUTSIDE building so indoor HEPA safety contrast is crystal clear!) ===
+    const smokeSeeds: Array<{ x: number; y: number; z: number; radius: number; phase: number }> = [];
+    for (let i = 0; i < 96 && smokeSeeds.length < 56; i++) {
+      const sx = -8.5 + ((i * 5.73) % 33.5);
+      const sz = -9.5 + ((i * 3.89) % 27.0);
+      // Keep strictly outside building envelope (x: -1.4..17.4, z: -1.4..11.4) so inside remains 100% clear & safe!
+      if (sx > -1.4 && sx < 17.4 && sz > -1.4 && sz < 11.4) continue;
+      smokeSeeds.push({
+        x: sx,
+        y: 1.0 + ((i * 0.77) % 3.8),
+        z: sz,
+        radius: 0.52 + ((i * 0.29) % 0.78),
+        phase: i * 0.61,
+      });
+    }
+    const outdoorSmokeMat = new THREE.MeshStandardMaterial({
+      color: '#B89B74',
+      emissive: '#785A34',
+      emissiveIntensity: 0.14,
+      roughness: 0.96,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const outdoorSmokeMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 14, 14),
+      outdoorSmokeMat,
+      smokeSeeds.length
+    );
+    outdoorSmokeMesh.visible = false;
+    scene.add(outdoorSmokeMesh);
+
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
     const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>();
@@ -1110,6 +1148,9 @@ export function ClinicViewport3D() {
       pmScreenMat,
       pmNormalTex: textures.pmScreenNormal,
       pmHazeTex: textures.pmScreenHaze,
+      outdoorSmokeMesh,
+      outdoorSmokeMat,
+      smokeSeeds,
       desiredCamPos: new THREE.Vector3(...initialPreset.pos),
       desiredCamTarget: new THREE.Vector3(...initialPreset.target),
       animatingCam: false,
@@ -1159,6 +1200,7 @@ export function ClinicViewport3D() {
     };
     window.addEventListener('resize', onResize);
 
+    const smokeDummy = new THREE.Object3D();
     let lastTime = performance.now();
     let rafId = 0;
 
@@ -1363,6 +1405,27 @@ export function ClinicViewport3D() {
         camera.position.z = THREE.MathUtils.clamp(camera.position.z, 4.35, 5.65);
       } else {
         camera.position.y = Math.max(1.2, camera.position.y);
+      }
+
+      // Animate drifting Karhutla smoke bubbles strictly outside the clinic perimeter
+      const smokeIntensity = THREE.MathUtils.clamp((state.simParams.outdoorPm25 - 45) / 135, 0, 1);
+      refs.outdoorSmokeMesh.visible = smokeIntensity > 0.02;
+      if (refs.outdoorSmokeMesh.visible) {
+        refs.outdoorSmokeMat.opacity = 0.16 + smokeIntensity * 0.34;
+        for (let i = 0; i < refs.smokeSeeds.length; i++) {
+          const s = refs.smokeSeeds[i];
+          const drift = tSec * 0.42 + s.phase;
+          smokeDummy.position.set(
+            s.x + Math.sin(drift) * 0.75,
+            s.y + Math.cos(drift * 0.75) * 0.35,
+            s.z + Math.cos(drift * 0.6) * 0.65
+          );
+          const sc = s.radius * (0.65 + smokeIntensity * 0.55) * (0.92 + Math.sin(drift * 1.1) * 0.08);
+          smokeDummy.scale.set(sc * 1.18, sc * 0.84, sc * 1.12);
+          smokeDummy.updateMatrix();
+          refs.outdoorSmokeMesh.setMatrixAt(i, smokeDummy.matrix);
+        }
+        refs.outdoorSmokeMesh.instanceMatrix.needsUpdate = true;
       }
 
       controls.update();
@@ -1886,26 +1949,80 @@ export function ClinicViewport3D() {
         <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       )}
 
-      {/* Crisp 3D Role Legend & Live Total People Counter (Compact on Mobile, Full Grid on Desktop) */}
+      {/* Crisp 3D Role Legend & Live Total People Counter + Outdoor vs Indoor Karhutla Air Comparison */}
       {!tourActive && (
-        <div className="pointer-events-none absolute top-16 sm:top-14 left-2 sm:left-4 z-10 rounded-lg bg-[#0B1724] border border-[#025aab] px-2.5 sm:px-3 py-1.5 sm:py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5 sm:space-y-2">
-          <div className="flex items-center justify-between gap-2.5 sm:gap-4 sm:border-b sm:border-slate-800 sm:pb-1.5">
-            <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
-              {language === 'id' ? 'Total di Area Klinik' : 'Total Around Clinic'}
-            </span>
-            <span className="rounded bg-[#3d4ee8] px-2 py-0.5 text-[11px] sm:text-xs font-bold text-white">
-              {totalPeopleAround} {language === 'id' ? 'orang' : 'people'}
-            </span>
+        <div className="absolute top-16 sm:top-14 left-2 sm:left-4 z-10 flex flex-col gap-2 max-w-[270px] sm:max-w-[300px]">
+          <div className="pointer-events-none rounded-lg bg-[#0B1724] border border-[#025aab] px-2.5 sm:px-3 py-1.5 sm:py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5 sm:space-y-2">
+            <div className="flex items-center justify-between gap-2.5 sm:gap-4 sm:border-b sm:border-slate-800 sm:pb-1.5">
+              <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
+                {language === 'id' ? 'Total di Area Klinik' : 'Total Around Clinic'}
+              </span>
+              <span className="rounded bg-[#3d4ee8] px-2 py-0.5 text-[11px] sm:text-xs font-bold text-white">
+                {totalPeopleAround} {language === 'id' ? 'orang' : 'people'}
+              </span>
+            </div>
+            <div className="hidden sm:grid grid-cols-2 gap-x-4 gap-y-1">
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />Pengunjung Luar ({outdoorVisitorsCount})</span>
+            </div>
           </div>
-          <div className="hidden sm:grid grid-cols-2 gap-x-4 gap-y-1">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />Pengunjung Luar ({outdoorVisitorsCount})</span>
+
+          {/* Live Outdoor Karhutla Smoke vs Indoor HEPA Safe Comparison Card */}
+          <div className="rounded-lg bg-[#0B1724] border border-[#025aab] px-2.5 sm:px-3 py-2 text-[11px] text-slate-200 shadow-xl space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
+                {language === 'id' ? 'Perbandingan Udara' : 'Air Comparison'}
+              </span>
+              <button
+                type="button"
+                onClick={() => applyScenarioPreset(simParams.outdoorPm25 > 60 ? 'normal' : 'karhutla')}
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                  simParams.outdoorPm25 > 60
+                    ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                    : 'bg-[#025aab] hover:bg-[#3d4ee8] text-white'
+                }`}
+              >
+                <Flame className="w-3 h-3" />
+                {simParams.outdoorPm25 > 60
+                  ? language === 'id' ? 'Mode Normal' : 'Normal Air'
+                  : language === 'id' ? 'Uji Asap Karhutla' : 'Test Wildfire Haze'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className={`rounded border px-2 py-1 ${simParams.outdoorPm25 > 60 ? 'border-amber-500/70 bg-amber-950/50' : 'border-slate-700 bg-slate-900'}`}>
+                <div className="text-[9.5px] uppercase text-slate-400 font-semibold">
+                  {language === 'id' ? 'Luar Klinik' : 'Outside'}
+                </div>
+                <div className={`text-xs font-extrabold ${simParams.outdoorPm25 > 60 ? 'text-amber-300' : 'text-slate-100'}`}>
+                  {Math.round(simParams.outdoorPm25)} µg/m³
+                </div>
+                <div className={`text-[9.5px] font-semibold ${simParams.outdoorPm25 > 60 ? 'text-amber-400' : 'text-slate-400'}`}>
+                  {simParams.outdoorPm25 > 60
+                    ? language === 'id' ? 'Asap Karhutla' : 'Wildfire Smoke'
+                    : language === 'id' ? 'Udara Normal' : 'Normal Air'}
+                </div>
+              </div>
+              <div className={`rounded border px-2 py-1 ${airResult.sixHourIndoorPm25 <= 55 ? 'border-[#3d4ee8] bg-[#0F2342]' : 'border-red-500/70 bg-red-950/50'}`}>
+                <div className="flex items-center gap-1 text-[9.5px] uppercase text-slate-300 font-semibold">
+                  <ShieldCheck className="w-3 h-3 text-[#6d7bf0]" />
+                  {language === 'id' ? 'Dalam HEPA' : 'Indoor HEPA'}
+                </div>
+                <div className="text-xs font-extrabold text-white">
+                  {Math.round(airResult.sixHourIndoorPm25)} µg/m³
+                </div>
+                <div className={`text-[9.5px] font-bold ${airResult.sixHourIndoorPm25 <= 55 ? 'text-sky-300' : 'text-red-300'}`}>
+                  {airResult.sixHourIndoorPm25 <= 55
+                    ? language === 'id' ? 'Aman Terproteksi' : 'Safe Protected'
+                    : language === 'id' ? 'Waspada HEPA Mati' : 'Alert HEPA Off'}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
