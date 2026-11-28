@@ -1477,6 +1477,32 @@ export function ClinicViewport3D() {
       refs.staffGroup.add(n2);
     }
 
+    // 5. Keamanan / Satpam (1 orang stationed on widened front veranda overseeing drop-off, parking & outdoor waiting)
+    const securityGuard = createArticulatedHuman('#1E3A5F', '#0F172A', '#F59E0B', {
+      roleTag: { label: 'Satpam', bg: '#1E3A5F' },
+      inspectData: {
+        kind: 'staff',
+        id: 'staff-security',
+        title: { id: 'Satpam Keamanan dan Pengatur Akses', en: 'Security Officer and Access Control' },
+        metricValue: '1 orang',
+        metricLabel: { id: 'Keamanan klinik, parkir, dan alur masuk', en: 'Facility security, parking, and drop off' },
+        summary: {
+          id: 'Menjaga keamanan lingkungan klinik, mengatur parkir mobil dan motor, membantu pasien lansia di ramp aksesibel, serta menjaga jalur ambulans tetap bebas hambatan',
+          en: 'Maintains clinic security, directs car and motorcycle parking, assists patients on the accessible ramp, and keeps ambulance access clear',
+        },
+        details: [
+          {
+            id: 'Mendukung keberlangsungan operasional harian serta ketertiban pengunjung di kursi tunggu teras luar',
+            en: 'Supports daily operational continuity and orderly family waiting on the covered veranda benches',
+          },
+        ],
+        evidence: 'planning_assumption',
+      },
+    });
+    securityGuard.position.set(0.65, 0.28, -1.75);
+    securityGuard.rotation.y = Math.PI; // Facing North toward parking lot & arriving patients
+    refs.staffGroup.add(securityGuard);
+
     // Ensure staff role tags obey current showLabels toggle (default hidden)
     refs.staffGroup.traverse((obj) => {
       if (obj.userData?.isRoleTag) obj.visible = showLabels;
@@ -1574,7 +1600,7 @@ export function ClinicViewport3D() {
   );
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
-  const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 2; // Doctors + Nurses + 1 Engineer + 1 Finance
+  const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 3; // Doctors + Nurses + 1 Engineer + 1 Finance + 1 Security
   const totalPeopleAround = activeStaffCount + activePatientsNow.length;
 
   if (viewingMode === 'floorplan') {
@@ -1629,6 +1655,7 @@ export function ClinicViewport3D() {
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
           </div>

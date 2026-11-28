@@ -100,16 +100,16 @@ export function FeasibilityPanel() {
     })),
   ];
 
-  // Explicit Clinic Staffing & Financial Management Roster (Illustrative Allocation)
+  // Explicit Clinic Staffing & Financial Management Roster (Operational Sustainability Allocation)
   const staffingRoster = [
     {
       role: language === 'id' ? 'Dokter Umum (Staff Medis)' : 'General Practitioners (Medical)',
       count: `${simParams.doctors} orang`,
       color: '#F8FAFC',
-      share: '34%',
+      share: '32%',
     },
     {
-      role: language === 'id' ? 'Suster Perawat (Staff Medis)' : 'Nurses (Medical Staff)',
+      role: language === 'id' ? 'Suster Perawat (Pengantar dan Klinis)' : 'Nurses (Escort and Clinical)',
       count: `${simParams.nurses} orang`,
       color: '#025aab',
       share: '16%',
@@ -127,10 +127,16 @@ export function FeasibilityPanel() {
       share: '10%',
     },
     {
-      role: language === 'id' ? 'Utilitas, Filter HEPA, dan Limbah B3' : 'Utilities, HEPA Filter, Medical Waste',
+      role: language === 'id' ? 'Satpam Keamanan dan Parkir' : 'Security and Parking Officer',
+      count: '1 orang',
+      color: '#1E3A5F',
+      share: '7%',
+    },
+    {
+      role: language === 'id' ? 'Utilitas AC, Filter HEPA, dan Limbah B3' : 'AC Utilities, HEPA Filter, Medical Waste',
       count: 'Operasional',
       color: '#64748B',
-      share: '30%',
+      share: '25%',
     },
   ];
 
