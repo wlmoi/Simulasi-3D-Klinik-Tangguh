@@ -257,6 +257,7 @@ export function ClinicViewport3D() {
     patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean }>;
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
+    clinicalEngMesh: THREE.Group | null;
     doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean }>;
     acLedMaterials: THREE.MeshStandardMaterial[];
     wallMaterials: THREE.MeshStandardMaterial[];
@@ -1009,6 +1010,7 @@ export function ClinicViewport3D() {
       patientMeshMap,
       staffGroup,
       escortNurseMesh: null,
+      clinicalEngMesh: null,
       doors,
       acLedMaterials,
       wallMaterials,
@@ -1149,7 +1151,70 @@ export function ClinicViewport3D() {
         }
       }
 
-      // Smooth Hinged Door Auto-Open (when Patient or Nurse approaches) + Manual Toggle
+      // Smart Clinical Engineer (Teknisi CE) Equipment Inspection Patrol
+      // Periodically inspects Utility Panel -> Clean Air HEPA -> Sterilization Autoclave -> Treatment Oxygen (only when Treatment is free of patients!)
+      if (refs.clinicalEngMesh) {
+        let treatOccupied = false;
+        let cleanOccupied = false;
+        for (const entry of refs.patientMeshMap.values()) {
+          if (entry.mesh.position.x >= 7 && entry.mesh.position.x <= 11 && entry.mesh.position.z >= 6) {
+            treatOccupied = true;
+          }
+          if (entry.mesh.position.x >= 9 && entry.mesh.position.x <= 13 && entry.mesh.position.z <= 4) {
+            cleanOccupied = true;
+          }
+        }
+        const cyclePhase = Math.floor((tSec / 11) % 4);
+        let ceTargetX = 14.35;
+        let ceTargetZ = 3.15;
+        if (cyclePhase === 1 && !cleanOccupied) {
+          ceTargetX = 11.75;
+          ceTargetZ = 1.45;
+        } else if (cyclePhase === 2) {
+          ceTargetX = 12.25;
+          ceTargetZ = 8.45;
+        } else if (cyclePhase === 3 && !treatOccupied) {
+          ceTargetX = 9.75;
+          ceTargetZ = 8.8;
+        }
+
+        // Route via central corridor spine (z = 5.0) when crossing between North and South wings
+        const curX = refs.clinicalEngMesh.position.x;
+        const curZ = refs.clinicalEngMesh.position.z;
+        let stepX = ceTargetX;
+        let stepZ = ceTargetZ;
+        const crossingWings = (curZ < 4.2 && ceTargetZ > 5.8) || (curZ > 5.8 && ceTargetZ < 4.2);
+        if (crossingWings) {
+          if (Math.abs(curZ - 5.0) > 0.65) {
+            stepX = curX < 10.5 ? 9.0 : curX < 13.0 ? 11.0 : 14.5;
+            stepZ = 5.0;
+          } else {
+            stepX = ceTargetX < 10.5 ? 9.0 : ceTargetX < 13.0 ? 12.25 : 14.5;
+            stepZ = 5.0;
+          }
+        } else if (Math.abs(curX - ceTargetX) > 1.8 && (curZ < 4.2 || curZ > 5.8)) {
+          stepX = curX;
+          stepZ = 5.0;
+        }
+
+        const cdx = stepX - curX;
+        const cdz = stepZ - curZ;
+        const cdist = Math.hypot(cdx, cdz);
+        refs.clinicalEngMesh.position.x = THREE.MathUtils.lerp(curX, stepX, dt * 1.6);
+        refs.clinicalEngMesh.position.z = THREE.MathUtils.lerp(curZ, stepZ, dt * 1.6);
+        if (cdist > 0.08) {
+          refs.clinicalEngMesh.rotation.y = THREE.MathUtils.lerp(
+            refs.clinicalEngMesh.rotation.y,
+            Math.atan2(cdx, cdz),
+            dt * 4.0
+          );
+          refs.clinicalEngMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 4.6)) * 0.038;
+        } else {
+          refs.clinicalEngMesh.position.y = THREE.MathUtils.lerp(refs.clinicalEngMesh.position.y, 0.28, dt * 4.0);
+        }
+      }
+
+      // Smooth Hinged Door Auto-Open (when Patient, Nurse, or Clinical Engineer approaches) + Manual Toggle
       refs.doors.forEach((door) => {
         let nearPerson = door.manualOpen;
         if (!nearPerson) {
@@ -1161,6 +1226,11 @@ export function ClinicViewport3D() {
         }
         if (!nearPerson && refs.escortNurseMesh) {
           if (Math.hypot(refs.escortNurseMesh.position.x - door.x, refs.escortNurseMesh.position.z - door.z) < 1.65) {
+            nearPerson = true;
+          }
+        }
+        if (!nearPerson && refs.clinicalEngMesh) {
+          if (Math.hypot(refs.clinicalEngMesh.position.x - door.x, refs.clinicalEngMesh.position.z - door.z) < 1.65) {
             nearPerson = true;
           }
         }
@@ -1335,9 +1405,10 @@ export function ClinicViewport3D() {
       mat.emissiveIntensity = simParams.powerAvailable ? 0.85 : 0;
     });
 
-    // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), and 1 Maintenance / Clinical Engineer
+    // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), 1 Maintenance / Clinical Engineer, and 1 Satpam
     refs.staffGroup.clear();
     refs.escortNurseMesh = null;
+    refs.clinicalEngMesh = null;
 
     // 1. Manajemen Keuangan & Administrasi (at Reception / Billing Desk)
     const financeOfficer = createArticulatedHuman('#4F46E5', '#0F172A', '#E0E7FF', {
@@ -1391,6 +1462,7 @@ export function ClinicViewport3D() {
     });
     clinicalEng.position.set(14.35, 0.28, 3.15);
     refs.staffGroup.add(clinicalEng);
+    refs.clinicalEngMesh = clinicalEng;
 
     // 3. Staff Medis: Dokter Umum 1 & 2
     if (simResult.activeConsultRooms >= 1) {
