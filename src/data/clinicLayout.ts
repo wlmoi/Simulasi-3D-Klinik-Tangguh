@@ -559,6 +559,178 @@ export const CLINIC_EQUIPMENT: EquipmentSpec[] = [
   },
 ];
 
+export interface ClinicEquipmentInventoryGroup {
+  id: string;
+  categoryTitle: { id: string; en: string };
+  roomLabel: { id: string; en: string };
+  roomId: string;
+  subgroups: Array<{
+    title: { id: string; en: string };
+    items: { id: string; en: string };
+  }>;
+}
+
+/**
+ * Complete Indonesian Primary Healthcare Clinic Equipment Inventory
+ * Aligned with Permenkes 17 Tahun 2024 and Permenkes 11 Tahun 2025 references.
+ */
+export const CLINIC_EQUIPMENT_INVENTORY: ClinicEquipmentInventoryGroup[] = [
+  {
+    id: 'inv-diagnostic',
+    categoryTitle: {
+      id: 'Alat Pemeriksaan dan Diagnostik Dasar',
+      en: 'Basic Examination and Diagnostic Equipment',
+    },
+    roomLabel: {
+      id: 'Ruang Triase dan Ruang Konsultasi 1 serta 2',
+      en: 'Triage Room and Consultation Rooms 1 and 2',
+    },
+    roomId: 'consult1',
+    subgroups: [
+      {
+        title: { id: 'Tanda vital dan fisik', en: 'Vital signs and physical exam' },
+        items: {
+          id: 'Stetoskop, tensimeter dewasa dan anak, termometer, penlight senter medis, dan palu refleks',
+          en: 'Stethoscope, adult and pediatric sphygmomanometer, thermometer, medical penlight, and reflex hammer',
+        },
+      },
+      {
+        title: { id: 'Antropometri', en: 'Anthropometry' },
+        items: {
+          id: 'Timbangan badan dewasa dan bayi, pengukur tinggi badan, serta pita ukur meteran',
+          en: 'Adult and infant weighing scales, stadiometer height rod, and measuring tape',
+        },
+      },
+      {
+        title: { id: 'Pemeriksaan khusus dasar', en: 'Basic special diagnostics' },
+        items: {
+          id: 'Otoskop, oftalmoskop, Snellen chart, tes buta warna, garputala, sudip lidah tongue spatel, dan pulse oximeter',
+          en: 'Otoscope, ophthalmoscope, Snellen eye chart, color blindness test, tuning fork, tongue depressor, and pulse oximeter',
+        },
+      },
+      {
+        title: { id: 'Meja dan lampu periksa', en: 'Examination bed and lamp' },
+        items: {
+          id: 'Tempat tidur periksa berbingkai baja dengan sandaran miring dan lampu periksa gooseneck',
+          en: 'Steel frame examination bed with angled backrest and gooseneck examination lamp',
+        },
+      },
+    ],
+  },
+  {
+    id: 'inv-treatment',
+    categoryTitle: {
+      id: 'Alat Tindakan, Terapi dan Kedaruratan',
+      en: 'Treatment, Therapy and Emergency Equipment',
+    },
+    roomLabel: {
+      id: 'Ruang Tindakan dan Area Transfer Ambulans',
+      en: 'Treatment Room and Ambulance Transfer Bay',
+    },
+    roomId: 'treat',
+    subgroups: [
+      {
+        title: { id: 'Tindakan dan bedah minor', en: 'Minor procedure set' },
+        items: {
+          id: 'Set bedah minor berisi gunting, pinset, needle holder, dan scalpel, ditambah nierbeken bengkok dan bak instrumen tertutup',
+          en: 'Minor surgery kit with scissors, forceps, needle holder, and scalpel, plus kidney dish and covered instrument tray',
+        },
+      },
+      {
+        title: { id: 'Terapi pernapasan dan infus', en: 'Respiratory therapy and infusion' },
+        items: {
+          id: 'Nebulizer inhalasi, tiang infus berdiri, dan suction pump medis',
+          en: 'Inhalation nebulizer, standing IV drip pole, and medical suction pump',
+        },
+      },
+      {
+        title: { id: 'Kedaruratan', en: 'Emergency resuscitation' },
+        items: {
+          id: 'Tabung oksigen medis lengkap regulator dan kanula, konsentrator oksigen, ambubag resusitator, serta emergency kit',
+          en: 'Medical oxygen cylinder with regulator and cannula, oxygen concentrator, bag valve mask resuscitator, and emergency kit',
+        },
+      },
+      {
+        title: { id: 'Mobilitas pasien', en: 'Patient mobility' },
+        items: {
+          id: 'Kursi roda lipat aksesibel dan brankar transfer ambulans untuk rujukan lanjutan',
+          en: 'Accessible folding wheelchair and ambulance transfer stretcher for referral',
+        },
+      },
+    ],
+  },
+  {
+    id: 'inv-sterilization',
+    categoryTitle: {
+      id: 'Alat Sterilisasi, Kebersihan dan Bahan Habis Pakai',
+      en: 'Sterilization, Hygiene and Consumables',
+    },
+    roomLabel: {
+      id: 'Ruang Sterilisasi dan TPS Limbah Medis B3',
+      en: 'Sterilization Room and B3 Medical Waste Shelter',
+    },
+    roomId: 'store',
+    subgroups: [
+      {
+        title: { id: 'Sterilisasi', en: 'Sterilization' },
+        items: {
+          id: 'Autoklaf uap meja atau sterilisator kering untuk dekontaminasi instrumen tindakan',
+          en: 'Tabletop steam autoclave or dry heat sterilizer for instrument decontamination',
+        },
+      },
+      {
+        title: { id: 'Bahan habis pakai (BHP)', en: 'Clinical consumables' },
+        items: {
+          id: 'Sarung tangan steril dan nonsteril, masker medis, kasa steril, kapas, alkohol, povidone-iodine, spuit sekali pakai, dan infus set',
+          en: 'Sterile and non sterile gloves, medical masks, sterile gauze, cotton, alcohol, povidone iodine, single use syringes, and IV infusion sets',
+        },
+      },
+      {
+        title: { id: 'Pengelolaan limbah', en: 'Waste management' },
+        items: {
+          id: 'Tempat sampah medis kuning tertutup, tempat sampah nonmedis, serta safety box khusus limbah benda tajam dan jarum bekas',
+          en: 'Covered yellow medical waste bins, general waste bins, and dedicated puncture proof sharps safety boxes',
+        },
+      },
+    ],
+  },
+  {
+    id: 'inv-support',
+    categoryTitle: {
+      id: 'Peralatan Penunjang, Ketangguhan Karhutla dan Sistem',
+      en: 'Support Equipment, Wildfire Resilience and Systems',
+    },
+    roomLabel: {
+      id: 'Ruang Udara Bersih, Pendaftaran dan Utilitas',
+      en: 'Clean Air Room, Reception and Technical Utility',
+    },
+    roomId: 'clean',
+    subgroups: [
+      {
+        title: { id: 'Ketangguhan karhutla dan utilitas', en: 'Wildfire resilience and utilities' },
+        items: {
+          id: 'Unit filtrasi udara HEPA, sensor PM2.5 dalam dan luar ruang, genset cadangan 10 kVA, serta tangki air bersih 3000 liter',
+          en: 'HEPA air filtration unit, indoor and outdoor PM2.5 monitor, 10 kVA backup generator, and 3000 liter clean water tower',
+        },
+      },
+      {
+        title: { id: 'Layanan tambahan sesuai izin', en: 'Optional scope dependent equipment' },
+        items: {
+          id: 'Peralatan laboratorium dasar seperti glukometer, centrifuge, mikroskop, EKG, USG, atau dental unit menyesuaikan lingkup izin Permenkes 17 Tahun 2024',
+          en: 'Basic lab items such as glucometer, centrifuge, microscope, ECG, ultrasound, or dental unit subject to Permenkes 17 of 2024 licensing scope',
+        },
+      },
+      {
+        title: { id: 'Administrasi dan sistem', en: 'Administration and digital systems' },
+        items: {
+          id: 'Perangkat komputer pendaftaran, pencatatan Rekam Medis Elektronik (RME), serta SIM Klinik untuk manajemen pelayanan dan pelaporan keuangan',
+          en: 'Reception computers, Electronic Medical Records (EMR), and Clinic Management Information System for care and financial reporting',
+        },
+      },
+    ],
+  },
+];
+
 export function getRoomById(id: string): RoomSpec | undefined {
   return CLINIC_ROOMS.find((r) => r.id === id);
 }

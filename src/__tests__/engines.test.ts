@@ -8,7 +8,7 @@ import {
 import { computeIndoorPm25AtHour, simulateAirQuality } from '@/engines/airQualityEngine';
 import { calculateFinance, evaluateFeasibility } from '@/engines/financeEngine';
 import { UI_TEXT, OFFICIAL_PROJECT_TITLE } from '@/data/translations';
-import { CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
+import { CLINIC_ROOMS, CLINIC_EQUIPMENT, CLINIC_EQUIPMENT_INVENTORY } from '@/data/clinicLayout';
 import { GEO_STOPS, HEALTHCARE_FACILITIES, GEO_LAYERS } from '@/data/geoDatabase';
 import { TOUR_CHAPTERS, TOTAL_TOUR_DURATION_SEC, getChapterAtTime } from '@/data/tourChapters';
 
@@ -133,6 +133,7 @@ describe('Spatial Model Geometry, Guided Tour & Strict Punctuation Compliance', 
       { name: 'UI_TEXT', data: UI_TEXT },
       { name: 'CLINIC_ROOMS', data: CLINIC_ROOMS },
       { name: 'CLINIC_EQUIPMENT', data: CLINIC_EQUIPMENT },
+      { name: 'CLINIC_EQUIPMENT_INVENTORY', data: CLINIC_EQUIPMENT_INVENTORY },
       { name: 'GEO_STOPS', data: GEO_STOPS },
       { name: 'HEALTHCARE_FACILITIES', data: HEALTHCARE_FACILITIES },
       { name: 'GEO_LAYERS', data: GEO_LAYERS },

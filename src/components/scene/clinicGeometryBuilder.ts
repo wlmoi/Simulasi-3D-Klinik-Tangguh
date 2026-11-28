@@ -611,3 +611,128 @@ export function buildTropicalTree(x: number, z: number, scale = 1, isPalm = fals
   }
   return g;
 }
+
+/**
+ * Compact Parked Patient / Staff Car (MPV Silhouette) for clear car parking visualization.
+ */
+export function buildParkedCar(bodyColor = '#CBD5E1'): THREE.Group {
+  const g = new THREE.Group();
+  // Lower chassis
+  const lower = box(1.78, 0.62, 3.85, bodyColor, { roughness: 0.28, metalness: 0.35 });
+  lower.position.set(0, 0.56, 0);
+  g.add(lower);
+  // Cabin roof
+  const cabin = box(1.56, 0.58, 2.05, bodyColor, { roughness: 0.28, metalness: 0.35 });
+  cabin.position.set(0, 1.12, 0.15);
+  g.add(cabin);
+  // Tinted front & rear windshields + side glass
+  const glass = box(1.6, 0.46, 1.9, '#1E3A5F', { roughness: 0.12, metalness: 0.7 });
+  glass.position.set(0, 1.12, 0.15);
+  g.add(glass);
+  // Headlights & Taillights
+  [-0.6, 0.6].forEach((hx) => {
+    const hl = box(0.28, 0.14, 0.06, '#FEF9C3', { emissive: '#FEF08A', emissiveIntensity: 0.35 });
+    hl.position.set(hx, 0.6, -1.93);
+    g.add(hl);
+    const tl = box(0.28, 0.14, 0.06, '#DC2626');
+    tl.position.set(hx, 0.6, 1.93);
+    g.add(tl);
+  });
+  // 4 Wheels with rims
+  [
+    [-0.86, 0.32, -1.2],
+    [0.86, 0.32, -1.2],
+    [-0.86, 0.32, 1.2],
+    [0.86, 0.32, 1.2],
+  ].forEach(([wx, wy, wz]) => {
+    const tire = cyl(0.32, 0.32, 0.2, '#0F172A', { roughness: 0.85, segs: 16 });
+    tire.rotation.z = Math.PI / 2;
+    tire.position.set(wx, wy, wz);
+    g.add(tire);
+    const rim = cyl(0.17, 0.17, 0.22, '#E2E8F0', { metalness: 0.8, roughness: 0.2, segs: 12 });
+    rim.rotation.z = Math.PI / 2;
+    rim.position.set(wx, wy, wz);
+    g.add(rim);
+  });
+  return g;
+}
+
+/**
+ * Indonesian Commuter Motorcycle / Scooter for the Motorcycle Parking Bay.
+ */
+export function buildParkedMotorcycle(color = '#025aab'): THREE.Group {
+  const g = new THREE.Group();
+  const body = box(0.42, 0.45, 1.35, color, { roughness: 0.35, metalness: 0.25 });
+  body.position.set(0, 0.56, 0);
+  g.add(body);
+  const seat = box(0.36, 0.12, 0.72, '#1E293B', { roughness: 0.8 });
+  seat.position.set(0, 0.82, 0.18);
+  g.add(seat);
+  const bar = box(0.62, 0.06, 0.08, '#334155', { metalness: 0.6 });
+  bar.position.set(0, 1.02, -0.48);
+  g.add(bar);
+  [-0.56, 0.56].forEach((wz) => {
+    const w = cyl(0.24, 0.24, 0.1, '#0F172A', { roughness: 0.85, segs: 14 });
+    w.rotation.z = Math.PI / 2;
+    w.position.set(0, 0.24, wz);
+    g.add(w);
+  });
+  return g;
+}
+
+/**
+ * Standing Blue-and-White "P PARKIR KLINIK" Signboard Pole.
+ */
+export function buildParkingSignPole(textures: ClinicTexturePack): THREE.Group {
+  const g = new THREE.Group();
+  const pole = cyl(0.04, 0.045, 2.35, '#CBD5E1', { metalness: 0.7, roughness: 0.25 });
+  pole.position.y = 1.18;
+  g.add(pole);
+  const board = box(0.75, 0.75, 0.06, '#FFFFFF', { map: textures.parkingSign, roughness: 0.35 });
+  board.position.y = 2.42;
+  g.add(board);
+  return g;
+}
+
+/**
+ * Folding Accessible Clinic Wheelchair.
+ */
+export function buildWheelchair(): THREE.Group {
+  const g = new THREE.Group();
+  const seat = box(0.46, 0.06, 0.44, '#025aab', { roughness: 0.65 });
+  seat.position.set(0, 0.48, 0);
+  g.add(seat);
+  const back = box(0.46, 0.44, 0.06, '#025aab', { roughness: 0.65 });
+  back.position.set(0, 0.72, -0.2);
+  g.add(back);
+  [-0.27, 0.27].forEach((wx) => {
+    const wheel = cyl(0.3, 0.3, 0.05, '#334155', { metalness: 0.6, roughness: 0.3, segs: 18 });
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(wx, 0.3, -0.05);
+    g.add(wheel);
+    const arm = box(0.04, 0.04, 0.42, '#CBD5E1', { metalness: 0.8 });
+    arm.position.set(wx * 0.9, 0.68, 0);
+    g.add(arm);
+  });
+  return g;
+}
+
+/**
+ * Anthropometric Weighing Scale & Stadiometer Height Rod for Triage Room.
+ */
+export function buildAnthropometricScale(): THREE.Group {
+  const g = new THREE.Group();
+  const base = box(0.38, 0.08, 0.42, '#F8FAFC', { roughness: 0.4 });
+  base.position.y = 0.04;
+  g.add(base);
+  const pad = box(0.32, 0.02, 0.34, '#334155', { roughness: 0.8 });
+  pad.position.y = 0.09;
+  g.add(pad);
+  const rod = cyl(0.018, 0.02, 1.92, '#CBD5E1', { metalness: 0.8, roughness: 0.2 });
+  rod.position.set(0, 1.0, -0.17);
+  g.add(rod);
+  const slider = box(0.18, 0.03, 0.16, '#3d4ee8');
+  slider.position.set(0, 1.72, -0.1);
+  g.add(slider);
+  return g;
+}

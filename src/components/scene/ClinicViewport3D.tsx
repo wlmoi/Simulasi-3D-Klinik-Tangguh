@@ -23,6 +23,11 @@ import {
   buildDetailedAmbulance,
   buildTropicalRoof,
   buildTropicalTree,
+  buildParkedCar,
+  buildParkedMotorcycle,
+  buildParkingSignPole,
+  buildWheelchair,
+  buildAnthropometricScale,
 } from './clinicGeometryBuilder';
 import { FloorPlanView } from './FloorPlanView';
 import { UI_TEXT } from '@/data/translations';
@@ -343,37 +348,76 @@ export function ClinicViewport3D() {
       scene.add(pt);
     });
 
-    // === TEXTURED TROPICAL SITE, PAVING, ROAD & LANDSCAPING ===
-    addStyledBox(scene, 56, 0.14, 46, 8, -0.07, 5, '#FFFFFF', {
+    // === TEXTURED TROPICAL SITE, CLEAR CAR & MOTO PARKING LOT, ROAD & LANDSCAPING ===
+    addStyledBox(scene, 92, 0.14, 82, 8, -0.07, 5, '#FFFFFF', {
       map: textures.lawnGrass,
       roughness: 0.95,
       castShadow: false,
     });
-    // Main Entrance Paving Apron & Asphalt Access Road
-    addStyledBox(scene, 26, 0.06, 7.6, 8, 0.01, -3.7, '#FFFFFF', {
+    // Main Entrance Paving Apron + Dedicated Asphalt Car & Motorcycle Parking Zones
+    addStyledBox(scene, 28, 0.06, 8.2, 8, 0.01, -4.0, '#FFFFFF', {
       map: textures.pavingConcrete,
       roughness: 0.85,
       castShadow: false,
     });
-    addStyledBox(scene, 42, 0.05, 4.2, 8, 0.005, -9.6, '#334155', { roughness: 0.92, castShadow: false });
-    // Dashed Road Centerline
-    for (let rx = -10; rx <= 26; rx += 3.2) {
-      addStyledBox(scene, 1.6, 0.01, 0.12, rx, 0.036, -9.6, '#F8FAFC', { castShadow: false });
+    // Dedicated Dark Asphalt Car Parking Bay Pad (Front-West x: -6.2..0.2 and Front-East x: 9.8..16.8)
+    addStyledBox(scene, 7.6, 0.065, 4.6, -2.6, 0.015, -5.6, '#334155', { roughness: 0.9, castShadow: false });
+    addStyledBox(scene, 7.2, 0.065, 4.6, 13.4, 0.015, -5.6, '#334155', { roughness: 0.9, castShadow: false });
+
+    // Bright White Car Parking Bay Stripes & Concrete Wheel Stoppers (Front-West: 3 Car Bays)
+    [-6.2, -3.8, -1.4, 1.0].forEach((px) =>
+      addStyledBox(scene, 0.12, 0.012, 4.3, px, 0.052, -5.6, '#F8FAFC', { castShadow: false })
+    );
+    [-5.0, -2.6, -0.2].forEach((cx) =>
+      addStyledBox(scene, 1.65, 0.12, 0.16, cx, 0.09, -3.75, '#F59E0B', { roughness: 0.8 })
+    );
+    // Motorcycle Parking Bay Stripes (Front-East: Motorcycle & Staff Bay)
+    [10.0, 11.4, 12.8, 14.2, 16.8].forEach((px) =>
+      addStyledBox(scene, 0.1, 0.012, 3.8, px, 0.052, -5.6, '#F8FAFC', { castShadow: false })
+    );
+    addStyledBox(scene, 6.6, 0.12, 0.16, 13.4, 0.09, -3.75, '#F59E0B', { roughness: 0.8 });
+
+    // Standing Blue "P PARKIR KLINIK" Signboard Poles & Parked Vehicles
+    const signWest = buildParkingSignPole(textures);
+    signWest.position.set(-6.4, 0.04, -3.4);
+    scene.add(signWest);
+    const signEast = buildParkingSignPole(textures);
+    signEast.position.set(17.1, 0.04, -3.4);
+    scene.add(signEast);
+
+    const car1 = buildParkedCar('#E2E8F0');
+    car1.position.set(-5.0, 0.05, -5.65);
+    scene.add(car1);
+    const car2 = buildParkedCar('#475569');
+    car2.position.set(-2.6, 0.05, -5.65);
+    scene.add(car2);
+
+    [10.7, 12.1, 13.5].forEach((mx, idx) => {
+      const moto = buildParkedMotorcycle(idx === 0 ? '#025aab' : idx === 1 ? '#DC2626' : '#334155');
+      moto.position.set(mx, 0.05, -5.25);
+      scene.add(moto);
+    });
+
+    // Asphalt Village Access Road in front of parking
+    addStyledBox(scene, 78, 0.05, 4.4, 8, 0.005, -10.4, '#2D3748', { roughness: 0.92, castShadow: false });
+    for (let rx = -24; rx <= 40; rx += 3.6) {
+      addStyledBox(scene, 1.8, 0.01, 0.14, rx, 0.036, -10.4, '#F8FAFC', { castShadow: false });
     }
-    // Ambulance Transfer Bay & Utility Apron
+
+    // Ambulance Transfer Bay (Clearly Marked South-East) & Utility Apron
     addStyledBox(scene, 11.5, 0.06, 5.6, 9.2, 0.01, 13.0, '#FFFFFF', {
       map: textures.pavingConcrete,
       roughness: 0.85,
       castShadow: false,
     });
+    addStyledBox(scene, 6.2, 0.065, 3.6, 9.2, 0.016, 13.0, '#334155', { roughness: 0.9, castShadow: false });
+    addStyledBox(scene, 6.3, 0.012, 0.14, 9.2, 0.052, 11.2, '#F59E0B', { castShadow: false });
+    addStyledBox(scene, 6.3, 0.012, 0.14, 9.2, 0.052, 14.8, '#F59E0B', { castShadow: false });
+
     addStyledBox(scene, 3.8, 0.06, 11.2, 17.8, 0.01, 5.2, '#94A3B8', { roughness: 0.88, castShadow: false });
     // Perimeter Stormwater Drainage Grate Channels
     addStyledBox(scene, 17.4, 0.04, 0.34, 8, 0.025, -0.45, '#334155', { castShadow: false });
     addStyledBox(scene, 17.4, 0.04, 0.34, 8, 0.025, 10.45, '#334155', { castShadow: false });
-    // Parking Stripes & Concrete Curb
-    [-2.0, 0.3, 2.6, 11.8, 14.1, 16.4].forEach((px) =>
-      addStyledBox(scene, 0.1, 0.01, 2.9, px, 0.045, -5.4, '#F8FAFC', { castShadow: false })
-    );
     // Low Manicured Garden Hedges flanking the porch
     addStyledBox(scene, 3.8, 0.55, 0.65, 8.2, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
     addStyledBox(scene, 3.6, 0.55, 0.65, 13.4, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
@@ -530,29 +574,34 @@ export function ClinicViewport3D() {
     const furnGroup = new THREE.Group();
     const yFloor = 0.28;
 
-    // 1. RECEPTION & WAITING (x: 0..6, z: 0..4)
-    addStyledBox(furnGroup, 2.35, 1.02, 0.72, 4.55, yFloor + 0.51, 1.05, '#F8FAFC', { roughness: 0.4 });
-    addStyledBox(furnGroup, 2.4, 0.08, 0.8, 4.55, yFloor + 1.04, 1.05, '#025aab', { roughness: 0.35 });
-    // Glass reception hygiene screen
-    addStyledBox(furnGroup, 2.2, 0.55, 0.04, 4.55, yFloor + 1.35, 1.38, '#E0F2FE', {
+    // 1. RECEPTION, FINANCE COUNTER (Facing Entrance Door North!) & WAITING (x: 0..6, z: 0..4)
+    addStyledBox(furnGroup, 2.35, 1.02, 0.72, 4.55, yFloor + 0.51, 2.25, '#F8FAFC', { roughness: 0.4 });
+    addStyledBox(furnGroup, 2.4, 0.08, 0.8, 4.55, yFloor + 1.04, 2.25, '#025aab', { roughness: 0.35 });
+    // Glass reception hygiene screen on North front edge facing entering patients
+    addStyledBox(furnGroup, 2.2, 0.55, 0.04, 4.55, yFloor + 1.35, 1.92, '#E0F2FE', {
       opacity: 0.45,
       transparent: true,
       castShadow: false,
     });
-    // Dual Registration PC Monitors
+    // Dual Registration & RME / SIM Klinik PC Monitors facing Keuangan staff
     [4.05, 5.05].forEach((mx) => {
-      addStyledBox(furnGroup, 0.48, 0.32, 0.04, mx, yFloor + 1.24, 0.96, '#0F172A');
-      addStyledBox(furnGroup, 0.44, 0.28, 0.01, mx, yFloor + 1.24, 0.99, '#3d4ee8', {
+      addStyledBox(furnGroup, 0.48, 0.32, 0.04, mx, yFloor + 1.24, 2.32, '#0F172A');
+      addStyledBox(furnGroup, 0.44, 0.28, 0.01, mx, yFloor + 1.24, 2.35, '#3d4ee8', {
         emissive: '#3d4ee8',
         emissiveIntensity: 0.5,
       });
     });
     // Wall-mounted Queue Display Screen ("ANTRIAN A 04")
-    addStyledBox(furnGroup, 0.95, 0.48, 0.06, 5.88, yFloor + 1.85, 2.1, '#FFFFFF', {
+    addStyledBox(furnGroup, 0.95, 0.48, 0.06, 5.88, yFloor + 1.85, 1.25, '#FFFFFF', {
       map: textures.queueScreen,
       emissive: '#1E40AF',
       emissiveIntensity: 0.25,
     });
+    // Accessible Wheelchair parked cleanly beside entrance lobby
+    const wheelchair = buildWheelchair();
+    wheelchair.position.set(0.65, yFloor, 3.35);
+    wheelchair.rotation.y = Math.PI / 2;
+    furnGroup.add(wheelchair);
     // Modular 3-Seater Chrome & Blue Waiting Benches
     [1.15, 2.4].forEach((bz) => {
       addStyledBox(furnGroup, 2.75, 0.06, 0.12, 1.75, yFloor + 0.32, bz, '#94A3B8', { metalness: 0.75 });
@@ -562,12 +611,14 @@ export function ClinicViewport3D() {
       });
     });
 
-    // 2. TRIAGE ROOM (x: 6..9, z: 0..4)
+    // 2. TRIAGE ROOM (x: 6..9, z: 0..4) + Anthropometric Weighing & Height Scale
     const triageDesk = buildDoctorWorkstation(false);
     triageDesk.position.set(7.85, yFloor, 1.15);
     triageDesk.scale.set(0.82, 1, 0.85);
     furnGroup.add(triageDesk);
-    // Patient assessment chair
+    const scale = buildAnthropometricScale();
+    scale.position.set(6.55, yFloor, 0.75);
+    furnGroup.add(scale);
     addStyledBox(furnGroup, 0.56, 0.08, 0.56, 6.95, yFloor + 0.46, 2.3, '#025aab');
     addStyledBox(furnGroup, 0.56, 0.52, 0.08, 6.95, yFloor + 0.74, 2.55, '#025aab');
 
@@ -605,6 +656,12 @@ export function ClinicViewport3D() {
       const sink = buildClinicalSink();
       sink.position.set(ox + 0.6, yFloor, 9.45);
       furnGroup.add(sink);
+
+      // Wall-mounted Snellen Eye Chart in Consultation Rooms
+      addStyledBox(furnGroup, 0.42, 0.66, 0.03, ox + 1.65, yFloor + 1.55, 9.8, '#FFFFFF', {
+        map: textures.snellenChart,
+        roughness: 0.4,
+      });
     });
 
     // 5. TREATMENT ROOM (x: 7..11, z: 6..10)
@@ -716,35 +773,50 @@ export function ClinicViewport3D() {
     });
     scene.add(furnGroup);
 
-    // === DETAILED RURAL AMBULANCE & TROPICAL TREES (with gentle breeze group) ===
+    // === DETAILED RURAL AMBULANCE & DENSE PERIMETER TROPICAL FOREST TREELINE ===
     const ambulance = buildDetailedAmbulance();
     ambulance.position.set(9.2, 0.04, 13.0);
     scene.add(ambulance);
 
     const treesGroup = new THREE.Group();
-    [
-      [-5.2, 1.2, 1.05, true],
-      [-5.8, 8.8, 1.15, false],
-      [21.6, 0.8, 1.0, true],
-      [22.0, 9.8, 1.18, false],
-      [16.8, -6.2, 0.95, true],
-      [-3.5, 13.8, 1.1, false],
-      [1.2, 14.2, 0.92, true],
-    ].forEach(([tx, tz, sc, isPalm]) => {
-      treesGroup.add(buildTropicalTree(tx as number, tz as number, sc as number, isPalm as boolean));
+    // Dense multi-ring tropical Riau treeline enclosing all 4 out-of-bounds sides
+    const treePositions: Array<[number, number, number, boolean]> = [
+      // West forest edge
+      [-9.5, -6.5, 1.2, false], [-11.8, -1.5, 1.35, true], [-10.2, 3.8, 1.25, false],
+      [-13.5, 8.2, 1.4, false], [-9.8, 13.5, 1.2, true], [-16.2, -4.2, 1.45, false],
+      [-16.8, 4.5, 1.35, false], [-17.4, 12.2, 1.5, true], [-14.2, 17.8, 1.3, false],
+      // East forest edge (beyond utility yard)
+      [22.2, -6.2, 1.15, true], [23.5, -0.5, 1.3, false], [22.8, 5.2, 1.2, true],
+      [24.0, 10.6, 1.35, false], [22.5, 16.2, 1.25, true], [27.5, -3.2, 1.45, false],
+      [28.2, 3.5, 1.5, false], [27.8, 11.8, 1.4, true], [26.5, 18.5, 1.35, false],
+      // South rear treeline (behind ambulance apron)
+      [-6.5, 18.2, 1.3, false], [-1.2, 18.8, 1.15, true], [4.2, 19.5, 1.35, false],
+      [10.5, 20.2, 1.4, false], [16.2, 19.0, 1.2, true], [20.5, 19.8, 1.3, false],
+      [-3.5, 23.5, 1.5, false], [3.5, 24.5, 1.45, true], [12.8, 24.2, 1.5, false],
+      [19.2, 23.8, 1.4, false],
+      // North roadside tropical canopy (across village access road)
+      [-12.5, -14.8, 1.3, true], [-6.8, -15.2, 1.4, false], [-0.5, -15.5, 1.2, true],
+      [5.8, -15.8, 1.35, false], [12.4, -15.2, 1.25, true], [18.5, -15.6, 1.4, false],
+      [24.8, -14.8, 1.3, true], [-9.2, -19.5, 1.5, false], [2.5, -20.2, 1.45, false],
+      [15.5, -19.8, 1.5, false], [26.2, -19.2, 1.4, false],
+    ];
+    treePositions.forEach(([tx, tz, sc, isPalm]) => {
+      treesGroup.add(buildTropicalTree(tx, tz, sc, isPalm));
     });
     scene.add(treesGroup);
 
-    // === 3D FLOATING ROOM & EQUIPMENT CALLOUT LABELS ===
+    // === 3D FLOATING ROOM & PARKING CALLOUT LABELS ===
     const labelsGroup = new THREE.Group();
     const roomLabelSpecs: Array<[string, string, number, number, number, string]> = [
-      ['Pendaftaran & Tunggu', '24 m2', 3.0, 2.95, 2.0, '#025aab'],
-      ['Ruang Triase', 'Vital Signs', 7.5, 2.95, 2.0, '#3d4ee8'],
+      ['Parkir Mobil', '3 Slot Pasien', -2.6, 2.2, -5.6, '#025aab'],
+      ['Parkir Motor', 'Staf & Pasien', 13.4, 2.2, -5.6, '#025aab'],
+      ['Pendaftaran & Keuangan', '24 m2', 3.0, 2.95, 2.0, '#025aab'],
+      ['Ruang Triase', 'Vital & Antropometri', 7.5, 2.95, 2.0, '#3d4ee8'],
       ['Ruang Udara Bersih', 'HEPA & PM2.5', 11.0, 2.95, 2.0, '#3d4ee8'],
-      ['Konsultasi 1', 'Dokter Umum', 1.75, 2.95, 8.0, '#025aab'],
-      ['Konsultasi 2', 'Dokter Umum', 5.25, 2.95, 8.0, '#025aab'],
+      ['Konsultasi 1', 'Dokter & Snellen', 1.75, 2.95, 8.0, '#025aab'],
+      ['Konsultasi 2', 'Dokter & Snellen', 5.25, 2.95, 8.0, '#025aab'],
       ['Ruang Tindakan', 'Oksigen & IGD', 9.0, 2.95, 8.0, '#DC2626'],
-      ['Sterilisasi', 'Autoklaf', 12.25, 2.95, 8.0, '#475569'],
+      ['Sterilisasi', 'Autoklaf & BHP', 12.25, 2.95, 8.0, '#475569'],
       ['Genset & Tangki Air', 'Daya Cadangan', 17.8, 3.65, 4.1, '#D97706'],
     ];
     roomLabelSpecs.forEach(([title, sub, lx, ly, lz, accent]) => {
@@ -1078,7 +1150,9 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
       },
     });
-    financeOfficer.position.set(4.55, 0.28, 0.55);
+    financeOfficer.position.set(4.55, 0.28, 2.95);
+    // Face directly toward the front entrance door (3.0, 0.0) so Finance clearly sees arriving patients!
+    financeOfficer.rotation.y = Math.atan2(3.0 - 4.55, 0.0 - 2.95);
     refs.staffGroup.add(financeOfficer);
 
     // 2. Maintenance / Teknisi & Clinical Engineer (1 orang inspecting Utility & HEPA)

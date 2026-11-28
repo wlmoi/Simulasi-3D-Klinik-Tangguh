@@ -269,9 +269,113 @@ export interface PatientVisualSnapshot {
   queueSlot?: number;
 }
 
+function interpolatePolyline(points: Array<[number, number]>, t: number): [number, number] {
+  if (points.length === 0) return [3.0, 1.5];
+  if (points.length === 1 || t <= 0) return points[0];
+  if (t >= 1) return points[points.length - 1];
+
+  const segLens: number[] = [];
+  let totalLen = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const len = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
+    segLens.push(len);
+    totalLen += len;
+  }
+  if (totalLen < 0.001) return points[points.length - 1];
+
+  let targetDist = t * totalLen;
+  for (let i = 0; i < segLens.length; i++) {
+    if (targetDist <= segLens[i] || i === segLens.length - 1) {
+      const localT = segLens[i] > 0.0001 ? Math.min(1, targetDist / segLens[i]) : 1;
+      return [
+        points[i][0] + (points[i + 1][0] - points[i][0]) * localT,
+        points[i][1] + (points[i + 1][1] - points[i][1]) * localT,
+      ];
+    }
+    targetDist -= segLens[i];
+  }
+  return points[points.length - 1];
+}
+
+function getUnobstructedRoomSpot(
+  roomId: string,
+  state: PatientState,
+  isRespiratory: boolean,
+  waitSlot: number
+): [number, number] {
+  if (roomId === 'entry') return [3.0, -3.4];
+  if (roomId === 'exit') {
+    return state === 'referral' ? [9.0, 10.9] : [3.0, -3.2];
+  }
+  if (state === 'registration') {
+    // Stand neatly in front of the Reception & Finance Counter (counter at x=4.55, z=2.2 facing entrance door)
+    return [4.45, 1.45];
+  }
+  if (state === 'waiting') {
+    if (isRespiratory && waitSlot % 2 === 1) {
+      // Clean Air Room cushioned seating area (x: 9..13, z: 0..4)
+      const col = waitSlot % 2;
+      const row = Math.floor(waitSlot / 2) % 2;
+      return [10.0 + col * 1.15, 1.55 + row * 1.2];
+    }
+    // Waiting benches in Reception & Waiting (benches at x: 0.9..2.6, z=1.15 and z=2.4)
+    const seatCol = waitSlot % 3;
+    const seatRow = Math.floor(waitSlot / 3) % 2;
+    return [0.95 + seatCol * 0.82, seatRow === 0 ? 1.52 : 2.78];
+  }
+  if (roomId === 'triage') return [6.95, 2.35];
+  if (roomId === 'consult1') return [1.15, 8.05];
+  if (roomId === 'consult2') return [4.65, 8.05];
+  if (roomId === 'treat') return [8.85, 8.25];
+  const room = getRoomById(roomId);
+  return room ? getRoomCenter(room) : [3.0, 1.5];
+}
+
+function buildWalkablePath(
+  fromRoomId: string,
+  toRoomId: string,
+  fromPt: [number, number],
+  toPt: [number, number],
+  nextState: PatientState
+): Array<[number, number]> {
+  // Entering from outside through the front glass door (3.0, 0.0) into Reception
+  if (fromRoomId === 'entry' && toRoomId === 'wait') {
+    return [fromPt, [3.0, -0.8], [3.0, 0.55], toPt];
+  }
+  // Exiting cleanly back through the main corridor and front glass door (or ambulance rear exit for referrals)
+  if (toRoomId === 'exit') {
+    const fromRoom = getRoomById(fromRoomId);
+    const fromDoor: [number, number] = fromRoom ? fromRoom.door : [3.0, 4.0];
+    if (nextState === 'referral') {
+      return [fromPt, fromDoor, [9.0, 5.0], [9.0, 6.0], [9.0, 9.6], toPt];
+    }
+    if (fromRoomId === 'wait') {
+      return [fromPt, [3.0, 0.8], [3.0, -0.8], toPt];
+    }
+    return [fromPt, fromDoor, [fromDoor[0], 5.0], [3.0, 5.0], [3.0, 4.0], [3.0, 0.5], [3.0, -0.8], toPt];
+  }
+  // Moving within the same room (e.g., registration counter -> waiting bench)
+  if (fromRoomId === toRoomId) {
+    return [fromPt, [3.1, 1.75], toPt];
+  }
+  // Standard room-to-room movement strictly via doors and central corridor spine (z = 5.0)
+  const fromRoom = getRoomById(fromRoomId);
+  const toRoom = getRoomById(toRoomId);
+  const fromDoor: [number, number] = fromRoom ? fromRoom.door : [3.0, 4.0];
+  const toDoor: [number, number] = toRoom ? toRoom.door : [3.0, 4.0];
+  return [
+    fromPt,
+    fromDoor,
+    [fromDoor[0], 5.0],
+    [toDoor[0], 5.0],
+    toDoor,
+    toPt,
+  ];
+}
+
 /**
  * Returns deterministic walkable positions for all active patients at simulation time t (minutes).
- * Uses room doors and the central corridor spine (z = 5.0) so patients never walk through walls.
+ * Strictly follows door thresholds and central corridor spine (z = 5.0) so patients never walk through walls or furniture.
  */
 export function getPatientPositionsAtTime(
   result: SimulationResult,
@@ -284,70 +388,45 @@ export function getPatientPositionsAtTime(
     if (timeMin < p.arrivalMin) continue;
     const lastStep = p.steps[p.steps.length - 1];
     if (!lastStep) continue;
-    if (p.finalOutcome !== 'unserved' && timeMin > p.endMin + 2) continue;
+    if (p.finalOutcome !== 'unserved' && timeMin > p.endMin + 2.5) continue;
 
-    // Find current active step
     const stepIdx = p.steps.findIndex((s) => timeMin >= s.startMin && timeMin < s.endMin);
     const step = stepIdx >= 0 ? p.steps[stepIdx] : lastStep;
     const prevStep = stepIdx > 0 ? p.steps[stepIdx - 1] : null;
 
-    let targetX = 3.0;
-    let targetZ = 2.0;
+    const assignedWaitSlot = step.state === 'waiting' ? waitSlot++ : 0;
+    const targetPt = getUnobstructedRoomSpot(
+      step.roomId,
+      step.state,
+      p.isRespiratory,
+      assignedWaitSlot
+    );
 
-    if (step.roomId === 'entry') {
-      targetX = 3.0;
-      targetZ = -1.2;
-    } else if (step.roomId === 'exit') {
-      targetX = step.state === 'referral' ? 9.0 : 3.0;
-      targetZ = step.state === 'referral' ? 11.2 : -1.4;
-    } else if (step.state === 'waiting') {
-      // Waiting seats in Reception & Waiting (or Clean Air Room for respiratory cases when waiting)
-      const col = waitSlot % 4;
-      const row = Math.floor(waitSlot / 4) % 3;
-      if (p.isRespiratory && waitSlot % 2 === 1) {
-        targetX = 9.7 + (col % 3) * 0.9;
-        targetZ = 1.2 + row * 0.9;
-      } else {
-        targetX = 0.8 + col * 1.1;
-        targetZ = 1.1 + row * 0.9;
-      }
-      waitSlot++;
-    } else {
-      const room = getRoomById(step.roomId);
-      if (room) {
-        const [cx, cz] = getRoomCenter(room);
-        targetX = cx;
-        targetZ = cz;
-      }
-    }
+    let x = targetPt[0];
+    let z = targetPt[1];
 
-    // Smooth corridor transition during first 1.2 minutes of entering a new room
-    let x = targetX;
-    let z = targetZ;
-    if (prevStep && prevStep.roomId !== step.roomId) {
+    if (prevStep && (prevStep.roomId !== step.roomId || prevStep.state !== step.state)) {
       const elapsed = timeMin - step.startMin;
-      const transitDuration = Math.min(1.2, (step.endMin - step.startMin) * 0.45);
-      if (transitDuration > 0.05 && elapsed < transitDuration) {
+      const stepDur = Math.max(0.5, step.endMin - step.startMin);
+      const transitDuration = Math.min(2.2, Math.max(0.8, stepDur * 0.45));
+      if (elapsed < transitDuration) {
         const u = Math.max(0, Math.min(1, elapsed / transitDuration));
-        const fromRoom = getRoomById(prevStep.roomId);
-        const toRoom = getRoomById(step.roomId);
-        const fromDoor = fromRoom ? fromRoom.door : [3.0, 0.0];
-        const toDoor = toRoom ? toRoom.door : [3.0, 0.0];
-
-        if (u < 0.35) {
-          const k = u / 0.35;
-          const [fx, fz] = fromRoom ? getRoomCenter(fromRoom) : [3.0, -1.0];
-          x = fx + (fromDoor[0] - fx) * k;
-          z = fz + (fromDoor[1] - fz) * k;
-        } else if (u < 0.7) {
-          const k = (u - 0.35) / 0.35;
-          x = fromDoor[0] + (toDoor[0] - fromDoor[0]) * k;
-          z = 5.0; // Walk strictly along central corridor spine
-        } else {
-          const k = (u - 0.7) / 0.3;
-          x = toDoor[0] + (targetX - toDoor[0]) * k;
-          z = toDoor[1] + (targetZ - toDoor[1]) * k;
-        }
+        const fromPt = getUnobstructedRoomSpot(
+          prevStep.roomId,
+          prevStep.state,
+          p.isRespiratory,
+          assignedWaitSlot
+        );
+        const waypoints = buildWalkablePath(
+          prevStep.roomId,
+          step.roomId,
+          fromPt,
+          targetPt,
+          step.state
+        );
+        const pos = interpolatePolyline(waypoints, u);
+        x = pos[0];
+        z = pos[1];
       }
     }
 
@@ -359,7 +438,7 @@ export function getPatientPositionsAtTime(
       z,
       isRespiratory: p.isRespiratory,
       isWaiting: step.state === 'waiting',
-      queueSlot: step.state === 'waiting' ? waitSlot : undefined,
+      queueSlot: step.state === 'waiting' ? assignedWaitSlot : undefined,
     });
   }
 

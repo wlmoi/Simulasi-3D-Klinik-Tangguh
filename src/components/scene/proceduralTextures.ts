@@ -14,6 +14,8 @@ export interface ClinicTexturePack {
   ecgScreen: THREE.CanvasTexture;
   pmScreenNormal: THREE.CanvasTexture;
   pmScreenHaze: THREE.CanvasTexture;
+  parkingSign: THREE.CanvasTexture;
+  snellenChart: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -205,6 +207,48 @@ export function createClinicTextures(): ClinicTexturePack {
   const pmScreenNormal = makePmScreen('3.5 ug', 'UDARA BERSIH', '#3d4ee8');
   const pmScreenHaze = makePmScreen('31.0 ug', 'FILTRASI AKTIF', '#F59E0B');
 
+  // 11. Parking Signboard ("P PARKIR MOBIL")
+  const [pkC, pkCtx] = makeCanvas(256, 256);
+  pkCtx.fillStyle = '#025aab';
+  pkCtx.fillRect(0, 0, 256, 256);
+  pkCtx.strokeStyle = '#FFFFFF';
+  pkCtx.lineWidth = 10;
+  pkCtx.strokeRect(10, 10, 236, 236);
+  pkCtx.fillStyle = '#FFFFFF';
+  pkCtx.font = 'bold 138px system-ui, sans-serif';
+  pkCtx.textAlign = 'center';
+  pkCtx.fillText('P', 128, 152);
+  pkCtx.font = 'bold 28px system-ui, sans-serif';
+  pkCtx.fillText('PARKIR KLINIK', 128, 212);
+  const parkingSign = new THREE.CanvasTexture(pkC);
+  parkingSign.colorSpace = THREE.SRGBColorSpace;
+
+  // 12. Snellen Vision Eye Chart for Consultation Rooms
+  const [snC, snCtx] = makeCanvas(160, 256);
+  snCtx.fillStyle = '#FFFFFF';
+  snCtx.fillRect(0, 0, 160, 256);
+  snCtx.strokeStyle = '#334155';
+  snCtx.lineWidth = 4;
+  snCtx.strokeRect(4, 4, 152, 248);
+  snCtx.fillStyle = '#0F172A';
+  snCtx.textAlign = 'center';
+  snCtx.font = 'bold 44px monospace';
+  snCtx.fillText('E', 80, 56);
+  snCtx.font = 'bold 30px monospace';
+  snCtx.fillText('F P', 80, 98);
+  snCtx.font = 'bold 22px monospace';
+  snCtx.fillText('T O Z', 80, 134);
+  snCtx.font = 'bold 16px monospace';
+  snCtx.fillText('L P E D', 80, 164);
+  snCtx.fillStyle = '#DC2626';
+  snCtx.fillRect(24, 178, 112, 3);
+  snCtx.fillStyle = '#0F172A';
+  snCtx.font = 'bold 13px monospace';
+  snCtx.fillText('P E C F D', 80, 202);
+  snCtx.fillText('E D F C Z P', 80, 224);
+  const snellenChart = new THREE.CanvasTexture(snC);
+  snellenChart.colorSpace = THREE.SRGBColorSpace;
+
   const all = [
     ceramicFloor,
     corridorFloor,
@@ -217,6 +261,8 @@ export function createClinicTextures(): ClinicTexturePack {
     ecgScreen,
     pmScreenNormal,
     pmScreenHaze,
+    parkingSign,
+    snellenChart,
   ];
 
   return {
@@ -231,6 +277,8 @@ export function createClinicTextures(): ClinicTexturePack {
     ecgScreen,
     pmScreenNormal,
     pmScreenHaze,
+    parkingSign,
+    snellenChart,
     dispose: () => all.forEach((t) => t.dispose()),
   };
 }
