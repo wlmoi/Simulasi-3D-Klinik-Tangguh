@@ -122,7 +122,7 @@ export const UI_TEXT: Record<Language, {
   id: {
     heroTitle: 'Klinik Tangguh Karhutla',
     heroSubtitle: 'Pelayanan kesehatan sepanjang tahun.',
-    heroTagline: 'Pahami klinik sebelum dibangun.',
+    heroTagline: 'Klinik Pratama Tangguh, siap untuk dibangun.',
     playGuidedTour: 'Mulai Tur 3D',
     exploreFreely: 'Jelajahi Mandiri',
     conceptualNotice: 'Model perencanaan konseptual akademik bukan fasilitas eksisting atau persetujuan lahan',
@@ -243,7 +243,7 @@ export const UI_TEXT: Record<Language, {
     feasibility: {
       title: 'Evaluasi Kelayakan Akademik',
       subtitle: 'Memisahkan hasil simulasi dari persyaratan yang masih memerlukan validasi lapangan.',
-      financialInputs: 'Asumsi Finansial Ilustratif',
+      financialInputs: 'Parameter Keuangan Operasional',
       revenuePerVisit: 'Pendapatan per kunjungan selesai',
       variableCost: 'Biaya variabel per kunjungan',
       fixedMonthly: 'Biaya tetap bulanan',

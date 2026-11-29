@@ -286,9 +286,9 @@ export function TourPlaybackBar() {
         )}
       </div>
 
-      {/* Final Chapter Credit Sequence */}
+      {/* Final Chapter Credit Sequence (raised cleanly above subtitle strip) */}
       {isFinalChapter && (
-        <div className="fixed bottom-32 right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl space-y-1.5">
+        <div className="fixed bottom-44 sm:bottom-40 right-4 sm:right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl space-y-1.5">
           <p className="text-[11px] uppercase tracking-wider text-[#6d7bf0] font-semibold">
             {GROUP_LABEL[language]}
           </p>

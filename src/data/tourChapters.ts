@@ -124,8 +124,8 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       en: 'A 7 person clinic team serves 25 daily arrivals with 38 theoretical daily consultations.',
     },
     narration: {
-      id: 'Klinik yang tangguh melayani masyarakat setiap hari sepanjang tahun, bukan hanya saat musim asap. Pada hari normal dengan 25 kedatangan pasien, tim yang terdiri dari dua dokter, dua suster, satu Teknisi Clinical Engineer, satu staf keuangan, dan satu satpam menjaga layanan tetap tenang. Kapasitas teoretisnya mencapai 38 konsultasi per hari.',
-      en: 'A resilient clinic serves its community every day of the year, not only during smoke emergencies. On a normal day with 25 arrivals, two doctors, two nurses, one Clinical Engineer, one finance officer, and one security officer sustain smooth care. Theoretical capacity reaches 38 consultations per day.',
+      id: 'Klinik yang tangguh melayani masyarakat setiap hari sepanjang tahun. Pada hari normal dengan 25 kedatangan pasien, tim yang terdiri dari dua dokter, dua suster, satu Teknisi Clinical Engineer, satu staf keuangan, dan satu satpam menjaga layanan tetap lancar. Kapasitas teoretisnya mencapai 38 konsultasi per hari.',
+      en: 'A resilient clinic serves its community every day of the year. On a normal day with 25 arrivals, two doctors, two nurses, one Clinical Engineer, one finance officer, and one security officer sustain smooth care. Theoretical capacity reaches 38 consultations per day.',
     },
     metricValue: '38',
     metricLabel: { id: 'Kapasitas konsultasi harian teoretis', en: 'Theoretical daily consultation capacity' },
@@ -146,12 +146,12 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       en: 'As wildfire haze blankets the exterior, indoor rooms stay safely protected while testing queue capacity.',
     },
     narration: {
-      id: 'Kini kita menguji ketangguhan klinik saat kabut asap karhutla datang menyelimuti bagian luar bangunan. Perhatikan perbandingannya: di luar klinik asap menebal hingga 180 mikrogram, namun di dalam ruang tunggu HEPA udara tetap aman. Dalam skenario stres ini, kedatangan melonjak ke 45 pasien per hari untuk menguji ketahanan alur layanan.',
-      en: 'Now we test clinic resilience as wildfire haze blankets the exterior. Notice the contrast: outside smoke climbs to 180 micrograms, while inside the HEPA lounge the air stays safe. Under this stress test, arrivals surge to 45 patients per day to evaluate service capacity.',
+      id: 'Kini kita menguji ketangguhan klinik saat kabut asap karhutla datang menyelimuti bagian luar bangunan. Saat asap luar mencapai 180 mikrogram, sistem filtrasi HEPA menjaga udara di dalam ruang tunggu tetap bersih dan aman. Dalam skenario stres ini, kedatangan meningkat ke 45 pasien per hari untuk menguji ketahanan alur layanan.',
+      en: 'Now we test clinic resilience as wildfire haze blankets the exterior. While outside smoke reaches 180 micrograms, the HEPA filtration system keeps indoor waiting lounge air clean and safe. Under this stress test, arrivals rise to 45 patients per day to evaluate service capacity.',
     },
     metricValue: '45',
     metricLabel: { id: 'Kedatangan sintetis per hari', en: 'Synthetic daily arrivals' },
-    assumptionBadge: { id: 'Skenario stres sintetis bukan pengukuran lokal', en: 'Synthetic stress scenario not measured demand' },
+    assumptionBadge: { id: 'Simulasi lonjakan pasien karhutla', en: 'Wildfire surge simulation' },
   },
   {
     index: 7,
@@ -191,12 +191,12 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       en: 'Combining clinical resilience with a realistic, sustainable business model.',
     },
     narration: {
-      id: 'Pada akhirnya, klinik yang baik harus tangguh secara klinis sekaligus berkelanjutan secara finansial. Dengan 20 hari kerja per bulan dan titik impas 304 kunjungan, model ini menunjukkan potensi surplus operasional yang sehat serta proyeksi arus kas lima tahun yang positif. Pahami klinik sebelum dibangun, lalu silakan jelajahi secara mandiri.',
-      en: 'Ultimately, a strong clinic must be both clinically resilient and financially sustainable. Operating 20 days per month with a 304 visit break even point, this model demonstrates healthy operating surplus and a positive five year cash projection. Understand the clinic before it is built, and continue exploring freely.',
+      id: 'Pada akhirnya, klinik yang baik harus tangguh secara klinis sekaligus berkelanjutan secara finansial. Dengan 20 hari kerja per bulan dan titik impas 304 kunjungan, model ini menunjukkan surplus operasional yang sehat serta proyeksi arus kas lima tahun yang positif. Klinik Pratama Tangguh, siap untuk dibangun.',
+      en: 'Ultimately, a strong clinic must be both clinically resilient and financially sustainable. Operating 20 days per month with a 304 visit break even point, this model demonstrates healthy operating surplus and a positive five year cash projection. Klinik Pratama Tangguh, ready to be built.',
     },
     metricValue: '304',
     metricLabel: { id: 'Titik impas kunjungan per bulan', en: 'Break even visits per month' },
-    assumptionBadge: { id: 'Asumsi finansial ilustratif', en: 'Illustrative financial assumptions' },
+    assumptionBadge: { id: 'Proyeksi operasional 20 hari kerja', en: '20 working days operational projection' },
   },
 ];
 
