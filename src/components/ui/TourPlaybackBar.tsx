@@ -6,7 +6,6 @@ import { TOUR_CHAPTERS, TOTAL_TOUR_DURATION_SEC, getChapterAtTime } from '@/data
 import {
   UI_TEXT,
   AUTHOR_CREDIT,
-  PORTFOLIO_DISPLAY,
   PORTFOLIO_URL,
   ANTIGRAVITY_URL,
   GROUP_LABEL,
@@ -74,9 +73,14 @@ export function TourPlaybackBar() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const blobUrlCacheRef = useRef<Map<string, string>>(new Map());
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [spokenSentenceIdx, setSpokenSentenceIdx] = useState<number>(0);
 
   const t = UI_TEXT[language];
   const chapter = getChapterAtTime(tourElapsedSec);
+  const sentences = chapter.narration[language]
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   // Preload browser fallback voices
   useEffect(() => {
@@ -109,14 +113,21 @@ export function TourPlaybackBar() {
     return () => cancelAnimationFrame(rafId);
   }, [tourActive, tourPlaying, tickTour]);
 
-  // Synchronized High-Clarity TTS Narration (/api/tts using TTSMaker v2 + Clear Indonesian MP3, with SpeechSynthesis offline fallback)
+  // Synchronized Sentence-by-Sentence High-Clarity TTS Narration with Natural Emphasis & Breath Pauses
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
     let cancelled = false;
+    let pauseTimer: number | null = null;
 
     const stopAllAudio = () => {
+      if (pauseTimer !== null) {
+        window.clearTimeout(pauseTimer);
+        pauseTimer = null;
+      }
       if (audioRef.current) {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       }
@@ -139,41 +150,77 @@ export function TourPlaybackBar() {
     lastSpokenKey.current = speakKey;
     stopAllAudio();
 
-    const playFallbackSpeech = () => {
-      if (cancelled || !synth) return;
-      const available = voices.length ? voices : synth.getVoices();
-      const chosen = pickBrowserVoice(available, language);
-      const utter = new SpeechSynthesisUtterance(chapter.narration[language]);
-      utter.lang = language === 'id' ? 'id-ID' : 'en-US';
-      if (chosen) utter.voice = chosen;
-      utter.rate = Math.min(1.4, Math.max(0.85, tourSpeed));
-      synth.speak(utter);
-    };
+    const chapterSentences = chapter.narration[language]
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-    (async () => {
+    const speakSentenceFallback = (text: string): Promise<void> =>
+      new Promise((resolve) => {
+        if (cancelled || !synth) {
+          resolve();
+          return;
+        }
+        const available = voices.length ? voices : synth.getVoices();
+        const chosen = pickBrowserVoice(available, language);
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = language === 'id' ? 'id-ID' : 'en-US';
+        if (chosen) utter.voice = chosen;
+        utter.rate = Math.min(1.35, Math.max(0.85, tourSpeed * 0.96));
+        utter.onend = () => resolve();
+        utter.onerror = () => resolve();
+        synth.speak(utter);
+      });
+
+    const playSentenceAudio = async (idx: number, text: string): Promise<void> => {
+      const cacheKey = `${speakKey}-s${idx}`;
       try {
-        let blobUrl = blobUrlCacheRef.current.get(speakKey);
+        let blobUrl = blobUrlCacheRef.current.get(cacheKey);
         if (!blobUrl) {
           const res = await fetch('/api/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: chapter.narration[language],
-              lang: language,
-            }),
+            body: JSON.stringify({ text, lang: language }),
           });
           if (!res.ok) throw new Error('TTS API failed');
           const blob = await res.blob();
           blobUrl = URL.createObjectURL(blob);
-          blobUrlCacheRef.current.set(speakKey, blobUrl);
+          blobUrlCacheRef.current.set(cacheKey, blobUrl);
         }
         if (cancelled) return;
-        const audio = new Audio(blobUrl);
-        audio.playbackRate = Math.min(1.5, Math.max(0.75, tourSpeed));
-        audioRef.current = audio;
-        await audio.play();
+        await new Promise<void>((resolve, reject) => {
+          const audio = new Audio(blobUrl);
+          audio.playbackRate = Math.min(1.5, Math.max(0.75, tourSpeed));
+          audioRef.current = audio;
+          audio.onended = () => resolve();
+          audio.onerror = () => reject(new Error('Audio playback error'));
+          audio.play().catch(reject);
+        });
       } catch {
-        playFallbackSpeech();
+        if (!cancelled) {
+          await speakSentenceFallback(text);
+        }
+      }
+    };
+
+    const waitPause = (ms: number) =>
+      new Promise<void>((resolve) => {
+        pauseTimer = window.setTimeout(() => {
+          pauseTimer = null;
+          resolve();
+        }, ms);
+      });
+
+    (async () => {
+      for (let i = 0; i < chapterSentences.length; i++) {
+        if (cancelled) return;
+        setSpokenSentenceIdx(i);
+        await playSentenceAudio(i, chapterSentences[i]);
+        if (cancelled) return;
+        // Natural documentary breath pause between sentences (scaled by playback speed)
+        if (i < chapterSentences.length - 1) {
+          await waitPause(Math.max(220, Math.round(460 / Math.max(0.75, tourSpeed))));
+        }
       }
     })();
 
@@ -254,7 +301,6 @@ export function TourPlaybackBar() {
             >
               <WAMonogram className="w-5 h-5" />
               <span className="font-semibold">{AUTHOR_CREDIT}</span>
-              <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
             </a>
             <a
               href={ANTIGRAVITY_URL}
@@ -270,14 +316,21 @@ export function TourPlaybackBar() {
         </div>
       )}
 
-      {/* Subtitle Caption Strip */}
-      {subtitlesEnabled && (
-        <div className="pointer-events-none fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-3xl w-[94%] sm:w-[90%] text-center">
-          <div className="inline-block rounded-md bg-[#0B1724] border border-[#025aab] px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm text-slate-100 leading-relaxed shadow-xl">
-            {chapter.narration[language]}
+      {/* Exact Sentence-Synced Subtitle Caption Strip */}
+      {subtitlesEnabled && sentences.length > 0 && (() => {
+        const chapterProgress = Math.max(0, Math.min(0.999, (tourElapsedSec - chapter.startSec) / Math.max(1, chapter.durationSec)));
+        const fallbackIdx = Math.min(sentences.length - 1, Math.floor(chapterProgress * sentences.length));
+        const activeIdx = narrationEnabled && tourPlaying
+          ? Math.min(sentences.length - 1, spokenSentenceIdx)
+          : fallbackIdx;
+        return (
+          <div className="pointer-events-none fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-3xl w-[94%] sm:w-[90%] text-center">
+            <div className="inline-block rounded-lg bg-[#0B1724]/95 border border-[#3d4ee8]/80 px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm text-slate-50 font-medium leading-relaxed shadow-[0_0_20px_rgba(2,90,171,0.35)]">
+              <span>{sentences[activeIdx]}</span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Media Playback Control Bar */}
       <div className="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-5xl rounded-lg bg-[#0B1724] border border-[#025aab] px-3 sm:px-4 py-2 sm:py-2.5 shadow-2xl">

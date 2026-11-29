@@ -9,6 +9,7 @@ import {
   HEALTHCARE_FACILITIES,
   GEO_LAYERS,
   PANGKALAN_PANDUK_ANCHOR,
+  PUSKESMAS_KERUMUTAN_COORDS,
 } from '@/data/geoDatabase';
 import { UI_TEXT } from '@/data/translations';
 import naturalEarthGeo from '@/data/naturalEarthGeo.json';
@@ -107,6 +108,7 @@ export function GeographicViewport() {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const residentMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const distanceMarkerRef = useRef<maplibregl.Marker | null>(null);
   const animTimersRef = useRef<number[]>([]);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -139,6 +141,35 @@ export function GeographicViewport() {
         ],
       };
 
+      // Curved dashed 37 km connector between Desa Pangkalan Panduk & Puskesmas Kerumutan
+      const midLng = (PANGKALAN_PANDUK_ANCHOR[0] + PUSKESMAS_KERUMUTAN_COORDS[0]) / 2 + 0.018;
+      const midLat = (PANGKALAN_PANDUK_ANCHOR[1] + PUSKESMAS_KERUMUTAN_COORDS[1]) / 2 + 0.008;
+      const distance37KmGeoJson: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { label: '37 km' },
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                PANGKALAN_PANDUK_ANCHOR,
+                [
+                  (PANGKALAN_PANDUK_ANCHOR[0] + midLng) / 2,
+                  (PANGKALAN_PANDUK_ANCHOR[1] + midLat) / 2,
+                ],
+                [midLng, midLat],
+                [
+                  (midLng + PUSKESMAS_KERUMUTAN_COORDS[0]) / 2,
+                  (midLat + PUSKESMAS_KERUMUTAN_COORDS[1]) / 2,
+                ],
+                PUSKESMAS_KERUMUTAN_COORDS,
+              ],
+            },
+          },
+        ],
+      };
+
       const style: maplibregl.StyleSpecification = {
         version: 8,
         name: 'Klinik Tangguh Karhutla Geo Style',
@@ -156,6 +187,10 @@ export function GeographicViewport() {
           'candidate-zone': {
             type: 'geojson',
             data: candidateGeoJson,
+          },
+          'distance-37km': {
+            type: 'geojson',
+            data: distance37KmGeoJson,
           },
         },
         layers: [
@@ -211,6 +246,26 @@ export function GeographicViewport() {
               'line-color': '#3d4ee8',
               'line-width': 2.2,
               'line-dasharray': [3, 2],
+            },
+          },
+          {
+            id: 'distance-37km-glow',
+            type: 'line',
+            source: 'distance-37km',
+            paint: {
+              'line-color': '#F59E0B',
+              'line-width': 7,
+              'line-opacity': 0.25,
+            },
+          },
+          {
+            id: 'distance-37km-dash',
+            type: 'line',
+            source: 'distance-37km',
+            paint: {
+              'line-color': '#FBBF24',
+              'line-width': 2.8,
+              'line-dasharray': [3, 2.5],
             },
           },
         ],
@@ -345,6 +400,23 @@ export function GeographicViewport() {
             .addTo(map);
           residentMarkersRef.current.push(rMarker);
         });
+
+        // Glowing "< - - - 37 km - - - >" Distance Badge along the Pangkalan Panduk <-> Puskesmas Kerumutan corridor
+        const distEl = document.createElement('div');
+        distEl.className =
+          'pointer-events-none flex flex-col items-center rounded-full bg-[#0B1724]/95 border border-amber-400/90 px-3 py-1 shadow-[0_0_18px_rgba(245,158,11,0.45)]';
+        distEl.innerHTML = `
+          <span class="text-[11px] font-extrabold tracking-wide text-amber-300 whitespace-nowrap">
+            &lsaquo; - - - 37 km - - - &rsaquo;
+          </span>
+          <span class="text-[9px] font-medium text-slate-300 whitespace-nowrap">
+            Jarak ke Puskesmas Kerumutan
+          </span>
+        `;
+        const distMarker = new maplibregl.Marker({ element: distEl, anchor: 'center' })
+          .setLngLat([midLng, midLat])
+          .addTo(map);
+        distanceMarkerRef.current = distMarker;
       });
 
       map.on('error', () => {
@@ -363,6 +435,8 @@ export function GeographicViewport() {
       markersRef.current = [];
       residentMarkersRef.current.forEach((m) => m.remove());
       residentMarkersRef.current = [];
+      distanceMarkerRef.current?.remove();
+      distanceMarkerRef.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -439,6 +513,19 @@ export function GeographicViewport() {
     residentMarkersRef.current.forEach((m) => {
       m.getElement().style.display = showResidents ? 'flex' : 'none';
     });
+    // Glowing "< - - - 37 km - - - >" dashed corridor line & badge (visible by default on Pelalawan / Kerumutan / Pangkalan Panduk)
+    const show37Km =
+      hasStarted &&
+      (activeGeoStopId === 'kerumutan' ||
+        activeGeoStopId === 'pelalawan' ||
+        activeGeoStopId === 'pangkalan-panduk');
+    if (map.getLayer('distance-37km-glow')) {
+      map.setLayoutProperty('distance-37km-glow', 'visibility', show37Km ? 'visible' : 'none');
+      map.setLayoutProperty('distance-37km-dash', 'visibility', show37Km ? 'visible' : 'none');
+    }
+    if (distanceMarkerRef.current) {
+      distanceMarkerRef.current.getElement().style.display = show37Km ? 'flex' : 'none';
+    }
   }, [activeGeoLayers, mapReady, activeGeoStopId, hasStarted]);
 
   return (
