@@ -8,12 +8,11 @@ import {
   OFFICIAL_PROJECT_TITLE,
   GROUP_LABEL,
   AUTHOR_CREDIT,
-  PORTFOLIO_DISPLAY,
   PORTFOLIO_URL,
   ANTIGRAVITY_URL,
 } from '@/data/translations';
 import { ClinicLogo, WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
-import { Play, Compass, ShieldCheck, Activity, Building2 } from 'lucide-react';
+import { Play, Compass, ShieldCheck, Activity, Building2, Sparkles, MapPin } from 'lucide-react';
 
 export function OpeningOverlay() {
   const language = useSimulatorStore((s) => s.language);
@@ -31,12 +30,12 @@ export function OpeningOverlay() {
     {
       icon: ShieldCheck,
       value: 'HEPA PM2.5',
-      label: language === 'id' ? 'Ketangguhan Asap Karhutla' : 'Wildfire Haze Resilience',
+      label: language === 'id' ? 'Proteksi Asap Karhutla' : 'Wildfire Haze Protection',
     },
     {
       icon: Activity,
       value: '3D Live',
-      label: language === 'id' ? 'Alur Pasien dan Kelayakan' : 'Patient Flow and Feasibility',
+      label: language === 'id' ? 'Alur Pasien & CE' : 'Patient Flow & CE',
     },
   ];
 
@@ -46,112 +45,160 @@ export function OpeningOverlay() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.55 }}
-      className="fixed inset-0 z-20 overflow-y-auto flex flex-col justify-between pt-16 sm:pt-20 pb-6 sm:pb-8 px-4 sm:px-8 md:px-14 bg-gradient-to-r from-[#0B1724]/95 via-[#0B1724]/75 to-[#0B1724]/30 sm:to-transparent"
+      className="fixed inset-0 z-20 overflow-y-auto flex flex-col justify-between pt-16 sm:pt-20 pb-5 sm:pb-8 px-4 sm:px-8 md:px-14 bg-gradient-to-br from-[#07111D]/96 via-[#0B1724]/88 to-[#0B1724]/55 sm:to-[#091522]/45"
     >
+      {/* Animated Ambient Medical-Tech Glow Orbs (Crisp & Mobile-Optimized) */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
+        <motion.div
+          animate={{ scale: [1, 1.18, 1], opacity: [0.32, 0.55, 0.32] }}
+          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-24 -left-24 w-72 h-72 sm:w-[440px] sm:h-[440px] rounded-full bg-[#3d4ee8]/30 blur-[90px]"
+        />
+        <motion.div
+          animate={{ scale: [1.1, 0.95, 1.1], opacity: [0.24, 0.45, 0.24] }}
+          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut', delay: 1.2 }}
+          className="absolute bottom-8 -right-20 w-64 h-64 sm:w-[380px] sm:h-[380px] rounded-full bg-[#025aab]/35 blur-[95px]"
+        />
+      </div>
+
       <div className="hidden sm:block" />
 
       <motion.div
-        initial={{ opacity: 0, y: 18 }}
+        initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.65, ease: 'easeOut' }}
-        className="pointer-events-auto max-w-2xl space-y-3.5 sm:space-y-5 my-auto py-4"
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+        className="pointer-events-auto max-w-2xl space-y-4 sm:space-y-5 my-auto py-3"
       >
-        {/* Clinical Academic Identity Badge */}
-        <div className="inline-flex items-center gap-2.5 rounded-full bg-[#0B1724] border border-[#025aab] px-3 py-1.5 shadow-lg max-w-full">
+        {/* Glowing Academic Identity Pill */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5, delay: 0.08 }}
+          className="inline-flex items-center gap-2.5 rounded-full bg-[#0B1724]/95 border border-[#3d4ee8]/70 px-3.5 py-1.5 shadow-[0_0_24px_rgba(61,78,232,0.35)] max-w-full"
+        >
           <ClinicLogo className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-          <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.14em] text-[#6d7bf0] font-semibold leading-tight">
+          <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.14em] text-blue-200 font-semibold leading-tight">
             {GROUP_LABEL[language]}
           </span>
-        </div>
+        </motion.div>
 
-        {/* Main Hero Title */}
+        {/* Main Hero Title with Subtle Luminous Gradient */}
         <div className="space-y-1.5 sm:space-y-2">
-          <h2 className="text-3xl sm:text-[44px] md:text-[56px] leading-[1.06] font-bold tracking-tight text-slate-50">
-            {t.heroTitle}
-          </h2>
-          <p className="text-base sm:text-[20px] md:text-[22px] text-blue-100 font-normal leading-snug">
+          <motion.h2
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.14 }}
+            className="text-3xl sm:text-[46px] md:text-[56px] leading-[1.05] font-extrabold tracking-tight bg-gradient-to-r from-white via-blue-100 to-[#8b98ff] bg-clip-text text-transparent drop-shadow-[0_2px_18px_rgba(61,78,232,0.4)]"
+          >
+            {OFFICIAL_PROJECT_TITLE}
+          </motion.h2>
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.22 }}
+            className="text-sm sm:text-[19px] md:text-[21px] text-blue-100/95 font-medium leading-snug"
+          >
             {t.heroSubtitle}
-          </p>
+          </motion.p>
         </div>
 
-        {/* Animated Clinical ECG Precision Pulse Line */}
-        <div className="w-56 sm:w-72 h-6 sm:h-7 overflow-hidden">
-          <svg viewBox="0 0 320 32" fill="none" className="w-full h-full" aria-hidden="true">
+        {/* Glowing Animated Clinical ECG Heartbeat Line */}
+        <div className="w-60 sm:w-80 h-7 overflow-hidden">
+          <svg
+            viewBox="0 0 320 32"
+            fill="none"
+            className="w-full h-full drop-shadow-[0_0_8px_rgba(61,78,232,0.9)]"
+            aria-hidden="true"
+          >
             <motion.path
               d="M0 16 H78 L90 16 L98 5 L108 27 L117 11 L126 16 H204 L214 16 L221 7 L230 25 L238 13 L246 16 H320"
-              stroke="#3d4ee8"
-              strokeWidth="2.2"
+              stroke="#6d7bf0"
+              strokeWidth="2.4"
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray="420"
-              initial={{ strokeDashoffset: 420, opacity: 0.4 }}
+              initial={{ strokeDashoffset: 420, opacity: 0.35 }}
               animate={{ strokeDashoffset: 0, opacity: 1 }}
-              transition={{ duration: 1.6, ease: 'easeInOut' }}
+              transition={{ duration: 1.5, ease: 'easeInOut' }}
             />
           </svg>
         </div>
 
-        {/* Official Project Title */}
-        <p className="text-xs text-slate-300 max-w-xl leading-relaxed">
-          {OFFICIAL_PROJECT_TITLE}
-        </p>
+        {/* Strategic Village Location Highlight Banner */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.26 }}
+          className="inline-flex items-start sm:items-center gap-2 rounded-lg bg-[#0F2342]/90 border border-[#025aab] px-3 py-2 text-xs text-blue-100 shadow-[0_0_20px_rgba(2,90,171,0.3)] max-w-xl"
+        >
+          <MapPin className="w-4 h-4 text-[#6d7bf0] shrink-0 mt-0.5 sm:mt-0" />
+          <span className="leading-relaxed">
+            {language === 'id'
+              ? 'Berada di tengah permukiman warga Desa Pangkalan Panduk (Jl. Lintas Bono) sehingga masyarakat sekitar mendapatkan akses layanan medis cepat dan ruang aman asap karhutla.'
+              : 'Strategically centered among Pangkalan Panduk Village households (Jl. Lintas Bono) for rapid primary care and wildfire haze protection.'}
+          </span>
+        </motion.div>
 
-        {/* Three Quality Pillars */}
-        <div className="grid grid-cols-3 gap-2.5 max-w-xl pt-1">
+        {/* Three Glowing Quality Pillars (Responsive Grid) */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-xl pt-0.5">
           {highlights.map((item, idx) => {
             const Icon = item.icon;
             return (
               <motion.div
                 key={idx}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.2 + idx * 0.1 }}
-                className="rounded-lg bg-[#0B1724] border border-slate-800 px-3 py-2.5 shadow-md"
+                transition={{ duration: 0.45, delay: 0.3 + idx * 0.08 }}
+                className="rounded-lg bg-[#0B1724]/95 border border-[#025aab]/70 hover:border-[#3d4ee8] px-2.5 sm:px-3.5 py-2.5 shadow-[0_0_16px_rgba(61,78,232,0.18)] transition-colors"
               >
                 <div className="flex items-center gap-1.5 text-[#6d7bf0]">
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="text-xs font-bold text-slate-100">{item.value}</span>
+                  <span className="text-[11px] sm:text-xs font-bold text-white truncate">{item.value}</span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1 leading-tight">{item.label}</p>
+                <p className="text-[9.5px] sm:text-[10.5px] text-slate-300 mt-1 leading-tight">{item.label}</p>
               </motion.div>
             );
           })}
         </div>
 
-        {/* Primary & Secondary Actions */}
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <button
+        {/* Glowing Primary & Secondary Actions (Full-width touch-friendly on Mobile!) */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={startGuidedTour}
-            className="flex items-center gap-2.5 rounded-md bg-[#3d4ee8] hover:bg-[#025aab] text-white px-6 py-3.5 text-sm font-semibold shadow-xl transition-colors"
+            className="relative overflow-hidden flex items-center justify-center gap-2.5 rounded-lg bg-gradient-to-r from-[#3d4ee8] to-[#025aab] hover:from-[#4c5df5] hover:to-[#0369c4] text-white px-6 py-3.5 text-sm font-bold shadow-[0_0_28px_rgba(61,78,232,0.55)] border border-[#6d7bf0]/60 transition-all"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>{t.playGuidedTour}</span>
-          </button>
+            <Sparkles className="w-3.5 h-3.5 text-blue-200" />
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={exploreFreely}
-            className="flex items-center gap-2 rounded-md bg-[#0B1724] hover:bg-[#025aab]/40 text-slate-100 border border-[#025aab] px-5 py-3.5 text-sm font-medium transition-colors"
+            className="flex items-center justify-center gap-2 rounded-lg bg-[#0B1724]/95 hover:bg-[#025aab]/40 text-slate-100 border border-[#025aab] hover:border-[#3d4ee8] px-5 py-3.5 text-sm font-semibold shadow-[0_0_16px_rgba(2,90,171,0.25)] transition-all"
           >
             <Compass className="w-4 h-4 text-[#6d7bf0]" />
             <span>{t.exploreFreely}</span>
-          </button>
+          </motion.button>
         </div>
       </motion.div>
 
-      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
-        <span>{t.conceptualNotice}</span>
-        <div className="flex flex-wrap items-center gap-2.5 text-slate-300">
+      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-slate-400">
+        <span className="text-[11px]">{t.conceptualNotice}</span>
+        <div className="flex flex-wrap items-center gap-2 text-slate-200">
           <a
             href={PORTFOLIO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 hover:text-[#6d7bf0] transition-colors"
+            className="flex items-center gap-2 hover:text-[#6d7bf0] transition-colors font-medium"
           >
             <WAMonogram className="w-5 h-5" />
             <span>{AUTHOR_CREDIT}</span>
-            <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
           </a>
           <a
             href={ANTIGRAVITY_URL}

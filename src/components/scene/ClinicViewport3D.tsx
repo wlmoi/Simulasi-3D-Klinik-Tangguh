@@ -269,6 +269,8 @@ export function ClinicViewport3D() {
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
     clinicalEngMesh: THREE.Group | null;
+    doctor1Mesh: THREE.Group | null;
+    doctor2Mesh: THREE.Group | null;
     doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean }>;
     acLedMaterials: THREE.MeshStandardMaterial[];
     wallMaterials: THREE.MeshStandardMaterial[];
@@ -374,46 +376,52 @@ export function ClinicViewport3D() {
       roughness: 0.95,
       castShadow: false,
     });
-    // Main Entrance Paving Apron + Dedicated Asphalt Car & Motorcycle Parking Zones
-    addStyledBox(scene, 28, 0.06, 8.2, 8, 0.01, -4.0, '#FFFFFF', {
+    // Main Entrance Paving Apron + Expanded Asphalt Patient Car & Motorcycle Parking Zones
+    addStyledBox(scene, 32, 0.06, 8.4, 7.2, 0.01, -4.0, '#FFFFFF', {
       map: textures.pavingConcrete,
       roughness: 0.85,
       castShadow: false,
     });
-    // Dedicated Dark Asphalt Car Parking Bay Pad (Front-West x: -6.2..0.2 and Front-East x: 9.8..16.8)
-    addStyledBox(scene, 7.6, 0.065, 4.6, -2.6, 0.015, -5.6, '#334155', { roughness: 0.9, castShadow: false });
-    addStyledBox(scene, 7.2, 0.065, 4.6, 13.4, 0.015, -5.6, '#334155', { roughness: 0.9, castShadow: false });
+    // Dedicated Dark Asphalt Patient Car Parking Pad (Front-West: 4 wide car bays x: -8.6..1.0)
+    addStyledBox(scene, 10.0, 0.065, 4.6, -3.8, 0.015, -5.6, '#334155', { roughness: 0.9, castShadow: false });
+    // Dedicated Dark Asphalt Patient Motorcycle Parking Pad (Front-East: 6 motorcycle bays x: 9.8..18.6)
+    addStyledBox(scene, 9.0, 0.065, 4.6, 14.2, 0.015, -5.6, '#334155', { roughness: 0.9, castShadow: false });
 
-    // Bright White Car Parking Bay Stripes & Concrete Wheel Stoppers (Front-West: 3 Car Bays)
-    [-6.2, -3.8, -1.4, 1.0].forEach((px) =>
+    // Bright White Car Parking Bay Stripes & Concrete Wheel Stoppers (Front-West: 4 Patient Car Bays)
+    [-8.6, -6.2, -3.8, -1.4, 1.0].forEach((px) =>
       addStyledBox(scene, 0.12, 0.012, 4.3, px, 0.052, -5.6, '#F8FAFC', { castShadow: false })
     );
-    [-5.0, -2.6, -0.2].forEach((cx) =>
+    [-7.4, -5.0, -2.6, -0.2].forEach((cx) =>
       addStyledBox(scene, 1.65, 0.12, 0.16, cx, 0.09, -3.75, '#F59E0B', { roughness: 0.8 })
     );
-    // Motorcycle Parking Bay Stripes (Front-East: Motorcycle & Staff Bay)
-    [10.0, 11.4, 12.8, 14.2, 16.8].forEach((px) =>
+    // Patient Motorcycle Parking Bay Stripes (Front-East: 6 Bays)
+    [10.0, 11.4, 12.8, 14.2, 15.6, 17.0, 18.4].forEach((px) =>
       addStyledBox(scene, 0.1, 0.012, 3.8, px, 0.052, -5.6, '#F8FAFC', { castShadow: false })
     );
-    addStyledBox(scene, 6.6, 0.12, 0.16, 13.4, 0.09, -3.75, '#F59E0B', { roughness: 0.8 });
+    addStyledBox(scene, 8.4, 0.12, 0.16, 14.2, 0.09, -3.75, '#F59E0B', { roughness: 0.8 });
 
-    // Standing Blue "P PARKIR KLINIK" Signboard Poles & Parked Vehicles
+    // Standing Blue "P PARKIR KLINIK" Signboard Poles & Parked Patient Vehicles
     const signWest = buildParkingSignPole(textures);
-    signWest.position.set(-6.4, 0.04, -3.4);
+    signWest.position.set(-8.8, 0.04, -3.4);
     scene.add(signWest);
     const signEast = buildParkingSignPole(textures);
-    signEast.position.set(17.1, 0.04, -3.4);
+    signEast.position.set(18.7, 0.04, -3.4);
     scene.add(signEast);
 
     const car1 = buildParkedCar('#E2E8F0');
-    car1.position.set(-5.0, 0.05, -5.65);
+    car1.position.set(-7.4, 0.05, -5.65);
     scene.add(car1);
     const car2 = buildParkedCar('#475569');
-    car2.position.set(-2.6, 0.05, -5.65);
+    car2.position.set(-5.0, 0.05, -5.65);
     scene.add(car2);
+    const car3 = buildParkedCar('#025aab');
+    car3.position.set(-2.6, 0.05, -5.65);
+    scene.add(car3);
 
-    [10.7, 12.1, 13.5].forEach((mx, idx) => {
-      const moto = buildParkedMotorcycle(idx === 0 ? '#025aab' : idx === 1 ? '#DC2626' : '#334155');
+    [10.7, 12.1, 13.5, 14.9, 16.3].forEach((mx, idx) => {
+      const moto = buildParkedMotorcycle(
+        idx === 0 ? '#025aab' : idx === 1 ? '#DC2626' : idx === 2 ? '#334155' : idx === 3 ? '#1E3A5F' : '#475569'
+      );
       moto.position.set(mx, 0.05, -5.25);
       scene.add(moto);
     });
@@ -424,12 +432,42 @@ export function ClinicViewport3D() {
       addStyledBox(scene, 1.8, 0.01, 0.14, rx, 0.036, -10.4, '#F8FAFC', { castShadow: false });
     }
 
-    // Ambulance Transfer Bay (Clearly Marked South-East) & Utility Apron
-    addStyledBox(scene, 11.5, 0.06, 5.6, 9.2, 0.01, 13.0, '#FFFFFF', {
+    // Rear Paving Apron: Dedicated STAFF PARKING (South-West, behind clinic) + AMBULANCE BAY (South-East)
+    addStyledBox(scene, 21.5, 0.06, 5.8, 5.2, 0.01, 13.1, '#FFFFFF', {
       map: textures.pavingConcrete,
       roughness: 0.85,
       castShadow: false,
     });
+    // Dedicated Rear Staff Parking Asphalt Pad (x: -4.2..5.4, z: 11.2..15.2)
+    addStyledBox(scene, 9.6, 0.065, 4.2, 0.6, 0.016, 13.2, '#334155', { roughness: 0.9, castShadow: false });
+    [-4.0, -1.6, 0.8, 3.2].forEach((px) =>
+      addStyledBox(scene, 0.11, 0.012, 3.9, px, 0.052, 13.2, '#F8FAFC', { castShadow: false })
+    );
+    [-2.8, -0.4, 2.0].forEach((cx) =>
+      addStyledBox(scene, 1.6, 0.11, 0.15, cx, 0.085, 11.45, '#025aab', { roughness: 0.8 })
+    );
+    // Staff Parked Cars (behind clinic!)
+    const staffCar1 = buildParkedCar('#334155');
+    staffCar1.position.set(-2.8, 0.05, 13.3);
+    staffCar1.rotation.y = Math.PI;
+    scene.add(staffCar1);
+    const staffCar2 = buildParkedCar('#CBD5E1');
+    staffCar2.position.set(-0.4, 0.05, 13.3);
+    staffCar2.rotation.y = Math.PI;
+    scene.add(staffCar2);
+    // Staff Parked Motorcycles (behind clinic!)
+    [3.7, 4.45, 5.15].forEach((mx, idx) => {
+      const sMoto = buildParkedMotorcycle(idx === 0 ? '#0F172A' : idx === 1 ? '#025aab' : '#64748B');
+      sMoto.position.set(mx, 0.05, 13.0);
+      sMoto.rotation.y = Math.PI;
+      scene.add(sMoto);
+    });
+    const signStaff = buildParkingSignPole(textures);
+    signStaff.position.set(-4.35, 0.04, 11.4);
+    signStaff.rotation.y = Math.PI;
+    scene.add(signStaff);
+
+    // Ambulance Transfer Bay (Clearly Marked South-East) & Utility Apron
     addStyledBox(scene, 6.2, 0.065, 3.6, 9.2, 0.016, 13.0, '#334155', { roughness: 0.9, castShadow: false });
     addStyledBox(scene, 6.3, 0.012, 0.14, 9.2, 0.052, 11.2, '#F59E0B', { castShadow: false });
     addStyledBox(scene, 6.3, 0.012, 0.14, 9.2, 0.052, 14.8, '#F59E0B', { castShadow: false });
@@ -1046,8 +1084,9 @@ export function ClinicViewport3D() {
     // === 3D FLOATING ROOM & PARKING CALLOUT LABELS ===
     const labelsGroup = new THREE.Group();
     const roomLabelSpecs: Array<[string, string, number, number, number, string]> = [
-      ['Parkir Mobil', '3 Slot Pasien', -2.6, 2.2, -5.6, '#025aab'],
-      ['Parkir Motor', 'Staf & Pasien', 13.4, 2.2, -5.6, '#025aab'],
+      ['Parkir Mobil Pasien', '4 Slot Depan', -3.8, 2.2, -5.6, '#025aab'],
+      ['Parkir Motor Pasien', '6 Slot Depan', 14.2, 2.2, -5.6, '#025aab'],
+      ['Parkir Staf (Belakang)', 'Mobil & Motor Staf', 0.6, 2.2, 13.2, '#1E3A5F'],
       ['Tunggu & HEPA', '34 m2 Udara Bersih', 4.25, 2.95, 2.0, '#3d4ee8'],
       ['Toilet Aksesibel', 'Akses Koridor', 9.5, 2.95, 2.0, '#475569'],
       ['Ruang Triase', 'Vital & Antropometri', 12.0, 2.95, 2.0, '#025aab'],
@@ -1140,6 +1179,8 @@ export function ClinicViewport3D() {
       staffGroup,
       escortNurseMesh: null,
       clinicalEngMesh: null,
+      doctor1Mesh: null,
+      doctor2Mesh: null,
       doors,
       acLedMaterials,
       wallMaterials,
@@ -1321,8 +1362,39 @@ export function ClinicViewport3D() {
         }
       }
 
-      // Smart Clinical Engineer (Teknisi CE) Equipment Inspection Patrol
-      // Periodically inspects CE Warehouse/Workbench -> Treatment Room (Oxygen & Crash Cart) -> Waiting HEPA -> Sterilization Autoclave!
+      // Dynamic Doctors Movement: Doctors step from Desk -> Examination Bed when examining a patient!
+      const updateDoctor = (docMesh: THREE.Group | null, roomMinX: number, roomMaxX: number, deskX: number, bedSideX: number, phaseOffset: number) => {
+        if (!docMesh) return;
+        let hasPatientInRoom = false;
+        for (const entry of refs.patientMeshMap.values()) {
+          if (entry.mesh.position.x >= roomMinX && entry.mesh.position.x < roomMaxX && entry.mesh.position.z >= 6.0) {
+            hasPatientInRoom = true;
+            break;
+          }
+        }
+        // When examining a patient, alternate smoothly between consultation desk and examination bed!
+        const atBed = hasPatientInRoom && Math.floor((tSec + phaseOffset) / 5.5) % 2 === 1;
+        const dxTarget = atBed ? bedSideX : deskX;
+        const dzTarget = atBed ? 8.35 : 6.75;
+        const ddx = dxTarget - docMesh.position.x;
+        const ddz = dzTarget - docMesh.position.z;
+        const ddist = Math.hypot(ddx, ddz);
+        docMesh.position.x = THREE.MathUtils.lerp(docMesh.position.x, dxTarget, Math.min(1, dt * 2.4));
+        docMesh.position.z = THREE.MathUtils.lerp(docMesh.position.z, dzTarget, Math.min(1, dt * 2.4));
+        if (ddist > 0.05) {
+          docMesh.rotation.y = lerpAngle(docMesh.rotation.y, Math.atan2(ddx, ddz), dt * 6.0);
+          docMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.2 + phaseOffset)) * 0.032;
+        } else {
+          const idleFacing = atBed ? Math.PI * 0.45 : 0; // Face exam bed when checking, or face patient across desk
+          docMesh.rotation.y = lerpAngle(docMesh.rotation.y, idleFacing, dt * 4.5);
+          docMesh.position.y = THREE.MathUtils.lerp(docMesh.position.y, 0.28, dt * 5.0);
+        }
+      };
+      updateDoctor(refs.doctor1Mesh, 0.0, 3.5, 1.05, 1.95, 0);
+      updateDoctor(refs.doctor2Mesh, 3.5, 7.0, 4.55, 5.45, 2.7);
+
+      // Smart Clinical Engineer (Teknisi CE) Full 6-Stop Equipment & Exterior Utility Patrol:
+      // 0: CE Warehouse -> 1: Ruang Tindakan (O2/Crash Cart) -> 2: Backup Generator -> 3: Clean Water Tank -> 4: Ambulance -> 5: Waiting HEPA
       if (refs.clinicalEngMesh) {
         let treatOccupied = false;
         let hepaCornerOccupied = false;
@@ -1334,66 +1406,104 @@ export function ClinicViewport3D() {
             hepaCornerOccupied = true;
           }
         }
-        const cyclePhase = Math.floor((tSec / 8.5) % 4);
+        const cyclePhase = Math.floor((tSec / 7.5) % 6);
         let ceTargetX = 14.75;
         let ceTargetZ = 2.45;
         if (cyclePhase === 1) {
-          // Inspect Ruang Tindakan: Oxygen regulator & Emergency Crash Cart (stands at doorway if patient is on bed)
+          // Inspect Ruang Tindakan: Oxygen regulator & Emergency Crash Cart
           ceTargetX = treatOccupied ? 9.0 : 9.65;
           ceTargetZ = treatOccupied ? 6.55 : 8.65;
-        } else if (cyclePhase === 2 && !hepaCornerOccupied) {
+        } else if (cyclePhase === 2) {
+          // Inspect Exterior Backup Generator (East utility yard)
+          ceTargetX = 16.95;
+          ceTargetZ = 2.45;
+        } else if (cyclePhase === 3) {
+          // Inspect Exterior Clean Water Tank & Booster Pump (East utility yard)
+          ceTargetX = 16.95;
+          ceTargetZ = 5.85;
+        } else if (cyclePhase === 4) {
+          // Inspect Rural Ambulance (South-East ambulance transfer bay)
+          ceTargetX = 11.75;
+          ceTargetZ = 12.65;
+        } else if (cyclePhase === 5 && !hepaCornerOccupied) {
           // Inspect Waiting Lounge HEPA H13 & PM2.5 sensor
           ceTargetX = 7.25;
           ceTargetZ = 1.35;
-        } else if (cyclePhase === 3) {
-          // Inspect Sterilization Autoclave
-          ceTargetX = 12.25;
-          ceTargetZ = 8.45;
         }
 
-        // Route via central corridor spine (z = 5.0) using exact room doors when crossing rooms/wings
+        // Route cleanly via central corridor spine (z = 5.0) indoors, or East exterior apron (x = 16.95) outdoors!
         const curX = refs.clinicalEngMesh.position.x;
         const curZ = refs.clinicalEngMesh.position.z;
+        const curOutside = curX > 16.05 || curZ > 10.1 || curZ < -0.1;
+        const targetOutside = ceTargetX > 16.05 || ceTargetZ > 10.1 || ceTargetZ < -0.1;
         let stepX = ceTargetX;
         let stepZ = ceTargetZ;
-        const crossingWings = (curZ < 4.2 && ceTargetZ > 5.8) || (curZ > 5.8 && ceTargetZ < 4.2);
-        const doorForX = (px: number, pz: number) => {
-          if (pz < 5.0) {
-            if (px < 8.5) return 4.25;
-            if (px < 10.5) return 9.5;
-            if (px < 13.5) return 12.0;
-            return 14.75;
-          }
-          if (px < 11.0) return 9.0;
-          return 12.25;
-        };
-        if (crossingWings) {
-          if (Math.abs(curZ - 5.0) > 0.65) {
-            stepX = doorForX(curX, curZ);
+
+        if (!curOutside && targetOutside) {
+          // Exit via front door (3.0, 0.0) or East service edge: route via corridor -> wait door (4.25, 4.0) -> front door -> East yard
+          if (curZ > 4.2 && curZ < 5.8 && Math.abs(curX - 4.25) > 0.8) {
+            stepX = 4.25;
             stepZ = 5.0;
+          } else if (curZ >= 5.8) {
+            stepX = doorXForRoom(curX, curZ);
+            stepZ = 5.0;
+          } else if (curX > 13.5 && curZ < 4.2) {
+            // Direct East utility service exit right beside Workshop CE to Genset/Water Tank!
+            stepX = 16.95;
+            stepZ = 2.45;
           } else {
-            stepX = doorForX(ceTargetX, ceTargetZ);
+            stepX = 14.75;
             stepZ = 5.0;
           }
-        } else if (Math.abs(curX - ceTargetX) > 1.8 && (curZ < 4.2 || curZ > 5.8)) {
-          stepX = doorForX(curX, curZ);
-          stepZ = 5.0;
+        } else if (curOutside && !targetOutside) {
+          // Return from exterior yard cleanly into Workshop CE (x = 16.95, z = 2.45 -> 14.75, 2.45)
+          if (curX < 16.5 && curZ > 10.2) {
+            stepX = 16.95;
+            stepZ = 11.2;
+          } else if (curZ > 3.2) {
+            stepX = 16.95;
+            stepZ = 2.45;
+          } else {
+            stepX = 14.75;
+            stepZ = 2.45;
+          }
+        } else if (curOutside && targetOutside) {
+          // Exterior perimeter walk: Genset (16.95, 2.45) -> Water Tank (16.95, 5.85) -> Ambulance (11.75, 12.65)
+          if (ceTargetZ > 10.2 && curZ < 10.6) {
+            stepX = 16.95;
+            stepZ = 11.2;
+          } else {
+            stepX = ceTargetX;
+            stepZ = ceTargetZ;
+          }
+        } else {
+          // Standard indoor routing strictly via exact corridor doors
+          const crossingWings = (curZ < 4.2 && ceTargetZ > 5.8) || (curZ > 5.8 && ceTargetZ < 4.2);
+          if (crossingWings) {
+            if (Math.abs(curZ - 5.0) > 0.65) {
+              stepX = doorXForRoom(curX, curZ);
+              stepZ = 5.0;
+            } else {
+              stepX = doorXForRoom(ceTargetX, ceTargetZ);
+              stepZ = 5.0;
+            }
+          } else if (Math.abs(curX - ceTargetX) > 1.8 && (curZ < 4.2 || curZ > 5.8)) {
+            stepX = doorXForRoom(curX, curZ);
+            stepZ = 5.0;
+          }
         }
 
         const cdx = stepX - curX;
         const cdz = stepZ - curZ;
         const cdist = Math.hypot(cdx, cdz);
-        refs.clinicalEngMesh.position.x = THREE.MathUtils.lerp(curX, stepX, dt * 1.6);
-        refs.clinicalEngMesh.position.z = THREE.MathUtils.lerp(curZ, stepZ, dt * 1.6);
+        refs.clinicalEngMesh.position.x = THREE.MathUtils.lerp(curX, stepX, Math.min(1, dt * 2.1));
+        refs.clinicalEngMesh.position.z = THREE.MathUtils.lerp(curZ, stepZ, Math.min(1, dt * 2.1));
+        const baseY = curOutside ? 0.06 : 0.28;
         if (cdist > 0.08) {
-          refs.clinicalEngMesh.rotation.y = THREE.MathUtils.lerp(
-            refs.clinicalEngMesh.rotation.y,
-            Math.atan2(cdx, cdz),
-            dt * 4.0
-          );
-          refs.clinicalEngMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 4.6)) * 0.038;
+          refs.clinicalEngMesh.rotation.y = lerpAngle(refs.clinicalEngMesh.rotation.y, Math.atan2(cdx, cdz), dt * 5.5);
+          refs.clinicalEngMesh.position.y = baseY + Math.abs(Math.sin(tSec * 4.8)) * 0.038;
         } else {
-          refs.clinicalEngMesh.position.y = THREE.MathUtils.lerp(refs.clinicalEngMesh.position.y, 0.28, dt * 4.0);
+          refs.clinicalEngMesh.position.y = THREE.MathUtils.lerp(refs.clinicalEngMesh.position.y, baseY, dt * 5.0);
         }
       }
 
@@ -1597,6 +1707,8 @@ export function ClinicViewport3D() {
     refs.staffGroup.clear();
     refs.escortNurseMesh = null;
     refs.clinicalEngMesh = null;
+    refs.doctor1Mesh = null;
+    refs.doctor2Mesh = null;
 
     // 1. Manajemen Keuangan & Administrasi (at Reception / Billing Desk)
     const financeOfficer = createArticulatedHuman('#4F46E5', '#0F172A', '#E0E7FF', {
@@ -1679,6 +1791,7 @@ export function ClinicViewport3D() {
       });
       d1.position.set(1.05, 0.28, 6.75);
       refs.staffGroup.add(d1);
+      refs.doctor1Mesh = d1;
     }
     if (simResult.activeConsultRooms >= 2) {
       const d2 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
@@ -1699,6 +1812,7 @@ export function ClinicViewport3D() {
       });
       d2.position.set(4.55, 0.28, 6.75);
       refs.staffGroup.add(d2);
+      refs.doctor2Mesh = d2;
     }
 
     // 4. Staff Medis: Suster / Perawat 1 & 2

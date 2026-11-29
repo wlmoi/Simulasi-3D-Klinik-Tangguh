@@ -11,7 +11,7 @@ import { TourPlaybackBar } from '@/components/ui/TourPlaybackBar';
 import { ScenarioLabPanel } from '@/components/ui/ScenarioLabPanel';
 import { TechnologyPanel } from '@/components/ui/TechnologyPanel';
 import { FeasibilityPanel } from '@/components/ui/FeasibilityPanel';
-import { UI_TEXT, AUTHOR_CREDIT, PORTFOLIO_DISPLAY, PORTFOLIO_URL, ANTIGRAVITY_URL } from '@/data/translations';
+import { UI_TEXT, AUTHOR_CREDIT, PORTFOLIO_URL, ANTIGRAVITY_URL } from '@/data/translations';
 import { WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
 
 const GeographicViewport = dynamic(
@@ -86,8 +86,7 @@ export function AppShell() {
             className="flex items-center gap-1.5 hover:text-[#6d7bf0] transition-colors"
           >
             <WAMonogram className="w-4 h-4" />
-            <span>{AUTHOR_CREDIT}</span>
-            <span className="text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</span>
+            <span className="font-medium text-slate-200">{AUTHOR_CREDIT}</span>
           </a>
           <a
             href={ANTIGRAVITY_URL}

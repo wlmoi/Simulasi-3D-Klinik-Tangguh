@@ -12,7 +12,69 @@ import {
 } from '@/data/geoDatabase';
 import { UI_TEXT } from '@/data/translations';
 import naturalEarthGeo from '@/data/naturalEarthGeo.json';
-import { Layers, MapPin, Building2, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Layers, MapPin, Building2, AlertCircle, CheckCircle2, ArrowRight, Play, Sparkles, Home } from 'lucide-react';
+
+const RESIDENT_CLUSTERS = [
+  {
+    id: 'dusun-1',
+    name: { id: 'Permukiman Dusun I', en: 'Dusun I Settlement' },
+    coords: [102.279, 0.176] as [number, number],
+    note: {
+      id: 'Permukiman warga sisi barat desa yang sangat terbantu dengan akses klinik dekat dan cepat',
+      en: 'Western village households benefiting from rapid nearby primary care access',
+    },
+  },
+  {
+    id: 'dusun-2',
+    name: { id: 'Permukiman Dusun II', en: 'Dusun II Settlement' },
+    coords: [102.297, 0.184] as [number, number],
+    note: {
+      id: 'Warga utara desa kini tidak perlu menempuh 37 km ke kecamatan untuk pemeriksaan dasar',
+      en: 'Northern households no longer need a 37 km trip to the subdistrict center for primary care',
+    },
+  },
+  {
+    id: 'dusun-3',
+    name: { id: 'Permukiman Dusun III (Lintas Bono)', en: 'Dusun III (Lintas Bono)' },
+    coords: [102.291, 0.167] as [number, number],
+    note: {
+      id: 'Pusat permukiman warga di sepanjang Jl. Lintas Bono tepat di sekitar lokasi strategis klinik',
+      en: 'Core residential cluster along Jl. Lintas Bono surrounding the strategic clinic location',
+    },
+  },
+  {
+    id: 'dusun-4',
+    name: { id: 'Permukiman Dusun IV', en: 'Dusun IV Settlement' },
+    coords: [102.309, 0.169] as [number, number],
+    note: {
+      id: 'Warga dusun timur dan keluarga pekerja sekitar menyambut baik ruang aman asap karhutla dekat rumah',
+      en: 'Eastern hamlet families welcome nearby wildfire smoke safe room and respiratory care',
+    },
+  },
+];
+
+const STRATEGIC_HIGHLIGHTS = [
+  {
+    id: 'residents',
+    title: { id: 'Dikelilingi Permukiman Warga (Dusun I–IV)', en: 'Surrounded by Resident Settlements (Dusun I–IV)' },
+    desc: { id: 'Warga desa mendapat akses layanan dokter dan ruang aman asap dalam hitungan menit', en: 'Local households reach doctor care and smoke safe space within minutes' },
+  },
+  {
+    id: 'corridor',
+    title: { id: 'Tepat di Koridor Jl. Lintas Bono', en: 'Along Main Jl. Lintas Bono Corridor' },
+    desc: { id: 'Jalur utama desa memudahkan akses pasien, parkir, dan rujukan ambulans cepat', en: 'Primary village road enables easy patient arrival and rapid ambulance referral' },
+  },
+  {
+    id: 'distance',
+    title: { id: 'Memangkas Jarak 37 km ke Puskesmas', en: 'Bridges 37 km Gap to Puskesmas' },
+    desc: { id: 'Menjawab kebutuhan layanan kesehatan primer langsung di Desa Pangkalan Panduk', en: 'Addresses primary care access directly inside Pangkalan Panduk Village' },
+  },
+  {
+    id: 'resilience',
+    title: { id: 'Siaga Ketangguhan Asap Karhutla', en: 'Wildfire Haze Resilience Ready' },
+    desc: { id: 'Dilengkapi filtrasi HEPA PM2.5, oksigen medis, dan genset cadangan mandiri', en: 'Equipped with HEPA PM2.5 filtration, medical oxygen, and backup generator' },
+  },
+];
 
 function createCirclePolygon(
   centerLng: number,
@@ -44,8 +106,11 @@ export function GeographicViewport() {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const residentMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const animTimersRef = useRef<number[]>([]);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [introAnimStep, setIntroAnimStep] = useState<number | null>(null);
 
   const language = useSimulatorStore((s) => s.language);
   const hasStarted = useSimulatorStore((s) => s.hasStarted);
@@ -239,6 +304,36 @@ export function GeographicViewport() {
             .addTo(map);
           markersRef.current.push(marker);
         });
+
+        // Nearby Resident Settlement Clusters around Desa Pangkalan Panduk
+        RESIDENT_CLUSTERS.forEach((cluster) => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className =
+            'group flex items-center gap-1.5 rounded-full bg-[#0B1724]/92 border border-sky-400/80 px-2.5 py-1 text-[10px] font-semibold text-sky-100 shadow-[0_0_14px_rgba(56,189,248,0.4)] hover:border-white transition-all cursor-pointer';
+          el.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span><span>${cluster.name.id}</span>`;
+          el.onclick = () => {
+            setSelectedObject({
+              kind: 'facility',
+              id: cluster.id,
+              title: cluster.name,
+              metricValue: 'Permukiman Warga',
+              metricLabel: { id: 'Kawasan penduduk sekitar klinik', en: 'Nearby residential community' },
+              summary: cluster.note,
+              details: [
+                {
+                  id: 'Kedekatan klinik memangkas waktu tempuh warga saat membutuhkan pemeriksaan umum maupun penanganan asap karhutla',
+                  en: 'Proximity to the clinic cuts travel time for routine checkups and wildfire smoke protection',
+                },
+              ],
+              evidence: 'planning_assumption',
+            });
+          };
+          const rMarker = new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat(cluster.coords)
+            .addTo(map);
+          residentMarkersRef.current.push(rMarker);
+        });
       });
 
       map.on('error', () => {
@@ -251,12 +346,35 @@ export function GeographicViewport() {
     }
 
     return () => {
+      animTimersRef.current.forEach((id) => window.clearTimeout(id));
+      animTimersRef.current = [];
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
+      residentMarkersRef.current.forEach((m) => m.remove());
+      residentMarkersRef.current = [];
       mapRef.current?.remove();
       mapRef.current = null;
     };
   }, [setSelectedObject]);
+
+  const playStrategicAnimation = () => {
+    animTimersRef.current.forEach((id) => window.clearTimeout(id));
+    animTimersRef.current = [];
+    setIntroAnimStep(0);
+    setActiveGeoStopId('riau');
+    const t1 = window.setTimeout(() => {
+      setIntroAnimStep(1);
+      setActiveGeoStopId('kerumutan');
+    }, 2600);
+    const t2 = window.setTimeout(() => {
+      setIntroAnimStep(2);
+      setActiveGeoStopId('pangkalan-panduk');
+    }, 5200);
+    const t3 = window.setTimeout(() => {
+      setIntroAnimStep(null);
+    }, 9200);
+    animTimersRef.current = [t1, t2, t3];
+  };
 
   // Smooth camera flyTo on stop change
   useEffect(() => {
@@ -300,7 +418,12 @@ export function GeographicViewport() {
       const el = m.getElement();
       el.style.display = activeGeoLayers.facilities ? 'flex' : 'none';
     });
-  }, [activeGeoLayers, mapReady]);
+    // Resident settlement cluster markers (visible when zoomed to Desa Pangkalan Panduk or Kerumutan)
+    const showResidents = activeGeoStopId === 'pangkalan-panduk' || activeGeoStopId === 'kerumutan';
+    residentMarkersRef.current.forEach((m) => {
+      m.getElement().style.display = showResidents ? 'flex' : 'none';
+    });
+  }, [activeGeoLayers, mapReady, activeGeoStopId]);
 
   return (
     <div className="relative w-full h-full bg-[#091522] overflow-hidden">
@@ -361,44 +484,74 @@ export function GeographicViewport() {
             </div>
           </div>
 
-          {/* Geographic Layers */}
+          {/* Brief Strategic Location Highlight Animation Trigger */}
+          <button
+            type="button"
+            onClick={playStrategicAnimation}
+            className="w-full flex items-center justify-center gap-2 rounded-md bg-gradient-to-r from-[#025aab] to-[#3d4ee8] hover:from-[#0369c4] hover:to-[#4f5ff5] text-white text-xs font-bold py-2 px-3 shadow-[0_0_18px_rgba(61,78,232,0.4)] transition-all"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>
+              {introAnimStep !== null
+                ? language === 'id' ? 'Memutar Highlight Lokasi...' : 'Playing Location Highlight...'
+                : language === 'id' ? 'Animasi Singkat Lokasi Strategis' : 'Play Strategic Location Highlight'}
+            </span>
+            <Sparkles className="w-3.5 h-3.5 text-blue-200" />
+          </button>
+
+          {/* Resolved Strategic Location Checklist (Clean Verified Highlights) */}
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-300 mb-2">
+              <Home className="w-3.5 h-3.5 text-[#6d7bf0]" />
+              <span>{language === 'id' ? 'Keunggulan Lokasi Strategis' : 'Strategic Site Highlights'}</span>
+            </div>
+            <div className="space-y-1.5">
+              {STRATEGIC_HIGHLIGHTS.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded border border-[#025aab]/60 bg-[#0F2342]/65 px-2.5 py-2 flex items-start gap-2"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-[11px] font-semibold text-white leading-tight">
+                      {item.title[language]}
+                    </div>
+                    <p className="text-[10px] text-slate-300 mt-0.5 leading-snug">
+                      {item.desc[language]}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Compact Core Geographic Layers */}
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
               <Layers className="w-3.5 h-3.5 text-[#6d7bf0]" />
               <span>{t.geo.layersTitle}</span>
             </div>
-            <div className="space-y-1.5">
-              {GEO_LAYERS.map((layer) => {
+            <div className="grid grid-cols-1 gap-1.5">
+              {GEO_LAYERS.filter((l) => ['boundaries', 'facilities', 'candidate'].includes(l.id)).map((layer) => {
                 const enabled = activeGeoLayers[layer.id];
                 return (
-                  <div
+                  <label
                     key={layer.id}
-                    className="rounded border border-slate-800 bg-slate-900/55 px-2.5 py-2"
+                    className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/55 px-2.5 py-1.5 cursor-pointer"
                   >
-                    <label className="flex items-start justify-between gap-2 cursor-pointer">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={() => toggleGeoLayer(layer.id)}
-                          className="accent-[#3d4ee8] mt-0.5"
-                        />
-                        <span className="text-xs font-medium text-slate-100">
-                          {layer.name[language]}
-                        </span>
-                      </div>
-                      {layer.hasVerifiedGeometry ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#6d7bf0] shrink-0 mt-0.5" />
-                      ) : (
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                      )}
-                    </label>
-                    {enabled && (
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-                        {layer.verificationNotice[language]}
-                      </p>
-                    )}
-                  </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={() => toggleGeoLayer(layer.id)}
+                        className="accent-[#3d4ee8]"
+                      />
+                      <span className="text-xs font-medium text-slate-100">
+                        {layer.name[language]}
+                      </span>
+                    </div>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#6d7bf0] shrink-0" />
+                  </label>
                 );
               })}
             </div>
@@ -469,6 +622,32 @@ export function GeographicViewport() {
               : 'From community needs to facility planning.'}
           </h3>
           <p className="mt-3 text-sm text-slate-400">{t.conceptualNotice}</p>
+        </div>
+      )}
+
+      {/* Brief Strategic Animation Floating Caption */}
+      {introAnimStep !== null && (
+        <div className="pointer-events-none absolute bottom-12 left-1/2 -translate-x-1/2 z-30 max-w-md w-[calc(100vw-24px)] rounded-xl bg-[#0B1724]/95 border border-[#3d4ee8] px-4 py-3 text-center shadow-[0_0_28px_rgba(61,78,232,0.5)]">
+          <div className="text-[10px] uppercase tracking-[0.18em] font-bold text-[#6d7bf0]">
+            {introAnimStep === 0
+              ? '1 DARI 3  PROVINSI RIAU'
+              : introAnimStep === 1
+                ? '2 DARI 3  KECAMATAN KERUMUTAN'
+                : '3 DARI 3  DESA PANGKALAN PANDUK'}
+          </div>
+          <p className="text-xs sm:text-sm font-semibold text-white mt-1 leading-snug">
+            {introAnimStep === 0
+              ? language === 'id'
+                ? 'Wilayah gambut rawan paparan asap karhutla musiman'
+                : 'Peatland corridor prone to seasonal wildfire haze'
+              : introAnimStep === 1
+                ? language === 'id'
+                  ? 'Jarak 37 km ke Puskesmas Kerumutan mendorong kebutuhan klinik dekat warga'
+                  : '37 km gap to Puskesmas Kerumutan highlights local primary care need'
+                : language === 'id'
+                  ? 'Lokasi strategis di tengah permukiman Dusun I hingga IV sepanjang Jl. Lintas Bono'
+                  : 'Strategic site centered among Dusun I to IV settlements along Jl. Lintas Bono'}
+          </p>
         </div>
       )}
 

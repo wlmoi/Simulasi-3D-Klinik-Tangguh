@@ -7,7 +7,6 @@ import {
   OFFICIAL_PROJECT_TITLE,
   GROUP_LABEL,
   AUTHOR_CREDIT,
-  PORTFOLIO_DISPLAY,
   PORTFOLIO_URL,
   ANTIGRAVITY_URL,
 } from '@/data/translations';
@@ -197,30 +196,28 @@ export function HeaderNav() {
           </button>
         </div>
 
-        {/* Refined Personal Branding + Antigravity */}
+        {/* Refined Personal Branding + Antigravity (clean, no raw URL text) */}
         <div className="hidden xl:flex items-center gap-2 pl-2 border-l border-slate-800">
           <a
             href={PORTFOLIO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            title={`${AUTHOR_CREDIT} ${PORTFOLIO_DISPLAY}`}
-            className="flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+            title={AUTHOR_CREDIT}
+            className="flex items-center gap-1.5 hover:text-[#6d7bf0] transition-colors"
           >
             <WAMonogram className="w-6 h-6" />
-            <div className="leading-tight">
-              <div className="text-[10px] font-semibold text-slate-200">{AUTHOR_CREDIT}</div>
-              <div className="text-[9px] text-[#6d7bf0]">{PORTFOLIO_DISPLAY}</div>
-            </div>
+            <span className="text-[11px] font-semibold text-slate-200 hover:text-white">{AUTHOR_CREDIT}</span>
           </a>
           <a
             href={ANTIGRAVITY_URL}
             target="_blank"
             rel="noopener noreferrer"
             title="Built with Google Antigravity"
-            className="flex items-center gap-1 rounded bg-slate-900 border border-slate-700/80 hover:border-[#3d4ee8] px-1.5 py-1 text-[10px] text-slate-300 hover:text-white transition-colors"
+            className="flex items-center gap-1 rounded bg-slate-900 border border-slate-700/80 hover:border-[#3d4ee8] px-2 py-1 text-[10px] text-slate-200 hover:text-white transition-colors"
           >
             <span className="text-slate-400">with</span>
             <AntigravityLogo className="w-3.5 h-3.5" />
+            <span className="font-medium">Antigravity</span>
           </a>
         </div>
       </div>
