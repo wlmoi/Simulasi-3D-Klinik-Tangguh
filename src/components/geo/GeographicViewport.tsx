@@ -18,7 +18,7 @@ const RESIDENT_CLUSTERS = [
   {
     id: 'dusun-1',
     name: { id: 'Permukiman Dusun I', en: 'Dusun I Settlement' },
-    coords: [102.279, 0.176] as [number, number],
+    coords: [102.272, 0.178] as [number, number],
     note: {
       id: 'Permukiman warga sisi barat desa yang sangat terbantu dengan akses klinik dekat dan cepat',
       en: 'Western village households benefiting from rapid nearby primary care access',
@@ -27,7 +27,7 @@ const RESIDENT_CLUSTERS = [
   {
     id: 'dusun-2',
     name: { id: 'Permukiman Dusun II', en: 'Dusun II Settlement' },
-    coords: [102.297, 0.184] as [number, number],
+    coords: [102.298, 0.191] as [number, number],
     note: {
       id: 'Warga utara desa kini tidak perlu menempuh 37 km ke kecamatan untuk pemeriksaan dasar',
       en: 'Northern households no longer need a 37 km trip to the subdistrict center for primary care',
@@ -36,7 +36,7 @@ const RESIDENT_CLUSTERS = [
   {
     id: 'dusun-3',
     name: { id: 'Permukiman Dusun III (Lintas Bono)', en: 'Dusun III (Lintas Bono)' },
-    coords: [102.291, 0.167] as [number, number],
+    coords: [102.283, 0.156] as [number, number],
     note: {
       id: 'Pusat permukiman warga di sepanjang Jl. Lintas Bono tepat di sekitar lokasi strategis klinik',
       en: 'Core residential cluster along Jl. Lintas Bono surrounding the strategic clinic location',
@@ -45,7 +45,7 @@ const RESIDENT_CLUSTERS = [
   {
     id: 'dusun-4',
     name: { id: 'Permukiman Dusun IV', en: 'Dusun IV Settlement' },
-    coords: [102.309, 0.169] as [number, number],
+    coords: [102.316, 0.168] as [number, number],
     note: {
       id: 'Warga dusun timur dan keluarga pekerja sekitar menyambut baik ruang aman asap karhutla dekat rumah',
       en: 'Eastern hamlet families welcome nearby wildfire smoke safe room and respiratory care',
@@ -231,13 +231,16 @@ export function GeographicViewport() {
       map.on('load', () => {
         setMapReady(true);
 
-        // Candidate village anchor marker
+        // Candidate village anchor marker (clean pin with hover label!)
         const anchorEl = document.createElement('button');
         anchorEl.type = 'button';
-        anchorEl.className = 'group relative flex items-center justify-center cursor-pointer';
+        anchorEl.className = 'group relative flex items-center justify-center cursor-pointer z-20';
         anchorEl.innerHTML = `
-          <span class="absolute w-10 h-10 rounded-full bg-[#3d4ee8]/35 animate-ping"></span>
-          <span class="relative w-4 h-4 rounded-full bg-[#3d4ee8] border-2 border-white shadow-lg"></span>
+          <span class="absolute w-9 h-9 rounded-full bg-[#3d4ee8]/35 animate-ping"></span>
+          <span class="relative w-4 h-4 rounded-full bg-[#3d4ee8] border-2 border-white shadow-[0_0_14px_rgba(61,78,232,0.9)]"></span>
+          <span class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-[#3d4ee8] px-2.5 py-1 text-[11px] font-bold text-white shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150">
+            Lokasi Kandidat Klinik Pratama Tangguh
+          </span>
         `;
         anchorEl.onclick = () => {
           setSelectedObject({
@@ -273,15 +276,18 @@ export function GeographicViewport() {
           .addTo(map);
         markersRef.current.push(anchorMarker);
 
-        // Existing healthcare facility markers
+        // Existing healthcare facility markers (compact pins with hover-reveal labels — zero overlap!)
         HEALTHCARE_FACILITIES.forEach((fac) => {
           const el = document.createElement('button');
           el.type = 'button';
-          el.className =
-            'px-2.5 py-1 rounded-md bg-[#0B1724]/95 border border-amber-400/70 text-[11px] font-semibold text-slate-100 shadow-lg hover:border-[#3d4ee8] transition-colors flex items-center gap-1.5 cursor-pointer';
-          el.innerHTML = `<span class="w-2 h-2 rounded-full ${
-            fac.coordinateVerified ? 'bg-[#3d4ee8]' : 'bg-amber-400'
-          }"></span><span>${fac.name}</span>`;
+          el.className = 'group relative flex items-center justify-center cursor-pointer z-10 hover:z-30';
+          const pinColor = fac.coordinateVerified ? 'bg-[#3d4ee8] border-white' : 'bg-amber-400 border-slate-900';
+          el.innerHTML = `
+            <span class="relative w-3.5 h-3.5 rounded-full ${pinColor} border-2 shadow-lg transition-transform group-hover:scale-125"></span>
+            <span class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-amber-400/80 px-2.5 py-1 text-[11px] font-semibold text-slate-100 shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150">
+              ${fac.name}
+            </span>
+          `;
           el.onclick = () => {
             setSelectedObject({
               kind: 'facility',
@@ -299,19 +305,24 @@ export function GeographicViewport() {
             });
           };
 
-          const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+          const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
             .setLngLat(fac.coordinates)
             .addTo(map);
           markersRef.current.push(marker);
         });
 
-        // Nearby Resident Settlement Clusters around Desa Pangkalan Panduk
+        // Nearby Resident Settlement Clusters around Desa Pangkalan Panduk (clean glowing pins + hover labels!)
         RESIDENT_CLUSTERS.forEach((cluster) => {
           const el = document.createElement('button');
           el.type = 'button';
-          el.className =
-            'group flex items-center gap-1.5 rounded-full bg-[#0B1724]/92 border border-sky-400/80 px-2.5 py-1 text-[10px] font-semibold text-sky-100 shadow-[0_0_14px_rgba(56,189,248,0.4)] hover:border-white transition-all cursor-pointer';
-          el.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span><span>${cluster.name.id}</span>`;
+          el.className = 'group relative flex items-center justify-center cursor-pointer z-10 hover:z-30';
+          el.innerHTML = `
+            <span class="absolute w-6 h-6 rounded-full bg-sky-400/25 animate-pulse"></span>
+            <span class="relative w-3 h-3 rounded-full bg-sky-400 border-2 border-white shadow-[0_0_10px_rgba(56,189,248,0.85)] transition-transform group-hover:scale-125"></span>
+            <span class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-sky-400/80 px-2.5 py-1 text-[10.5px] font-semibold text-sky-100 shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150">
+              ${cluster.name.id}
+            </span>
+          `;
           el.onclick = () => {
             setSelectedObject({
               kind: 'facility',
@@ -413,17 +424,22 @@ export function GeographicViewport() {
         activeGeoLayers.candidate ? 'visible' : 'none'
       );
     }
+    // Hide ALL map markers while intro overlay is open so nothing bleeds behind the hero text!
+    // Candidate anchor marker (index 0)
+    if (markersRef.current[0]) {
+      markersRef.current[0].getElement().style.display = hasStarted ? 'flex' : 'none';
+    }
     // Facility markers (index 1..n)
     markersRef.current.slice(1).forEach((m) => {
       const el = m.getElement();
-      el.style.display = activeGeoLayers.facilities ? 'flex' : 'none';
+      el.style.display = hasStarted && activeGeoLayers.facilities ? 'flex' : 'none';
     });
-    // Resident settlement cluster markers (visible when zoomed to Desa Pangkalan Panduk or Kerumutan)
-    const showResidents = activeGeoStopId === 'pangkalan-panduk' || activeGeoStopId === 'kerumutan';
+    // Resident settlement cluster pins (ONLY visible when zoomed into Desa Pangkalan Panduk!)
+    const showResidents = hasStarted && activeGeoStopId === 'pangkalan-panduk';
     residentMarkersRef.current.forEach((m) => {
       m.getElement().style.display = showResidents ? 'flex' : 'none';
     });
-  }, [activeGeoLayers, mapReady, activeGeoStopId]);
+  }, [activeGeoLayers, mapReady, activeGeoStopId, hasStarted]);
 
   return (
     <div className="relative w-full h-full bg-[#091522] overflow-hidden">
