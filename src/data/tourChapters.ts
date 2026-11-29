@@ -13,16 +13,16 @@ export const TOUR_CHAPTERS: TourChapter[] = [
     title: { id: 'Di Mana Klinik Dibutuhkan', en: 'Where the Clinic Is Needed' },
     headline: { id: 'Pangkalan Panduk, Riau', en: 'Pangkalan Panduk, Riau' },
     subtitle: {
-      id: 'Saat kabut asap datang, akses layanan kesehatan pertama menentukan keselamatan warga.',
-      en: 'When seasonal wildfire smoke arrives, timely primary healthcare protects vulnerable families.',
+      id: 'Sekitar 3.400 jiwa penduduk desa (dari sekitar 26.000 jiwa di Kecamatan Kerumutan) membutuhkan layanan primer dekat rumah.',
+      en: 'Roughly 3,400 village residents (within about 26,000 across Kerumutan Subdistrict) need reliable primary care close to home.',
     },
     narration: {
-      id: 'Di tengah bentang gambut Provinsi Riau, tepatnya di Desa Pangkalan Panduk, Kabupaten Pelalawan, warga hidup berdampingan dengan risiko kebakaran hutan dan lahan setiap musim kemarau. Kisah perencanaan klinik ini dimulai dari pertanyaan sederhana: bagaimana warga bisa memperoleh layanan kesehatan yang cepat, bersih, dan andal sebelum keadaan darurat terjadi.',
-      en: 'Deep within the peatland landscape of Riau Province, families in Pangkalan Panduk Village face seasonal wildfire haze every dry season. This planning story begins with one essential question: how can residents access clean, reliable primary healthcare close to home before emergencies escalate.',
+      id: 'Di tengah bentang gambut Provinsi Riau, tepatnya di Desa Pangkalan Panduk, Kabupaten Pelalawan, sekitar 3.400 jiwa penduduk desa dari total sekitar 26.000 jiwa di Kecamatan Kerumutan hidup berdampingan dengan risiko asap karhutla setiap musim kemarau. Kehadiran Klinik Pratama Tangguh di tengah permukiman Dusun I hingga IV menjadi langkah strategis agar warga segera mendapat layanan medis cepat, bersih, dan andal.',
+      en: 'Deep within the peatland landscape of Riau Province, roughly 3,400 residents in Pangkalan Panduk Village out of about 26,000 across Kerumutan Subdistrict face seasonal wildfire haze every dry season. Placing a resilient primary clinic at the center of Dusun I to IV brings clean, fast, and reliable healthcare right beside local families.',
     },
-    metricValue: '75,72 km²',
-    metricLabel: { id: 'Luas wilayah desa terdata', en: 'Recorded village area' },
-    assumptionBadge: { id: 'Data publik Dinkes Pelalawan', en: 'Pelalawan Health Office public data' },
+    metricValue: '±3.400 jiwa',
+    metricLabel: { id: 'Perkiraan penduduk desa (luas 75,72 km²)', en: 'Estimated village population (75.72 sq km)' },
+    assumptionBadge: { id: 'Estimasi demografi BPS Kerumutan 2024', en: 'BPS Kerumutan 2024 demographic estimate' },
   },
   {
     index: 1,

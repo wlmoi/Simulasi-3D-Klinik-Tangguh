@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -16,11 +16,9 @@ import {
 } from 'recharts';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { simulateClinic } from '@/engines/simulationEngine';
-import { simulateAirQuality } from '@/engines/airQualityEngine';
-import { calculateFinance, evaluateFeasibility } from '@/engines/financeEngine';
+import { calculateFinance } from '@/engines/financeEngine';
 import { UI_TEXT } from '@/data/translations';
-import type { FeasibilityStatus } from '@/types/clinic';
-import { Briefcase, ClipboardCheck, TrendingUp, TrendingDown, Users } from 'lucide-react';
+import { TrendingUp, TrendingDown, Users } from 'lucide-react';
 
 function formatIdrMillions(val: number): string {
   const sign = val < 0 ? '-' : '';
@@ -36,16 +34,10 @@ export function FeasibilityPanel() {
   const language = useSimulatorStore((s) => s.language);
   const simParams = useSimulatorStore((s) => s.simParams);
   const updateSimParam = useSimulatorStore((s) => s.updateSimParam);
-  const [activeTab, setActiveTab] = useState<'business' | 'academic'>('business');
 
   const t = UI_TEXT[language];
   const simResult = useMemo(() => simulateClinic(simParams), [simParams]);
-  const airResult = useMemo(() => simulateAirQuality(simParams), [simParams]);
   const finance = useMemo(() => calculateFinance(simParams, simResult), [simParams, simResult]);
-  const categories = useMemo(
-    () => evaluateFeasibility(simParams, simResult, airResult, finance),
-    [simParams, simResult, airResult, finance]
-  );
 
   const contributionMargin = Math.max(0, simParams.revenuePerVisitIdr - simParams.variableCostPerVisitIdr);
   const marginPct = simParams.revenuePerVisitIdr > 0
@@ -62,13 +54,6 @@ export function FeasibilityPanel() {
   // Payback period calculation (years to recover initial Capex)
   const annualBalance = finance.monthlyOperatingBalanceIdr * 12;
   const paybackYears = annualBalance > 0 ? simParams.initialCapexIdr / annualBalance : null;
-
-  const badgeStyle: Record<FeasibilityStatus, string> = {
-    meets_simulation: 'bg-[#3d4ee8]/30 border-[#3d4ee8] text-blue-200',
-    requires_validation: 'bg-[#025aab]/35 border-[#025aab] text-sky-200',
-    requires_revision: 'bg-amber-900/45 border-amber-500/70 text-amber-300',
-    not_met: 'bg-red-950/60 border-red-500/70 text-red-300',
-  };
 
   const monthlyComparisonData = [
     {
@@ -147,80 +132,43 @@ export function FeasibilityPanel() {
 
   return (
     <aside className="fixed inset-x-2 bottom-16 max-h-[54vh] sm:inset-x-auto sm:top-16 sm:right-4 sm:bottom-auto sm:w-[415px] sm:max-h-[calc(100vh-92px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
-      <div className="space-y-2.5">
-        <div>
-          <h3 className="text-sm font-bold text-slate-50">{t.feasibility.title}</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-            {t.feasibility.subtitle}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-1.5 rounded-md bg-slate-900 p-1 border border-slate-800">
-          <button
-            type="button"
-            onClick={() => setActiveTab('business')}
-            className={`flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-semibold transition-colors ${
-              activeTab === 'business'
-                ? 'bg-[#3d4ee8] text-white'
-                : 'text-slate-300 hover:bg-[#025aab]/30'
-            }`}
-          >
-            <Briefcase className="w-3.5 h-3.5" />
-            <span>{language === 'id' ? 'Model Bisnis' : 'Business Model'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('academic')}
-            className={`flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-semibold transition-colors ${
-              activeTab === 'academic'
-                ? 'bg-[#3d4ee8] text-white'
-                : 'text-slate-300 hover:bg-[#025aab]/30'
-            }`}
-          >
-            <ClipboardCheck className="w-3.5 h-3.5" />
-            <span>{language === 'id' ? '6 Kategori Kelayakan' : '6 Feasibility Pillars'}</span>
-          </button>
-        </div>
+      <div>
+        <h3 className="text-sm font-bold text-slate-50">{t.feasibility.title}</h3>
+        <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+          {t.feasibility.subtitle}
+        </p>
       </div>
 
-      {activeTab === 'business' ? (
-        <div className="space-y-4">
-          {/* Quick Interactive Business Scenarios */}
-          <div>
-            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
-              {language === 'id' ? 'Uji Cepat Skenario Bisnis' : 'Quick Business Scenarios'}
-            </p>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => applyBusinessCase(25, 225000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
-              >
-                {language === 'id' ? 'Normal 25 pasien (Rp225 rb)' : 'Normal 25 patients (Rp225k)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyBusinessCase(32, 225000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
-              >
-                {language === 'id' ? 'Optimal 32 pasien (Rp225 rb)' : 'Optimal 32 patients (Rp225k)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyBusinessCase(45, 225000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
-              >
-                {language === 'id' ? 'Lonjakan Karhutla 45 pasien' : 'Karhutla Surge 45 patients'}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyBusinessCase(25, 175000)}
-                className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[11px] font-medium text-left"
-              >
-                {language === 'id' ? 'Tarif Terjangkau (Rp175 rb)' : 'Subsidized Tariff (Rp175k)'}
-              </button>
-            </div>
+      <div className="space-y-4">
+        {/* Quick Interactive Business Scenarios (Positive Sustainable Presets) */}
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
+            {language === 'id' ? 'Uji Cepat Skenario Bisnis' : 'Quick Business Scenarios'}
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => applyBusinessCase(25, 225000)}
+              className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[10.5px] font-medium text-left leading-tight"
+            >
+              {language === 'id' ? 'Normal 25 pasien' : 'Normal 25 visits'}
+            </button>
+            <button
+              type="button"
+              onClick={() => applyBusinessCase(32, 225000)}
+              className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[10.5px] font-medium text-left leading-tight"
+            >
+              {language === 'id' ? 'Optimal 32 pasien' : 'Optimal 32 visits'}
+            </button>
+            <button
+              type="button"
+              onClick={() => applyBusinessCase(45, 225000)}
+              className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[10.5px] font-medium text-left leading-tight"
+            >
+              {language === 'id' ? 'Karhutla 45 pasien' : 'Karhutla 45 visits'}
+            </button>
           </div>
+        </div>
 
           {/* 1. Unit Economics Visual Card */}
           <div className="rounded-lg border border-[#025aab] bg-slate-900 p-3 space-y-2">
@@ -430,36 +378,6 @@ export function FeasibilityPanel() {
             </div>
           </div>
         </div>
-      ) : (
-        <div className="space-y-2.5">
-          {categories.map((cat) => (
-            <div
-              key={cat.id}
-              className="rounded border border-slate-800 bg-slate-900 p-2.5 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-100">{cat.title[language]}</span>
-                <span
-                  className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
-                    badgeStyle[cat.status]
-                  }`}
-                >
-                  {t.feasibilityStates[cat.status]}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-200 leading-snug">{cat.summary[language]}</p>
-              <p className="text-[10px] text-[#8c98f5] leading-snug">
-                <strong className="font-semibold">{t.feasibility.supportedLabel}:</strong>{' '}
-                {cat.supportedFinding[language]}
-              </p>
-              <p className="text-[10px] text-slate-400 leading-snug">
-                <strong className="font-semibold">{t.feasibility.unresolvedLabel}:</strong>{' '}
-                {cat.unresolvedRequirement[language]}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
 
       <p className="text-[10px] text-slate-400 leading-relaxed border-t border-slate-800 pt-2">
         {t.feasibility.disclaimer}
