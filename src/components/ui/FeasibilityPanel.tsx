@@ -17,6 +17,7 @@ export function FeasibilityPanel() {
   const update = useSimulatorStore((s) => s.updateSimParam);
   const preset = useSimulatorStore((s) => s.applyScenarioPreset);
   const [tab, setTab] = useState<'cost' | 'space' | 'bpjs'>('cost');
+  const [projection, setProjection] = useState<'active' | 'independent' | 'seasonal'>('active');
   const l = (id: string, en: string) => language === 'id' ? id : en;
   const locale = l('id-ID', 'en-GB');
   const money = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
@@ -33,7 +34,7 @@ export function FeasibilityPanel() {
     ? Math.ceil((fin.monthlyFixedCostIdr+params.initialCapexIdr/60) /
       (params.revenuePerVisitIdr-params.variableCostPerVisitIdr)) : null;
   const graph = Array.from({ length: 6 }, (_,year) => ({
-    year: (language === 'id' ? 'T' : 'Y') + year,
+    year,
     active: (year === 0 ? -params.initialCapexIdr : fin.projections[year-1].cumulativeCashIdr) / 1e6,
     independent: (year*12*independent.steady.monthlyOperatingBalanceIdr-INDEPENDENT_CASE.initialCapexIdr) / 1e6,
     seasonal: (year*12*independent.averageMonthlyCash-INDEPENDENT_CASE.initialCapexIdr) / 1e6,
@@ -114,23 +115,39 @@ export function FeasibilityPanel() {
           <div className="grid grid-cols-2 gap-2 text-xs">{inputDef.map(([key,label,step]) => <label key={key} className="min-w-0"><span className="block text-slate-300">{label}</span><input type="number" min={key === 'operatingDaysPerMonth' ? 1 : 0} max={key === 'operatingDaysPerMonth' ? 31 : undefined} step={step} value={params[key]} onChange={(e) => { const n = Number(e.target.value) || 0; update(key, key === 'operatingDaysPerMonth' ? Math.min(31, Math.max(1, Math.floor(n))) : Math.max(0,n)); }} className="mt-1 min-h-10 w-full rounded border border-slate-700 bg-slate-950 px-2" /></label>)}</div>
           <p className="mt-3 text-xs">{l('Balik modal skenario aktif:', 'Active scenario payback:')} {paybackText(months)}.</p>
           <p className="mt-1 text-xs text-slate-300">{l('Kas kumulatif aktif pada tahun ke-5:', 'Active cumulative cash in year 5:')} {compact(graph[5].active*1e6)}.</p>
-          <div className="mt-3 h-40 w-full" aria-label={l('Kas kumulatif lima tahun', 'Five-year cumulative cash')}>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-bold">{l('Kas kumulatif (Rp juta)', 'Cumulative cash (IDR millions)')}</h4>
+            <select
+              aria-label={l('Skenario grafik', 'Chart scenario')}
+              value={projection}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === 'active' || value === 'independent' || value === 'seasonal') setProjection(value);
+              }}
+              className="max-w-full rounded border border-slate-700 bg-slate-950 p-2 text-xs text-slate-100"
+            >
+              <option value="active">{l('Skenario aktif', 'Active scenario')}</option>
+              <option value="independent">{l('Mandiri reguler', 'Independent regular')}</option>
+              <option value="seasonal">{l('Mandiri saat karhutla', 'Independent with haze')}</option>
+            </select>
+          </div>
+          <div className="mt-2 h-36 w-full" aria-label={l('Kas kumulatif lima tahun', 'Five-year cumulative cash')}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={graph} margin={{top:6,right:10,bottom:3,left:2}}>
-                <CartesianGrid stroke="#1e293b" /><XAxis dataKey="year" fontSize={10} /><YAxis fontSize={10} width={45} />
-                <ReferenceLine y={0} stroke="#cbd5e1" /><Tooltip contentStyle={{ background: '#0B1724' }} />
-                <Line type="linear" dataKey="active" name={l('Aktif','Active')} stroke="#a5b4fc" strokeWidth={2} dot={false} />
-                <Line type="linear" dataKey="independent" name={l('Mandiri reguler','Independent regular')} stroke="#6ee7b7" strokeWidth={2} dot={false} />
-                <Line type="linear" dataKey="seasonal" name={l('Mandiri dan 3 bulan karhutla','Independent with three haze months')} stroke="#fbbf24" strokeDasharray="5 3" strokeWidth={2} dot={false} />
+                <CartesianGrid stroke="#1e293b" vertical={false} />
+                <XAxis dataKey="year" fontSize={10} tickFormatter={(year) => l('Th ', 'Yr ') + year} />
+                <YAxis fontSize={10} width={45} />
+                <ReferenceLine y={0} stroke="#cbd5e1" />
+                <Tooltip
+                  labelFormatter={(year) => l('Tahun ', 'Year ') + year}
+                  formatter={(value) => [compact(Number(value)*1e6), l('Kas', 'Cash')]}
+                  contentStyle={{ background: '#0B1724', borderColor: '#334155' }}
+                />
+                <Line type="linear" dataKey={projection} stroke="#6ee7b7" strokeWidth={2} dot={false} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            <span className="text-indigo-200">{l('Aktif', 'Active')}</span>
-            <span className="text-emerald-200">{l('Mandiri reguler', 'Independent regular')}</span>
-            <span className="text-amber-200">{l('Mandiri dengan karhutla', 'Independent with haze')}</span>
-          </div>
-          <p className="mt-1 text-xs text-slate-400">{l('Sumbu vertikal dalam Rp juta. Garis nol menandai balik modal.', 'Vertical axis in IDR millions. Crossing zero marks payback.')}</p>
+          <p className="mt-1 text-xs text-slate-400">{l('Balik modal saat kas menyentuh nol.', 'Payback occurs when cash reaches zero.')}</p>
         </details>
       </>}
       {tab === 'space' && <>
