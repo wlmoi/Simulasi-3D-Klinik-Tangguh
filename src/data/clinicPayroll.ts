@@ -8,6 +8,7 @@ export function buildClinicPayroll(params: Pick<SimulationParams, 'doctors' | 'n
   const roles = [
     { id: 'doctor', label: { id: 'Dokter', en: 'Doctor' }, count: params.doctors, wage: 10_000_000 },
     { id: 'nurse', label: { id: 'Perawat', en: 'Nurse' }, count: params.nurses, wage: 6_000_000 },
+    { id: 'pharmacist', label: { id: 'Apoteker', en: 'Pharmacist' }, count: 1, wage: 6_000_000 },
     { id: 'maintenance', label: { id: 'Teknisi CE', en: 'Clinical engineer' }, count: 1, wage: 6_000_000 },
     { id: 'admin', label: { id: 'Administrasi', en: 'Administration' }, count: 1, wage: PAYROLL_FLOOR_IDR },
     { id: 'security', label: { id: 'Satpam dan penyambut', en: 'Security and greeting' }, count: 1, wage: PAYROLL_FLOOR_IDR },

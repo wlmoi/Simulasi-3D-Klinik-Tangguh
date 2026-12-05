@@ -26,7 +26,7 @@ export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
   airExchangeAch: 0.5,
   nominalCadrAch: 3.0,
   operatingDaysPerMonth: 20,
-  revenuePerVisitIdr: 270000,
+  revenuePerVisitIdr: 320000,
   variableCostPerVisitIdr: 110000,
   fixedNonPayrollCostIdr: 10000000,
   initialCapexIdr: 680000000,

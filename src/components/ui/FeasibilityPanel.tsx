@@ -40,7 +40,7 @@ export function FeasibilityPanel() {
     seasonal: (year*12*independent.averageMonthlyCash-INDEPENDENT_CASE.initialCapexIdr) / 1e6,
   }));
   const inputDef = [
-    ['revenuePerVisitIdr', l('Penerimaan per kunjungan', 'Revenue per visit'), 10000],
+    ['revenuePerVisitIdr', l('Asumsi penerimaan per kunjungan', 'Assumed revenue per visit'), 10000],
     ['variableCostPerVisitIdr', l('Biaya variabel per kunjungan', 'Variable cost per visit'), 5000],
     ['fixedNonPayrollCostIdr', l('Biaya tetap selain gaji', 'Fixed cost excluding pay'), 500000],
     ['operatingDaysPerMonth', l('Hari buka per bulan', 'Open days per month'), 1],
