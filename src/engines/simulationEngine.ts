@@ -7,7 +7,7 @@ import type {
 } from '@/types/clinic';
 import { CLINIC_ROOMS, getRoomById, getRoomCenter } from '@/data/clinicLayout';
 import { planClinicWalk } from './clinicWalkRoutes';
-import { seatForPatient, type WaitSeat } from '@/data/waitingSeats';
+import { INDOOR_SEATS, INDOOR_STANDING, SHELTERED_COMPANIONS, seatForPatient, type WaitSeat } from '@/data/waitingSeats';
 
 export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
   arrivals: 25,
@@ -306,6 +306,8 @@ export interface PatientVisualSnapshot {
   encounter?: VisualEncounter;
   queueSlot?: number;
   seat?: WaitSeat;
+  waitingTarget?: { x: number; z: number; seat?: WaitSeat };
+  waitingBeyondVisualCapacity?: boolean;
 }
 
 /**
@@ -362,8 +364,8 @@ function getUnobstructedRoomSpot(
   if (state === 'waiting') {
     const seat = seatForPatient(waitSlot);
     if (seat) return [seat.x,seat.z];
-    // Keep overflow clear of the door and do not reuse occupied cushions.
-    return [4.95 + (waitSlot % 6) * .5, 3.12 + (Math.floor(waitSlot / 6) % 2) * .42];
+    // Overflow is counted, never wrapped onto occupied marks.
+    return INDOOR_STANDING[waitSlot - INDOOR_SEATS.length] ?? [5.28, 3.22];
   }
   if (roomId in CARE_PATIENT_STATIONS) return [...CARE_PATIENT_STATIONS[roomId as CareRoom]];
   const room = getRoomById(roomId);
@@ -375,13 +377,62 @@ function getUnobstructedRoomSpot(
  * Returns deterministic, corner-smoothed walkable positions for all active patients at simulation time t (minutes).
  * Strictly follows door thresholds and central corridor spine (z = 5.0), including realistic visits to Accessible Toilet (wc).
  */
+type QueueEvent = { time: number; id: number; entering: boolean };
+const queueEventCache = new WeakMap<SimulationResult, QueueEvent[]>();
+function getWaitingSlots(result: SimulationResult, timeMin: number, firstSeat: number) {
+  let events = queueEventCache.get(result);
+  if (!events) {
+    events = result.patients.flatMap(p => {
+      const intervals: { start: number; end: number }[] = [];
+      for (const step of p.steps) {
+        if (step.state !== 'waiting' || step.endMin <= step.startMin) continue;
+        const previous = intervals.at(-1);
+        if (previous && previous.end === step.startMin) previous.end = step.endMin;
+        else intervals.push({ start: step.startMin, end: step.endMin });
+      }
+      return intervals.flatMap(({ start, end }) => [
+        { time: start, id: p.id, entering: true },
+        { time: end, id: p.id, entering: false },
+      ]);
+    }).sort((a, b) => a.time - b.time || Number(a.entering) - Number(b.entering) || a.id - b.id);
+    queueEventCache.set(result, events);
+  }
+  // Set insertion order preserves FIFO. Keep existing seats and standing
+  // marks until their owner leaves or moves from standing into a freed seat.
+  const queue = new Set<number>();
+  const slots = new Map<number, number>();
+  const limit = INDOOR_SEATS.length + INDOOR_STANDING.length;
+  for (let n = 0; n < events.length && events[n].time <= timeMin;) {
+    const eventTime = events[n].time;
+    while (n < events.length && events[n].time === eventTime) {
+      const e = events[n++];
+      if (e.entering) queue.add(e.id);
+      else { queue.delete(e.id); slots.delete(e.id); }
+    }
+    const assigned = new Set(slots.values());
+    for (const id of queue) {
+      const old = slots.get(id);
+      if (old !== undefined && old < INDOOR_SEATS.length) continue;
+      for (let slot = firstSeat; slot < (old === undefined ? limit : INDOOR_SEATS.length); slot++) {
+        if (assigned.has(slot)) continue;
+        if (old !== undefined) assigned.delete(old);
+        slots.set(id, slot);
+        assigned.add(slot);
+        break;
+      }
+    }
+  }
+  return slots;
+}
+
 export function getPatientPositionsAtTime(
   result: SimulationResult,
   timeMin: number,
   shelterVisitors = false
 ): PatientVisualSnapshot[] {
   const snapshots: PatientVisualSnapshot[] = [];
-  let waitSlot = 0;
+  const firstSeat = shelterVisitors ? SHELTERED_COMPANIONS : 0;
+  const waitSlots = getWaitingSlots(result, Math.min(timeMin, result.horizonMin - 1e-5), firstSeat);
 
   for (const p of result.patients) {
     if (timeMin < p.arrivalMin) continue;
@@ -393,8 +444,9 @@ export function getPatientPositionsAtTime(
     const step = stepIdx >= 0 ? p.steps[stepIdx] : lastStep;
     const prevStep = stepIdx > 0 ? p.steps[stepIdx - 1] : null;
 
-    const assignedWaitSlot = step.state === 'waiting' ? waitSlot++ + (shelterVisitors ? 4 : 0) : 0;
-    const seat = step.state === 'waiting' ? seatForPatient(assignedWaitSlot) : undefined;
+    const waitingSlot = step.state === 'waiting' ? waitSlots.get(p.id) : undefined;
+    const assignedWaitSlot = waitingSlot ?? INDOOR_SEATS.length + INDOOR_STANDING.length;
+    const seat = waitingSlot !== undefined ? seatForPatient(waitingSlot) : undefined;
     const targetPt = getUnobstructedRoomSpot(
       step.roomId,
       step.state,
@@ -412,7 +464,7 @@ export function getPatientPositionsAtTime(
     const stepDur = Math.max(0.5, step.endMin - step.startMin);
     const elapsed = timeMin - step.startMin;
 
-    if (wantsToiletVisit && step.state === 'waiting' && stepDur >= 3.2) {
+    if (wantsToiletVisit && !shelterVisitors && waitingSlot !== undefined && step.state === 'waiting' && stepDur >= 3.2) {
       // Detour during the middle of waiting: leave wait -> corridor -> wc [9.5, 4.0] -> toilet -> wash hands -> return to wait
       const wcStart = 1.0;
       const wcEnd = Math.min(stepDur - 0.6, wcStart + 4.4);
@@ -508,7 +560,10 @@ export function getPatientPositionsAtTime(
         effectiveRoomId in CARE_PATIENT_STATIONS
         ? { room: effectiveRoomId as CareRoom, resource: step.resourceIndex, x: targetPt[0], z: targetPt[1] }
         : undefined,
-      queueSlot: step.state === 'waiting' && !usingToilet ? assignedWaitSlot : undefined,
+      queueSlot: step.state === 'waiting' && !usingToilet ? waitingSlot : undefined,
+      waitingTarget: step.state === 'waiting' && !usingToilet && waitingSlot !== undefined
+        ? { x: targetPt[0], z: targetPt[1], seat } : undefined,
+      waitingBeyondVisualCapacity: step.state === 'waiting' && waitingSlot === undefined,
       seat: seat && !usingToilet && Math.hypot(x-seat.x,z-seat.z)<.04 ? seat : undefined,
     });
   }

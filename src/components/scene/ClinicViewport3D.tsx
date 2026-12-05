@@ -903,9 +903,52 @@ export function ClinicViewport3D() {
     addStyledBox(furnGroup, 1.55, 0.5, 0.14, 4.35, yFloor + 0.54, 2.12, '#3d4ee8', { roughness: 0.7 });
 
     // 2. ACCESSIBLE TOILET DIRECTLY OFF MAIN CORRIDOR (x: 8.5..10.5, z: 0..4)
-    addStyledBox(furnGroup, 0.46, 0.42, 0.62, 9.5, yFloor + 0.21, 0.85, '#F8FAFC', { roughness: 0.2 });
-    addStyledBox(furnGroup, 0.46, 0.45, 0.2, 9.5, yFloor + 0.64, 0.64, '#F8FAFC', { roughness: 0.2 });
-    addStyledBox(furnGroup, 0.04, 0.04, 0.9, 10.34, yFloor + 0.75, 0.95, '#CBD5E1', { metalness: 0.85 });
+    // A flush tile finish and wall-mounted fittings keep the original clear floor and door sweep.
+    const wcFloor = new THREE.Group();
+    furnGroup.add(wcFloor);
+    addStyledBox(wcFloor, 1.84, 0.004, 3.72, 9.5, yFloor + 0.004, 1.94, '#CBD5DB', { castShadow: false });
+    for (let col = 0; col < 4; col++) {
+      for (let row = 0; row < 8; row++) {
+        addStyledBox(wcFloor, 0.448, 0.004, 0.454, 8.81 + col * 0.46, yFloor + 0.006, 0.314 + row * 0.464,
+          (col + row) % 2 === 0 ? '#DBEEED' : '#F1F6F5', { roughness: 0.83, castShadow: false });
+      }
+    }
+    addStyledBox(wcFloor, 0.13, 0.004, 0.13, 10.25, yFloor + 0.01, 1.76, '#94A3B8', { metalness: 0.75, castShadow: false });
+    [-0.036, 0, 0.036].forEach((dx) =>
+      addStyledBox(wcFloor, 0.009, 0.003, 0.085, 10.25 + dx, yFloor + 0.013, 1.76, '#475569', { castShadow: false }));
+
+    // Rounded ceramic bowl and visible seat are recognizable even from the cutaway camera.
+    const wcCeramic = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.25 });
+    const wcBowl = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number, z: number) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(9.5, yFloor + y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      furnGroup.add(mesh);
+      return mesh;
+    };
+    wcBowl(new THREE.CylinderGeometry(0.13, 0.17, 0.23, 18), wcCeramic, 0.115, 0.82).scale.z = 1.22;
+    wcBowl(new THREE.CylinderGeometry(0.218, 0.147, 0.19, 22), wcCeramic, 0.318, 0.86).scale.z = 1.27;
+    const wcSeat = wcBowl(new THREE.TorusGeometry(0.181, 0.029, 8, 28), wcCeramic, 0.423, 0.86);
+    wcSeat.rotation.x = -Math.PI / 2;
+    wcSeat.scale.y = 1.26;
+    const wcWater = new THREE.MeshStandardMaterial({ color: '#5A9FA9', roughness: 0.28 });
+    wcBowl(new THREE.CylinderGeometry(0.148, 0.148, 0.012, 22), wcWater, 0.418, 0.86).scale.z = 1.23;
+    addStyledBox(furnGroup, 0.43, 0.41, 0.19, 9.5, yFloor + 0.642, 0.63, '#F8FAFC', { roughness: 0.24 });
+    addStyledBox(furnGroup, 0.45, 0.036, 0.21, 9.5, yFloor + 0.853, 0.63, '#F8FAFC', { roughness: 0.26 });
+    addStyledBox(furnGroup, 0.09, 0.012, 0.051, 9.5, yFloor + 0.876, 0.63, '#9DB3BF', { roughness: 0.27, metalness: 0.68 });
+
+    // Stainless handrail with wall returns, mirror and soap dispenser stay at the perimeter.
+    addStyledBox(furnGroup, 0.045, 0.045, 0.78, 10.33, yFloor + 0.78, 0.96, '#CBD5E1', { metalness: 0.72 });
+    [0.59, 1.33].forEach((z) => {
+      addStyledBox(furnGroup, 0.104, 0.042, 0.044, 10.376, yFloor + 0.78, z, '#CBD5E1', { metalness: 0.72 });
+      addStyledBox(furnGroup, 0.02, 0.09, 0.085, 10.423, yFloor + 0.78, z, '#94A3B8', { metalness: 0.68 });
+    });
+    addStyledBox(furnGroup, 0.022, 0.96, 1.17, 8.588, yFloor + 1.24, 2.15, '#2A777B', { roughness: 0.48 });
+    addStyledBox(furnGroup, 0.034, 0.59, 0.55, 8.61, yFloor + 1.46, 2.15, '#244A59', { roughness: 0.43 });
+    addStyledBox(furnGroup, 0.012, 0.536, 0.50, 8.631, yFloor + 1.46, 2.15, '#D1E8F3', { roughness: 0.19, metalness: 0.24 });
+    addStyledBox(furnGroup, 0.085, 0.22, 0.13, 8.635, yFloor + 1.25, 2.55, '#F1F5F9', { roughness: 0.4 });
+    addStyledBox(furnGroup, 0.015, 0.065, 0.041, 8.682, yFloor + 1.222, 2.55, '#156D72');
     const wcSink = buildClinicalSink();
     wcSink.position.set(8.98, yFloor, 2.15);
     wcSink.rotation.y = Math.PI / 2;
@@ -2147,7 +2190,7 @@ export function ClinicViewport3D() {
     const refs = sceneRefs.current;
     if (!refs) return;
 
-    const pts = getPatientPositionsAtTime(simResult, simTimeMin, wildfireVisible);
+    const pts = getPatientPositionsAtTime(simResult, simTimeMin, wildfireVisible).filter(p => !p.waitingBeyondVisualCapacity);
     const previous = refs.patientsGroup.userData.visualTime as number | undefined;
     refs.patientsGroup.userData.visualTime = simTimeMin;
     const continuous = previous !== undefined && simTimeMin >= previous && simTimeMin-previous < 5;
@@ -2181,15 +2224,11 @@ export function ClinicViewport3D() {
     pts.forEach((pt) => {
       const existing = refs.patientMeshMap.get(pt.patientId);
       const isToilet = Boolean(pt.usingToilet);
-      // Keep the visual queue inside during haze, even for a transition arriving from outdoors.
-      // Do not alter simulation timings or the walkable paths of patients already indoors.
-      const needsIndoorWaiting = wildfireVisible && pt.isWaiting &&
-        (pt.x < 0.15 || pt.x > 15.85 || pt.z < 0.15 || pt.z > 9.85);
-      const fallbackSlot = pt.queueSlot ?? 0;
-      const targetX = pt.encounter?.x ?? (needsIndoorWaiting ? 0.78 + (fallbackSlot % 3) * 0.73 : pt.x);
-      const targetZ = pt.encounter?.z ?? (needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z);
+      // Route to the assigned chair or standing mark instead of chasing the interpolated schedule.
+      const targetX = pt.encounter?.x ?? pt.waitingTarget?.x ?? pt.x;
+      const targetZ = pt.encounter?.z ?? pt.waitingTarget?.z ?? pt.z;
       const seat = pt.encounter?.room === 'triage' ? ENCOUNTER_SEATS.triage :
-        pt.encounter?.room === 'consult1' ? ENCOUNTER_SEATS.consult1 : needsIndoorWaiting ? undefined : pt.seat;
+        pt.encounter?.room === 'consult1' ? ENCOUNTER_SEATS.consult1 : pt.waitingTarget?.seat;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet && existing.mesh.userData.labelLanguage === language) {
         existing.mesh.userData.seat = seat;
         existing.encounter = pt.encounter;
@@ -2282,9 +2321,10 @@ export function ClinicViewport3D() {
   }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, language, viewingMode === 'floorplan']);
 
   const activePatientsNow = useMemo(
-    () => getPatientPositionsAtTime(simResult, simTimeMin),
-    [simResult, simTimeMin]
+    () => getPatientPositionsAtTime(simResult, simTimeMin, wildfireVisible),
+    [simResult, simTimeMin, wildfireVisible]
   );
+  const waitingBeyondVisualCount = activePatientsNow.filter(p => p.waitingBeyondVisualCapacity).length;
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
   const activeNurseCount = Math.min(2,simParams.nurses);
@@ -2383,6 +2423,11 @@ export function ClinicViewport3D() {
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />{language === 'id' ? 'Pasien Antre' : 'Patients waiting'} ({waitingNowCount})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />{wildfireVisible ? (language === 'id' ? 'Pengantar Dalam' : 'Indoor companions') : (language === 'id' ? 'Pengantar Luar' : 'Outdoor companions')} ({visitorsCount})</span>
             </div>
+            {waitingBeyondVisualCount > 0 && <p className="text-amber-200">
+              {language === 'id'
+                ? 'Antrean di atas kapasitas visual: ' + waitingBeyondVisualCount + ' pasien tidak ditampilkan.'
+                : 'Queue exceeds visual capacity: ' + waitingBeyondVisualCount + ' patients not shown.'}
+            </p>}
           </div>
 
           {/* Live Outdoor Karhutla Smoke vs Indoor HEPA Safe Comparison Card */}
