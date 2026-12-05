@@ -1216,8 +1216,23 @@ export function ClinicViewport3D() {
       apparatus.rotation.y = unit.yaw;
       hallSafetyGroup.add(apparatus);
     });
-    hallSafetyGroup.visible = useSimulatorStore.getState().viewingMode === 'walkthrough';
-    scene.add(hallSafetyGroup);
+    const hallSafetyMarkers = new THREE.Group();
+    FIRE_EXTINGUISHERS.forEach((unit, index) => {
+      const marker = createCalloutSprite('APAR ' + (index + 1), language === 'id' ? unit.area.id : unit.area.en, '#B91C1C');
+      const isWest = unit.x < BUILDING_DIMENSIONS.width / 2;
+      // Pull the label slightly into the aisle; the extinguisher stays at the actual wall location.
+      marker.position.set(unit.x + (isWest ? 0.5 : -0.5), yFloor + 2.2, unit.z);
+      marker.scale.set(1.85, 0.84, 1);
+      marker.material.depthTest = false;
+      marker.material.depthWrite = false;
+      marker.renderOrder = 120;
+      marker.userData.inspect = inspectExtinguisher(unit);
+      hallSafetyMarkers.add(marker);
+    });
+    const initialSafetyView = useSimulatorStore.getState().viewingMode;
+    hallSafetyGroup.visible = initialSafetyView !== 'exterior';
+    hallSafetyMarkers.visible = initialSafetyView === 'cutaway' || initialSafetyView === 'exploded' || initialSafetyView === 'engineering';
+    scene.add(hallSafetyGroup, hallSafetyMarkers);
 
     // === DENSE PERIMETER TROPICAL FOREST TREELINE ===
 
@@ -1476,7 +1491,8 @@ export function ClinicViewport3D() {
       const isExt = state.viewingMode === 'exterior';
       const isExp = state.viewingMode === 'exploded';
       const isEng = state.viewingMode === 'engineering';
-      hallSafetyGroup.visible = state.viewingMode === 'walkthrough';
+      hallSafetyGroup.visible = state.viewingMode !== 'exterior';
+      hallSafetyMarkers.visible = state.viewingMode === 'cutaway' || state.viewingMode === 'exploded' || state.viewingMode === 'engineering';
 
       // Smooth, slow architectural roof lift & exploded easing
       const targetRoofY = isExt ? 0 : isExp ? 3.5 : 9.0;

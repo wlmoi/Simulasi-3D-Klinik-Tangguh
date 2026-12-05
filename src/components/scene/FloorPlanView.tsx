@@ -451,7 +451,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             </g>
           ))}
 
-          {FIRE_EXTINGUISHERS.map((unit) => {
+          {FIRE_EXTINGUISHERS.map((unit, index) => {
             const label = inspectExtinguisher(unit).title[language];
             const select = () => setSelectedObject(inspectExtinguisher(unit));
             return (
@@ -461,8 +461,12 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
                   if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
                 }}>
                 <title>{label}</title>
-                <circle r="11" fill="#B91C1C" stroke={selectedObject?.id === unit.id ? '#FBBF24' : '#fff'} strokeWidth="2" />
-                <path d="M-3 -3h6v9h-6z M-2 -3v-3h5 M1 -6q4 0 4 4" fill="none" stroke="#FFF" strokeWidth="1.4" strokeLinejoin="round" />
+                <line y1="-5" y2="-19" stroke="#B91C1C" strokeWidth="2.5" />
+                <circle r="8" fill="#B91C1C" stroke="#fff" strokeWidth="2" />
+                <g transform={`translate(${index === 0 ? 18 : -18}, -30)`}>
+                  <rect x="-30" y="-13" width="60" height="26" rx="5" fill="#B91C1C" stroke={selectedObject?.id === unit.id ? '#FBBF24' : '#fff'} strokeWidth="2" />
+                  <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize="12" fontWeight="800">APAR {index + 1}</text>
+                </g>
               </g>
             );
           })}
