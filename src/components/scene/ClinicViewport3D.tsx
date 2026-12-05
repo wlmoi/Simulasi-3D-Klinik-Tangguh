@@ -10,6 +10,7 @@ import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
 import { nextClinicWaypoint } from '@/engines/clinicWalkRoutes';
+import { INDOOR_SEATS, VERANDA_SEATS, type WaitSeat } from '@/data/waitingSeats';
 import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
 import {
   buildExaminationBed,
@@ -156,15 +157,23 @@ function createArticulatedHuman(
   const group = new THREE.Group();
   [-0.08, 0.08].forEach((lx) => {
     const leg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.055, 0.62, 10),
+      new THREE.CylinderGeometry(0.06, 0.055, 0.32, 10),
       new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.75 })
     );
     const hip = new THREE.Group();
     hip.position.set(lx, 0.62, 0);
     hip.userData.gait = lx < 0 ? 1 : -1;
-    leg.position.y = -0.31;
+    leg.position.y = -.15;
     leg.castShadow = true;
-    hip.add(leg);
+    hip.userData.seatHip = true;
+    const knee = new THREE.Group();
+    knee.name = 'knee';
+    knee.position.y = -.30;
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(.055,.05,.32,10),leg.material);
+    shin.position.y = -.155;
+    shin.castShadow = true;
+    knee.add(shin);
+    hip.add(leg,knee);
     group.add(hip);
   });
   const torso = new THREE.Mesh(
@@ -248,9 +257,19 @@ function updateGait(actor: THREE.Group, dt: number, metresPerSecond: number) {
   const amplitude = THREE.MathUtils.clamp(metresPerSecond * 0.28, 0, 0.42);
   const phase = (Number(actor.userData.stepPhase) || 0) + dt * metresPerSecond * 8.5;
   actor.userData.stepPhase = phase;
+  const seat = actor.userData.seat as WaitSeat | undefined;
+  const parked = Boolean(seat && Math.hypot(actor.position.x-seat.x,actor.position.z-seat.z)<.07 && metresPerSecond<.12);
+  const seated = THREE.MathUtils.lerp(Number(actor.userData.seatedAmount)||0,parked?1:0,1-Math.exp(-dt*9));
+  actor.userData.seatedAmount = seated;
+  if (seat && parked) {
+    const delta = Math.atan2(Math.sin(seat.facing-actor.rotation.y),Math.cos(seat.facing-actor.rotation.y));
+    actor.rotation.y += delta * Math.min(1,dt*9);
+  }
   actor.children.forEach((limb) => {
     if (typeof limb.userData.gait !== 'number') return;
-    const swing = Math.sin(phase) * amplitude * limb.userData.gait;
+    const swing = (1-seated)*Math.sin(phase)*amplitude*limb.userData.gait - (limb.userData.seatHip ? seated*Math.PI/2 : 0);
+    const knee = limb.getObjectByName('knee');
+    if (knee) knee.rotation.x = seated*Math.PI/2;
     limb.rotation.x = THREE.MathUtils.lerp(limb.rotation.x, swing, 1 - Math.exp(-dt * 14));
   });
 }
@@ -815,7 +834,7 @@ export function ClinicViewport3D() {
       roughness: 0.25,
     });
     const pmDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.06), pmScreenMat);
-    pmDisplay.position.set(5.15, yFloor + 1.65, 0.22);
+    pmDisplay.position.set(4.72, yFloor + 1.65, 0.22);
     furnGroup.add(pmDisplay);
     // Accessible Wheelchair parked cleanly beside entrance lobby
     const wheelchair = buildWheelchair();
@@ -1032,7 +1051,8 @@ export function ClinicViewport3D() {
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-oxygen') {
         const { group, highlightMat } = buildOxygenAndIVSystem(inspectData);
-        group.position.set(10.25, yFloor, 9.05);
+        group.position.set(eq.position[0], yFloor, eq.position[2]);
+        group.rotation.y = Math.PI / 2;
         furnGroup.add(group);
         equipMaterialMap.set(eq.id, highlightMat);
       } else if (eq.id === 'eq-triage-kit') {
@@ -1555,6 +1575,10 @@ export function ClinicViewport3D() {
         label.sprite.visible = true;
         drawnLabels.push(label);
       }
+      for (const actor of [...refs.staffGroup.children, ...refs.patientsGroup.children]) {
+        const seat = actor.userData.seat as WaitSeat | undefined;
+        if (seat && (actor.userData.seatedAmount ?? 0) > .01) actor.position.y = THREE.MathUtils.lerp(.28,seat.topY-.62,actor.userData.seatedAmount);
+      }
       renderer.render(scene, camera);
     };
 
@@ -1949,9 +1973,8 @@ export function ClinicViewport3D() {
       },
     ];
     // Visitors use distinct indoor spots, separate from the simulated patient queue and main door.
-    const protectedVisitorSpots = [[0.62, 0.57], [1.43, 0.57], [2.23, 0.57], [5.23, 0.62]] as const;
     outdoorSpecs.forEach((vis, index) => {
-      const indoor = protectedVisitorSpots[index];
+      const seat = wildfireVisible ? INDOOR_SEATS[index] : VERANDA_SEATS[index];
       const person = createArticulatedHuman(vis.shirt, vis.pants, '#E2E8F0', {
         hasMask: simParams.outdoorPm25 > 80,
         roleTag: { label: vis.label, bg: '#475569' },
@@ -1971,7 +1994,8 @@ export function ClinicViewport3D() {
         },
       });
       person.name = vis.id;
-      const destination = wildfireVisible ? indoor : [vis.x, vis.z];
+      const destination = [seat.x,seat.z];
+      person.userData.seat = seat;
       const oldVisitor = oldStaff.get(vis.id);
       if (oldVisitor) person.position.copy(oldVisitor);
       else person.position.set(destination[0], wildfireVisible ? .28 : vis.y, destination[1]);
@@ -1987,7 +2011,7 @@ export function ClinicViewport3D() {
     const refs = sceneRefs.current;
     if (!refs) return;
 
-    const pts = getPatientPositionsAtTime(simResult, simTimeMin);
+    const pts = getPatientPositionsAtTime(simResult, simTimeMin, wildfireVisible);
     const activeIds = new Set(pts.map((p) => p.patientId));
     refs.patientMeshMap.forEach((entry, pid) => {
       if (!activeIds.has(pid)) {
@@ -2018,6 +2042,7 @@ export function ClinicViewport3D() {
       const targetX = needsIndoorWaiting ? 0.78 + (fallbackSlot % 3) * 0.73 : pt.x;
       const targetZ = needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
+        existing.mesh.userData.seat = needsIndoorWaiting ? undefined : pt.seat;
         existing.targetX = targetX;
         existing.targetZ = targetZ;
         return;
@@ -2076,6 +2101,7 @@ export function ClinicViewport3D() {
       });
       actor.position.set(existing ? existing.mesh.position.x : targetX, 0.28,
         existing ? existing.mesh.position.z : targetZ);
+      actor.userData.seat = needsIndoorWaiting ? undefined : pt.seat;
       if (pt.isWaiting) {
         const halo = new THREE.Mesh(
           new THREE.SphereGeometry(0.08, 10, 10),

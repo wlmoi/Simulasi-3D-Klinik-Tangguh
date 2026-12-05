@@ -348,7 +348,7 @@ export const CLINIC_EQUIPMENT: EquipmentSpec[] = [
       id: 'Terapi oksigen dan inhalasi untuk pasien sesak napas akibat paparan asap atau asma akut',
       en: 'Oxygen therapy and nebulization for patients with acute dyspnea from smoke exposure or asthma',
     },
-    position: [10.35, 0.85, 9.2],
+    position: [10.48, 0.85, 7.76],
     backupSupported: true,
     procurementNote: {
       id: 'Konsentrator oksigen medis dengan tabung cadangan terikat aman dan regulator',

@@ -7,6 +7,7 @@ import type {
 } from '@/types/clinic';
 import { CLINIC_ROOMS, getRoomById, getRoomCenter } from '@/data/clinicLayout';
 import { planClinicWalk } from './clinicWalkRoutes';
+import { seatForPatient, type WaitSeat } from '@/data/waitingSeats';
 
 export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
   arrivals: 25,
@@ -269,6 +270,7 @@ export interface PatientVisualSnapshot {
   isWaiting: boolean;
   usingToilet?: boolean;
   queueSlot?: number;
+  seat?: WaitSeat;
 }
 
 /**
@@ -323,18 +325,10 @@ function getUnobstructedRoomSpot(
     return [6.55, 1.45];
   }
   if (state === 'waiting') {
-    // Expanded integrated HEPA Clean Air Waiting Lounge (x: 0..8.5, z: 0..4) — neat seating positions
-    const spots: Array<[number, number]> = [
-      [1.05, 1.55],
-      [1.85, 1.55],
-      [2.65, 1.55],
-      [4.25, 1.85],
-      [1.05, 2.82],
-      [1.85, 2.82],
-      [2.65, 2.82],
-      [4.45, 2.82],
-    ];
-    return spots[waitSlot % spots.length];
+    const seat = seatForPatient(waitSlot);
+    if (seat) return [seat.x,seat.z];
+    // Keep overflow clear of the door and do not reuse occupied cushions.
+    return [4.95 + (waitSlot % 6) * .5, 3.12 + (Math.floor(waitSlot / 6) % 2) * .42];
   }
   if (roomId === 'triage') return [11.45, 2.35];
   if (roomId === 'consult1') return [1.15, 8.05];
@@ -351,7 +345,8 @@ function getUnobstructedRoomSpot(
  */
 export function getPatientPositionsAtTime(
   result: SimulationResult,
-  timeMin: number
+  timeMin: number,
+  shelterVisitors = false
 ): PatientVisualSnapshot[] {
   const snapshots: PatientVisualSnapshot[] = [];
   let waitSlot = 0;
@@ -366,7 +361,8 @@ export function getPatientPositionsAtTime(
     const step = stepIdx >= 0 ? p.steps[stepIdx] : lastStep;
     const prevStep = stepIdx > 0 ? p.steps[stepIdx - 1] : null;
 
-    const assignedWaitSlot = step.state === 'waiting' ? waitSlot++ : 0;
+    const assignedWaitSlot = step.state === 'waiting' ? waitSlot++ + (shelterVisitors ? 4 : 0) : 0;
+    const seat = step.state === 'waiting' ? seatForPatient(assignedWaitSlot) : undefined;
     const targetPt = getUnobstructedRoomSpot(
       step.roomId,
       step.state,
@@ -476,6 +472,7 @@ export function getPatientPositionsAtTime(
       isWaiting: step.state === 'waiting' && !usingToilet,
       usingToilet,
       queueSlot: step.state === 'waiting' && !usingToilet ? assignedWaitSlot : undefined,
+      seat: seat && !usingToilet && Math.hypot(x-seat.x,z-seat.z)<.04 ? seat : undefined,
     });
   }
 

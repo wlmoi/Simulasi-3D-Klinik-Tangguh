@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLINIC_ROOMS } from '@/data/clinicLayout';
+import { DEFAULT_SIMULATION_PARAMS, SCENARIO_PRESETS, getPatientPositionsAtTime, simulateClinic } from '@/engines/simulationEngine';
 import { allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
 
 const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => [room.x + room.w / 2, room.z + room.d / 2]);
@@ -33,5 +34,38 @@ describe('NPC door routing', () => {
       }
       expect(Math.hypot(b[0]-pos[0],b[1]-pos[1]),JSON.stringify([a,b,pos])).toBeLessThan(.05);
     }
+  });
+});
+describe('rendered patient journeys by scenario', () => {
+  it.each(['normal', 'karhutla', 'power_outage'] as const)('audits active patient movement in %s', scenario => {
+    const sim = simulateClinic({ ...DEFAULT_SIMULATION_PARAMS, ...SCENARIO_PRESETS[scenario] });
+    const positions = new Map<number,WalkPoint>();
+    const states = new Set<string>();
+    let traversals = 0;
+    let blocked = 0;
+    for(let t=0; t<=sim.horizonMin+3.2; t+=.14) {
+      for(const p of getPatientPositionsAtTime(sim,t,scenario !== 'normal')) {
+        states.add(p.usingToilet ? 'toilet' : p.state);
+        const sheltered = scenario !== 'normal' && p.isWaiting && (p.x<.15 || p.x>15.85 || p.z<.15 || p.z>9.85);
+        const slot = p.queueSlot ?? 0;
+        const goal: WalkPoint = sheltered ? [.78+(slot%3)*.73,1.58+(Math.floor(slot/3)%2)*1.22] : [p.x,p.z];
+        const start = positions.get(p.patientId) ?? goal;
+        const step = nextClinicWaypoint(start,goal);
+        const dx=step[0]-start[0], dz=step[1]-start[1], dist=Math.hypot(dx,dz);
+        const fraction = dist > .025 ? Math.min(1, Math.min(1.95,dist*5.6)*(.14/1.35)/dist) : 0;
+        const next: WalkPoint = [start[0]+dx*fraction,start[1]+dz*fraction];
+        if (fraction) {
+          traversals++;
+          if(!allowsWalkSegment(start,next)) blocked++;
+        }
+        positions.set(p.patientId,next);
+      }
+    }
+    expect(blocked).toBe(0);
+    expect(traversals).toBeGreaterThan(500);
+    expect(states).toContain('consult');
+    expect(states).toContain('toilet');
+    if (scenario === 'karhutla') expect(states).toContain('referral');
+    if (sim.referrals > 0) expect(states).toContain('referral');
   });
 });
