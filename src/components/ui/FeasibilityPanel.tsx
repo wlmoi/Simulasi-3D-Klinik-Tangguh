@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Line, LineChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Banknote, ChevronDown, ClipboardCheck, ExternalLink, Flame, Info, Ruler, Sun, Target, Users } from 'lucide-react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { simulateClinic } from '@/engines/simulationEngine';
@@ -29,7 +29,15 @@ export function FeasibilityPanel() {
     n.toLocaleString(locale,{minimumFractionDigits:1,maximumFractionDigits:1}) + l(' bulan',' months');
   const months = fin.monthlyOperatingBalanceIdr > 0 ? params.initialCapexIdr / fin.monthlyOperatingBalanceIdr : null;
   const progress = Number.isFinite(fin.breakEvenVisitsPerMonth) ? Math.min(100, 100 * fin.monthlyVisits / Math.max(1, fin.breakEvenVisitsPerMonth)) : 0;
-  const graph = [{ year: 'T0', cash: -params.initialCapexIdr / 1e6 }, ...fin.projections.map((p) => ({ year: 'T' + p.year, cash: p.cumulativeCashIdr / 1e6 }))];
+  const visitsForFiveYears = params.revenuePerVisitIdr > params.variableCostPerVisitIdr
+    ? Math.ceil((fin.monthlyFixedCostIdr+params.initialCapexIdr/60) /
+      (params.revenuePerVisitIdr-params.variableCostPerVisitIdr)) : null;
+  const graph = Array.from({ length: 6 }, (_,year) => ({
+    year: (language === 'id' ? 'T' : 'Y') + year,
+    active: (year === 0 ? -params.initialCapexIdr : fin.projections[year-1].cumulativeCashIdr) / 1e6,
+    independent: (year*12*independent.steady.monthlyOperatingBalanceIdr-INDEPENDENT_CASE.initialCapexIdr) / 1e6,
+    seasonal: (year*12*independent.averageMonthlyCash-INDEPENDENT_CASE.initialCapexIdr) / 1e6,
+  }));
   const inputDef = [
     ['revenuePerVisitIdr', l('Penerimaan per kunjungan', 'Revenue per visit'), 10000],
     ['variableCostPerVisitIdr', l('Biaya variabel per kunjungan', 'Variable cost per visit'), 5000],
@@ -49,7 +57,7 @@ export function FeasibilityPanel() {
         <section aria-label={l('Mandiri Tanpa Sponsor', 'Without Sponsorship')} className="space-y-3 rounded-xl border-2 border-emerald-400/70 bg-emerald-950/35 p-3">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-emerald-100"><Target aria-hidden className="size-4 shrink-0" />{l('Mandiri Tanpa Sponsor','Without Sponsorship')}</h3>
-            <p className="mt-1 text-xs text-slate-300">{l('Estimasi waktu balik modal. Skenario dasar dan gaji tetap.','Estimated payback. Baseline and wages stay unchanged.')}</p>
+            <p className="mt-1 text-xs text-slate-300">{l('Estimasi balik modal setelah operasi stabil.','Estimated payback once operations stabilize.')}</p>
           </div>
           <div className="text-xs text-slate-200">{INDEPENDENT_CASE.operatingHours} {l('jam sehari','hours a day')}, {INDEPENDENT_CASE.operatingDaysPerMonth} {l('hari buka per bulan','open days per month')}, {INDEPENDENT_CASE.arrivals} {l('kedatangan per hari reguler','daily arrivals in regular conditions')}.</div>
           <div className="grid grid-cols-2 gap-2">
@@ -66,10 +74,12 @@ export function FeasibilityPanel() {
               <p className="text-xs text-slate-300">{independent.haze.monthlyVisits} {l('kunjungan selesai per bulan asap','completed visits in a haze month')}</p>
             </div>
           </div>
+          <p className="text-xs text-emerald-100"><b>{l('BEP operasional mandiri:', 'Independent operating break-even:')}</b>{' '}{independent.steady.breakEvenVisitsPerMonth} {l('kunjungan selesai per bulan','completed visits per month')}.</p>
           <details className="rounded border border-emerald-900 px-2 py-1.5">
             <summary className="min-h-7 cursor-pointer text-xs font-semibold">{l('Rincian asumsi dan risiko','Assumptions and risks')}</summary>
             <ul className="space-y-1.5 pb-1 text-xs text-slate-300">
               <li>{l('Investasi awal','Initial investment')}: {compact(INDEPENDENT_CASE.initialCapexIdr)}. {l('Biaya tetap per bulan','Monthly fixed cost')}: {compact(independent.steady.monthlyFixedCostIdr)}.</li>
+              <li>{l('Penerimaan per kunjungan','Revenue per visit')}: {money(INDEPENDENT_CASE.revenuePerVisitIdr)}. {l('Biaya variabel','Variable cost')}: {money(INDEPENDENT_CASE.variableCostPerVisitIdr)}.</li>
               <li>{l('Margin kunjungan dalam model','Modeled contribution per completed visit')}: {money(INDEPENDENT_CASE.revenuePerVisitIdr-INDEPENDENT_CASE.variableCostPerVisitIdr)}. {l('Dihitung dari penerimaan dikurangi biaya variabel.','Revenue less variable cost.')}</li>
               <li>{l('Saat asap berat, simulasi menyisakan','During severe haze, the simulation leaves')} {independent.haze.simulation.remaining} {l('pasien per hari belum terlayani.','patients unserved per day.')}</li>
               <li>{l('Balik modal sederhana memakai surplus saat stabil. Belum mencakup modal kerja awal, pembiayaan, atau biaya tambahan roster yang belum terverifikasi.','Simple payback uses steady operating surplus. It excludes startup working capital, financing, and unverified additional staffing costs.')}</li>
@@ -83,11 +93,14 @@ export function FeasibilityPanel() {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-slate-700 bg-slate-900 p-3"><Banknote aria-hidden className="mb-1 size-4 text-indigo-300" /><span className="text-xs text-slate-300">{l('Biaya tetap', 'Fixed cost')}</span><strong className="block text-lg">{compact(fin.monthlyFixedCostIdr)}</strong></div>
-          <div className="rounded-lg border border-slate-700 bg-slate-900 p-3"><Target aria-hidden className="mb-1 size-4 text-indigo-300" /><span className="text-xs text-slate-300">{l('Titik impas bulanan', 'Monthly break-even')}</span><strong className="block text-lg">{Number.isFinite(fin.breakEvenVisitsPerMonth) ? fin.breakEvenVisitsPerMonth : '—'} <small className="text-xs font-normal">{l('kunjungan', 'visits')}</small></strong></div>
+          <div className="rounded-lg border border-slate-700 bg-slate-900 p-3"><Target aria-hidden className="mb-1 size-4 text-indigo-300" /><span className="text-xs text-slate-300">{l('BEP operasional bulanan', 'Monthly operating break-even')}</span><strong className="block text-lg">{Number.isFinite(fin.breakEvenVisitsPerMonth) ? fin.breakEvenVisitsPerMonth : '—'} <small className="text-xs font-normal">{l('kunjungan', 'visits')}</small></strong></div>
         </div>
         <div className="rounded-lg border border-slate-700 p-3">
           <div className="flex flex-wrap justify-between gap-1 text-xs"><span>{fin.monthlyVisits} {l('kunjungan selesai per bulan', 'completed visits per month')}</span><b className={fin.monthlyOperatingBalanceIdr < 0 ? 'text-rose-300' : 'text-emerald-300'}>{compact(fin.monthlyOperatingBalanceIdr)}</b></div>
           <div className="mt-2 h-2 overflow-hidden rounded bg-slate-800"><div style={{ width: progress + '%' }} className="h-full rounded bg-indigo-400" /></div>
+          <p className="mt-2 text-xs text-slate-300">{l('BEP operasional berarti pemasukan menutup biaya berjalan. Balik modal berarti kas kumulatif sudah menutup investasi awal.', 'Operating break-even covers running costs. Payback occurs once cumulative cash covers the initial investment.')}</p>
+          {visitsForFiveYears !== null && <p className="mt-1 text-xs text-indigo-200">{l('Target balik modal dalam 5 tahun:', 'Five-year payback target:')} {visitsForFiveYears} {l('kunjungan selesai per bulan.', 'completed visits per month.')}</p>}
+
         </div>
         <details className="rounded-lg border border-slate-700 p-3">
           <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-bold"><Users aria-hidden className="size-4 text-indigo-300" />{l('Tim dan gaji', 'Staff and wages')}<span className="ml-auto text-indigo-200">{compact(payroll.payrollIdr)}</span><ChevronDown aria-hidden className="size-4" /></summary>
@@ -99,8 +112,25 @@ export function FeasibilityPanel() {
         <details className="rounded-lg border border-slate-700 p-3">
           <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-bold"><Info aria-hidden className="size-4 text-indigo-300" />{l('Asumsi dan proyeksi', 'Inputs and forecast')}<ChevronDown aria-hidden className="ml-auto size-4" /></summary>
           <div className="grid grid-cols-2 gap-2 text-xs">{inputDef.map(([key,label,step]) => <label key={key} className="min-w-0"><span className="block text-slate-300">{label}</span><input type="number" min={key === 'operatingDaysPerMonth' ? 1 : 0} max={key === 'operatingDaysPerMonth' ? 31 : undefined} step={step} value={params[key]} onChange={(e) => { const n = Number(e.target.value) || 0; update(key, key === 'operatingDaysPerMonth' ? Math.min(31, Math.max(1, Math.floor(n))) : Math.max(0,n)); }} className="mt-1 min-h-10 w-full rounded border border-slate-700 bg-slate-950 px-2" /></label>)}</div>
-          <p className="mt-3 text-xs">{l('Balik modal:', 'Payback:')} {months === null ? l('belum tercapai', 'not reached') : months.toFixed(1) + l(' bulan', ' months')}</p>
-          <div className="mt-2 h-32 w-full" aria-label={l('Kas kumulatif lima tahun', 'Five-year cumulative cash')}><ResponsiveContainer width="100%" height="100%"><AreaChart data={graph}><CartesianGrid stroke="#1e293b" /><XAxis dataKey="year" fontSize={10} /><YAxis fontSize={10} width={45} /><ReferenceLine y={0} stroke="#f59e0b" /><Tooltip contentStyle={{ background: '#0B1724' }} /><Area dataKey="cash" name={l('Kas Rp juta', 'Cash IDR million')} stroke="#818cf8" fill="#312e81" /></AreaChart></ResponsiveContainer></div>
+          <p className="mt-3 text-xs">{l('Balik modal skenario aktif:', 'Active scenario payback:')} {paybackText(months)}.</p>
+          <p className="mt-1 text-xs text-slate-300">{l('Kas kumulatif aktif pada tahun ke-5:', 'Active cumulative cash in year 5:')} {compact(graph[5].active*1e6)}.</p>
+          <div className="mt-3 h-40 w-full" aria-label={l('Kas kumulatif lima tahun', 'Five-year cumulative cash')}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={graph} margin={{top:6,right:10,bottom:3,left:2}}>
+                <CartesianGrid stroke="#1e293b" /><XAxis dataKey="year" fontSize={10} /><YAxis fontSize={10} width={45} />
+                <ReferenceLine y={0} stroke="#cbd5e1" /><Tooltip contentStyle={{ background: '#0B1724' }} />
+                <Line type="linear" dataKey="active" name={l('Aktif','Active')} stroke="#a5b4fc" strokeWidth={2} dot={false} />
+                <Line type="linear" dataKey="independent" name={l('Mandiri reguler','Independent regular')} stroke="#6ee7b7" strokeWidth={2} dot={false} />
+                <Line type="linear" dataKey="seasonal" name={l('Mandiri dan 3 bulan karhutla','Independent with three haze months')} stroke="#fbbf24" strokeDasharray="5 3" strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            <span className="text-indigo-200">{l('Aktif', 'Active')}</span>
+            <span className="text-emerald-200">{l('Mandiri reguler', 'Independent regular')}</span>
+            <span className="text-amber-200">{l('Mandiri dengan karhutla', 'Independent with haze')}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">{l('Sumbu vertikal dalam Rp juta. Garis nol menandai balik modal.', 'Vertical axis in IDR millions. Crossing zero marks payback.')}</p>
         </details>
       </>}
       {tab === 'space' && <>

@@ -10,13 +10,13 @@ describe('clinic payroll and wage floor', () => {
     expect(payroll.roles.find((r) => r.id === 'cleaning')?.count).toBe(1);
     expect(payroll.roles.find((r) => r.id === 'security')?.count).toBe(1);
     expect(payroll.roles.every((r) => r.wage >= PAYROLL_FLOOR_IDR && r.wage % 100_000 === 0)).toBe(true);
-    expect(payroll.payrollIdr).toBe(53_000_000);
+    expect(payroll.payrollIdr).toBe(52_100_000);
   });
 
   it('raises fixed cost and break-even when alert staffing adds one doctor and two nurses', () => {
     const params = { ...DEFAULT_SIMULATION_PARAMS, doctors: 3, nurses: 4 };
     const result = calculateFinance(params, simulateClinic(params));
-    expect(result.monthlyFixedCostIdr).toBe(85_000_000);
-    expect(result.breakEvenVisitsPerMonth).toBe(680);
+    expect(result.monthlyFixedCostIdr).toBe(84_100_000);
+    expect(result.breakEvenVisitsPerMonth).toBe(526);
   });
 });

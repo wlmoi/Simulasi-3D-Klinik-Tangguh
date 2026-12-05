@@ -1,4 +1,6 @@
 import type { TourChapter } from '@/types/clinic';
+import { DEFAULT_SIMULATION_PARAMS, simulateClinic } from '@/engines/simulationEngine';
+import { calculateFinance } from '@/engines/financeEngine';
 import { formatVillagePopulation, PANGKALAN_PANDUK_POPULATION } from './clinicPopulation';
 
 export const TOTAL_TOUR_DURATION_SEC = 276;
@@ -195,7 +197,7 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       id: 'Kelayakan bergantung pada jumlah kunjungan, biaya tim dan bukti kesiapan. Buka menu Kelayakan untuk membandingkan biaya, titik impas dan status BPJS.',
       en: 'Feasibility depends on visits, staffing costs and evidence of readiness. Open Feasibility to compare costs, break even and BPJS status.',
     },
-    metricValue: '504',
+    metricValue: String(calculateFinance(DEFAULT_SIMULATION_PARAMS,simulateClinic(DEFAULT_SIMULATION_PARAMS)).breakEvenVisitsPerMonth),
     metricLabel: { id: 'Titik impas kunjungan per bulan', en: 'Break even visits per month' },
     assumptionBadge: { id: 'Contoh roster reguler dan 20 hari buka', en: 'Example regular roster and 20 operating days' },
   },
