@@ -148,6 +148,11 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
             <strong className="block text-base font-extrabold tabular-nums">
               {formatVillagePopulation(language)} {language === 'id' ? 'penduduk desa' : 'village residents'}
             </strong>
+            <span className="my-1 block text-xs leading-snug text-slate-200">
+              {language === 'id'
+                ? 'Ini jumlah penduduk Desa Pangkalan Panduk. Angka ini memberi gambaran skala wilayah kajian, bukan proyeksi kunjungan klinik.'
+                : 'This is the population of Pangkalan Panduk village. It shows the scale of the study area, not projected clinic visits.'}
+            </span>
             <span className="block text-[10px] leading-tight text-slate-300">
               Pangkalan Panduk, {PANGKALAN_PANDUK_POPULATION.year} · {language === 'id' ? 'BPS, Tabel 3.1' : 'BPS, Table 3.1'}
             </span>
