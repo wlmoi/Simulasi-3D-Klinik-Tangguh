@@ -168,15 +168,15 @@ export const CLINIC_ROOMS: RoomSpec[] = [
   },
   {
     id: 'consult2',
-    name: { id: 'Ruang Konsultasi 2', en: 'Consultation Room 2' },
+    name: { id: 'Konsultasi 2 dan Poli Gigi', en: 'Consultation 2 and Dental Bay' },
     shortName: { id: 'Konsultasi 2', en: 'Consult 2' },
     functionSummary: {
-      id: 'Pemeriksaan rawat jalan paralel kedua guna menjaga kapasitas konsultasi harian',
-      en: 'Second parallel outpatient consultation room to sustain daily consultation capacity',
+      id: 'Ruang rawat jalan kedua dengan konfigurasi 3D untuk layanan gigi. Jadwal dan dokter gigi belum dimodelkan terpisah.',
+      en: 'Second outpatient room shown with a dental workstation. Dental scheduling and staffing are not modeled separately.',
     },
     technicalDetails: {
-      id: 'Luas kotor 14 m persegi dengan konfigurasi fungsional setara Ruang Konsultasi 1 untuk 1 dokter dan 1 pasien per sesi',
-      en: 'Gross area 14 sq m with equivalent functional layout to Consultation Room 1 for 1 doctor and 1 patient per session',
+      id: 'Luas kotor 14 m persegi dengan meja konsultasi, kursi gigi, lampu tindakan, dan baki instrumen',
+      en: 'Gross area 14 sq m with a consultation desk, dental chair, task light and instrument tray',
     },
     zone: 'clinical',
     x: 3.5,

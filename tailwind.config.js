@@ -7,6 +7,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Tahoma', 'Verdana', 'system-ui', 'sans-serif'],
+        mono: ['Tahoma', 'Verdana', 'system-ui', 'sans-serif'],
+      },
       colors: {
         navy: {
           DEFAULT: '#0B1724',

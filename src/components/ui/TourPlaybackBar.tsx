@@ -254,15 +254,15 @@ export function TourPlaybackBar() {
             </span>
             <span className="text-slate-300">{chapter.title[language]}</span>
           </div>
-          <h2 className="mt-1 text-2xl sm:text-[40px] md:text-[48px] leading-[1.08] font-bold text-slate-50 drop-shadow-lg tracking-tight">
+          <h2 className="mt-1 text-lg sm:text-[40px] md:text-[48px] leading-[1.08] font-bold text-slate-50 drop-shadow-lg tracking-tight">
             {chapter.headline[language]}
           </h2>
-          <p className="mt-1.5 sm:mt-2 text-xs sm:text-[18px] text-slate-200 leading-snug max-w-xl drop-shadow">
+          <p className="hidden sm:block mt-1.5 sm:mt-2 text-xs sm:text-[18px] text-slate-200 leading-snug max-w-xl drop-shadow">
             {chapter.subtitle[language]}
           </p>
 
           {!tourPlaying && (
-            <div className="mt-3 inline-flex items-center gap-2 rounded bg-amber-500/20 border border-amber-400/60 px-3 py-1 text-xs text-amber-200">
+            <div className="mt-2 inline-flex items-center gap-2 rounded bg-amber-500/20 border border-amber-400/60 px-3 py-1 text-xs text-amber-200">
               <span>{t.tour.pausedHint}</span>
             </div>
           )}
@@ -288,7 +288,7 @@ export function TourPlaybackBar() {
 
       {/* Final Chapter Credit Sequence (raised cleanly above subtitle strip) */}
       {isFinalChapter && (
-        <div className="fixed bottom-44 sm:bottom-40 right-4 sm:right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl space-y-1.5">
+        <div className="fixed bottom-44 sm:bottom-40 right-3 sm:right-6 z-20 rounded-lg bg-[#0B1724] border border-[#3d4ee8] px-4 py-3 text-right shadow-xl space-y-1.5">
           <p className="text-[11px] uppercase tracking-wider text-[#6d7bf0] font-semibold">
             {GROUP_LABEL[language]}
           </p>
@@ -357,15 +357,16 @@ export function TourPlaybackBar() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-slate-200 sm:gap-3">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={toggleTourPlay}
+              aria-label={tourPlaying ? t.tour.pause : t.tour.resume}
               className="flex items-center gap-1.5 rounded bg-[#3d4ee8] hover:bg-[#025aab] text-white px-3 py-1.5 text-xs font-semibold transition-colors"
             >
               {tourPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-              <span>{tourPlaying ? t.tour.pause : t.tour.resume}</span>
+              <span className="hidden sm:inline">{tourPlaying ? t.tour.pause : t.tour.resume}</span>
             </button>
 
             <button
@@ -393,7 +394,7 @@ export function TourPlaybackBar() {
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
 
-            <span className="ml-2 text-xs font-mono text-slate-300">
+            <span className="hidden text-xs font-mono tabular-nums text-slate-300 sm:ml-2 sm:inline">
               {formatTime(tourElapsedSec)} dari {formatTime(TOTAL_TOUR_DURATION_SEC)}
             </span>
           </div>
@@ -406,7 +407,7 @@ export function TourPlaybackBar() {
             value={tourElapsedSec}
             onChange={(e) => seekTour(Number(e.target.value))}
             aria-label="Tour Timeline"
-            className="flex-1 min-w-[140px] accent-[#3d4ee8] cursor-pointer"
+            className="order-last min-w-0 basis-full cursor-pointer accent-[#3d4ee8] sm:order-none sm:min-w-[140px] sm:flex-1 sm:basis-auto"
           />
 
           <div className="flex items-center gap-1.5">
@@ -456,10 +457,11 @@ export function TourPlaybackBar() {
             <button
               type="button"
               onClick={exitTour}
+              aria-label={t.tour.exitTour}
               className="flex items-center gap-1 rounded border border-slate-700 hover:border-slate-500 px-2.5 py-1 text-xs text-slate-200"
             >
               <X className="w-3.5 h-3.5" />
-              <span>{t.tour.exitTour}</span>
+              <span className="hidden sm:inline">{t.tour.exitTour}</span>
             </button>
           </div>
         </div>

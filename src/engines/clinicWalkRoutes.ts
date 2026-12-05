@@ -48,14 +48,39 @@ function toHall(point: WalkPoint, pointZone: string): WalkPoint[] {
   const room = CLINIC_ROOMS.find(room => room.id === pointZone);
   if (!room) return [point];
   const [doorX, doorZ] = room.door;
+  const bedAisle: WalkPoint[] = pointZone === 'treat' && point[0] >= 9.67 && point[1] > 7.10
+    ? [[9.73,6.84]] : [];
   const westWaitAisle: WalkPoint[] = pointZone === 'wait' && point[0] > 5.4 ? [[5.15, 1.35], [4.25, 3.25]] : [];
-  return [point, ...westWaitAisle, [doorX, doorZ === 4 ? 3.64 : 6.36], [doorX, HALL]];
+  return [point, ...bedAisle, ...westWaitAisle, [doorX, doorZ === 4 ? 3.64 : 6.36], [doorX, HALL]];
+}
+
+export function allowsPatientWalkSegment(a: WalkPoint,b: WalkPoint) {
+  if (!allowsWalkSegment(a,b)) return false;
+  // Keep the navigation root outside the bed and rails; the treatment pose is a separate rig.
+  return missesRectangle(a,b,8.52,9.68,7.12,9.38);
+}
+
+function missesRectangle(a: WalkPoint,b: WalkPoint,x0:number,x1:number,z0:number,z1:number) {
+  const lo = [x0,z0], hi = [x1,z1];
+  let enter = 0, leave = 1;
+  for(let axis=0;axis<2;axis++) {
+    const d=b[axis]-a[axis];
+    if (Math.abs(d)<1e-8) {
+      if (a[axis]<lo[axis] || a[axis]>hi[axis]) return true;
+      continue;
+    }
+    const f=(lo[axis]-a[axis])/d, g=(hi[axis]-a[axis])/d;
+    enter=Math.max(enter,Math.min(f,g));
+    leave=Math.min(leave,Math.max(f,g));
+    if (enter>leave) return true;
+  }
+  return false;
 }
 
 export function planClinicWalk(a: WalkPoint, b: WalkPoint): WalkPoint[] {
   const za = zone(a);
   const zb = zone(b);
-  if (za === zb && allowsWalkSegment(a,b)) return [a,b];
+  if (za === zb && allowsPatientWalkSegment(a,b)) return [a,b];
   if (za === 'outside' && zb === 'wait') return [...perimeter(a), [FRONT,.52], [3.15,1.35], b];
   if (za === 'wait' && zb === 'outside') return planClinicWalk(b,a).reverse();
   return [...toHall(a,za), ...toHall(b,zb).reverse()];
@@ -66,7 +91,64 @@ export function nextClinicWaypoint(start: WalkPoint, target: WalkPoint): WalkPoi
   for (let i=route.length-1; i>0; i--) {
     const p = route[i];
     if (Math.hypot(p[0]-start[0],p[1]-start[1]) < .02) continue;
-    if (allowsWalkSegment(start,p)) return p;
+    if (allowsPatientWalkSegment(start,p)) return p;
+  }
+  return start;
+}
+
+export const CLINICAL_ENGINEER_STOPS: readonly WalkPoint[] = [
+  [14.77, 1.71], // Workshop aisle beside the workbench pickup.
+  [9, 7.0],      // Treatment: stand short of the bed, not on its footprint.
+  [7.25, 1.45],  // Waiting: clear of purifier and reception counter.
+];
+
+const CE_CLEARANCE = .18;
+// Ground-plane footprints, in the same [x,z] coordinates as ClinicViewport3D.
+const ceFurniture = [
+  [5.52, 7.78, 1.85, 2.65], // Reception counter, widest upper edge.
+  [3.575, 5.125, 2.05, 2.74], // Waiting sofa and backrest.
+  [.375, 3.125, .89, 1.40], [.375, 3.125, 2.14, 2.65], // Waiting benches.
+  [7.51, 8.19, .52, 1.09], // HEPA cabinet and grille.
+  [13.64, 14.32, .79, 2.51], // Workshop bench.
+  [15.29, 15.79, 1.57, 3.33], // Spare parts rack.
+  [15.12, 15.72, .52, 1.12], // Scrap bin.
+  [8.70, 9.50, 7.30, 9.20], // Treatment bed.
+  [7.96, 8.62, 7.41, 7.89], // Exam lamp incl. projecting arm.
+  [7.36, 8.08, 8.20, 8.76], // Crash cart.
+] as const;
+
+export function allowsClinicalEngineerSegment(a: WalkPoint, b: WalkPoint): boolean {
+  if (!allowsWalkSegment(a,b)) return false;
+  return ceFurniture.every(([x0,x1,z0,z1]) =>
+    missesRectangle(a,b,x0-CE_CLEARANCE,x1+CE_CLEARANCE,z0-CE_CLEARANCE,z1+CE_CLEARANCE));
+}
+
+const CE_ROUTE_NODES: WalkPoint[] = [
+  [14.75, 3.60], [14.75, HALL],
+  [9, 6.4], [9, HALL],
+  [4.25, HALL], [4.25, 3.55], [8.1, 3.02], [8.1, 1.45],
+];
+
+// Shortest visible-step route. Re-evaluate from interpolated position each frame;
+// never use a shortcut that the engineer's footprint cannot pass.
+export function nextClinicalEngineerWaypoint(start: WalkPoint, target: WalkPoint): WalkPoint {
+  if (allowsClinicalEngineerSegment(start,target)) return target;
+  const nodes = [start, target, ...CE_ROUTE_NODES.filter(p => Math.hypot(p[0]-start[0], p[1]-start[1]) > .018)];
+  const distances = nodes.map((_,i) => i === 0 ? 0 : Infinity);
+  const visited = nodes.map(() => false);
+  const first = nodes.map(() => -1);
+  for (let i = 0; i < nodes.length; i++) {
+    const here = distances.reduce((best,d,j) => !visited[j] && d < (best < 0 ? Infinity : distances[best]) ? j : best, -1);
+    if (here < 0) break;
+    if (here === 1) return nodes[first[here]];
+    visited[here] = true;
+    for (let j = 1; j < nodes.length; j++) {
+      if (visited[j] || !allowsClinicalEngineerSegment(nodes[here],nodes[j])) continue;
+      const d = distances[here] + Math.hypot(nodes[here][0]-nodes[j][0],nodes[here][1]-nodes[j][1]);
+      if (d >= distances[j]) continue;
+      distances[j] = d;
+      first[j] = here === 0 ? j : first[here];
+    }
   }
   return start;
 }

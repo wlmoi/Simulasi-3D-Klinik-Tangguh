@@ -9,7 +9,8 @@ import { simulateClinic, getPatientPositionsAtTime } from '@/engines/simulationE
 import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
-import { nextClinicWaypoint } from '@/engines/clinicWalkRoutes';
+import { CLINICAL_ENGINEER_STOPS, nextClinicalEngineerWaypoint, nextClinicWaypoint } from '@/engines/clinicWalkRoutes';
+import { CLINIC_VEHICLE_INITIAL_SECONDS, getClinicVehiclePose } from '@/engines/clinicVehicleRoute';
 import { INDOOR_SEATS, VERANDA_SEATS, type WaitSeat } from '@/data/waitingSeats';
 import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
 import {
@@ -126,7 +127,7 @@ function createMiniRoleTag(label: string, bgColor: string, textColor = '#FFFFFF'
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.fillStyle = textColor;
-  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+  ctx.font = 'bold 26px Tahoma, Verdana, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 128, 33);
@@ -155,6 +156,9 @@ function createArticulatedHuman(
   }
 ) {
   const group = new THREE.Group();
+  const rig = new THREE.Group();
+  rig.name = "body-rig";
+  group.add(rig);
   [-0.08, 0.08].forEach((lx) => {
     const leg = new THREE.Mesh(
       new THREE.CylinderGeometry(0.06, 0.055, 0.32, 10),
@@ -174,7 +178,7 @@ function createArticulatedHuman(
     shin.castShadow = true;
     knee.add(shin);
     hip.add(leg,knee);
-    group.add(hip);
+    rig.add(hip);
   });
   const torso = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.16, 0.44, 6, 12),
@@ -182,7 +186,7 @@ function createArticulatedHuman(
   );
   torso.position.y = 0.86;
   torso.castShadow = true;
-  group.add(torso);
+  rig.add(torso);
 
   [-0.21, 0.21].forEach((ax) => {
     const arm = new THREE.Mesh(
@@ -193,10 +197,14 @@ function createArticulatedHuman(
     shoulder.position.set(ax, 1.07, 0);
     shoulder.rotation.z = ax < 0 ? 0.14 : -0.14;
     shoulder.userData.gait = ax < 0 ? -0.65 : 0.65;
+    shoulder.name = ax > 0 ? "right-shoulder" : "left-shoulder";
     arm.position.y = -0.23;
     arm.castShadow = true;
-    shoulder.add(arm);
-    group.add(shoulder);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.047,8,8), new THREE.MeshStandardMaterial({color:'#E5C2A3'}));
+    hand.name = ax > 0 ? 'right-hand' : 'left-hand';
+    hand.position.y = -.46;
+    shoulder.add(arm,hand);
+    rig.add(shoulder);
   });
 
   const head = new THREE.Mesh(
@@ -205,7 +213,7 @@ function createArticulatedHuman(
   );
   head.position.y = 1.34;
   head.castShadow = true;
-  group.add(head);
+  rig.add(head);
 
   if (options?.hasHelmet) {
     const helmet = new THREE.Mesh(
@@ -213,14 +221,14 @@ function createArticulatedHuman(
       new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.3, metalness: 0.15 })
     );
     helmet.position.y = 1.38;
-    group.add(helmet);
+    rig.add(helmet);
   } else {
     const hair = new THREE.Mesh(
       new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
       new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.85 })
     );
     hair.position.y = 1.36;
-    group.add(hair);
+    rig.add(hair);
   }
 
   const badge = new THREE.Mesh(
@@ -228,7 +236,7 @@ function createArticulatedHuman(
     new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.4 })
   );
   badge.position.set(0.07, 1.0, 0.15);
-  group.add(badge);
+  rig.add(badge);
 
   if (options?.hasMask) {
     const mask = new THREE.Mesh(
@@ -236,7 +244,7 @@ function createArticulatedHuman(
       new THREE.MeshStandardMaterial({ color: '#E0F2FE', roughness: 0.5 })
     );
     mask.position.set(0, 1.3, 0.12);
-    group.add(mask);
+    rig.add(mask);
   }
 
   if (options?.roleTag) {
@@ -265,13 +273,39 @@ function updateGait(actor: THREE.Group, dt: number, metresPerSecond: number) {
     const delta = Math.atan2(Math.sin(seat.facing-actor.rotation.y),Math.cos(seat.facing-actor.rotation.y));
     actor.rotation.y += delta * Math.min(1,dt*9);
   }
-  actor.children.forEach((limb) => {
+  (actor.getObjectByName("body-rig") ?? actor).children.forEach((limb) => {
     if (typeof limb.userData.gait !== 'number') return;
-    const swing = (1-seated)*Math.sin(phase)*amplitude*limb.userData.gait - (limb.userData.seatHip ? seated*Math.PI/2 : 0);
+    const reach = limb.name === 'right-shoulder' ? Number(actor.userData.reach) || 0 : 0;
+    const swing = (1-seated)*(1-reach)*Math.sin(phase)*amplitude*limb.userData.gait
+      - (limb.userData.seatHip ? seated*Math.PI/2 : 0) - 1.33 * reach;
     const knee = limb.getObjectByName('knee');
     if (knee) knee.rotation.x = seated*Math.PI/2;
     limb.rotation.x = THREE.MathUtils.lerp(limb.rotation.x, swing, 1 - Math.exp(-dt * 14));
   });
+}
+
+// Keep the navigation root beside the bed. Only the visual rig moves onto the mattress.
+const BED_SIDE = [9.73, 8.27] as const;
+const RECLINE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+const Y_AXIS = new THREE.Vector3(0,1,0);
+const blendStand = new THREE.Quaternion();
+const blendBed = new THREE.Quaternion();
+const bedOffset = new THREE.Vector3();
+
+function poseOnBed(actor: THREE.Group, dt: number, lieDown: boolean) {
+  const rig = actor.getObjectByName('body-rig');
+  if (!rig) return 0;
+  const old = Number(actor.userData.recline) || 0;
+  const progress = THREE.MathUtils.clamp(old + (lieDown ? 1 : -1) * dt / 1.22, 0, 1);
+  actor.userData.recline = progress;
+  const t = THREE.MathUtils.smoothstep(progress,0,1);
+  blendBed.setFromAxisAngle(Y_AXIS,-actor.rotation.y).multiply(RECLINE);
+  rig.quaternion.slerpQuaternions(blendStand,blendBed,t);
+  bedOffset.set(9.10-actor.position.x,.81,8.88-actor.position.z).applyAxisAngle(Y_AXIS,-actor.rotation.y);
+  rig.position.copy(bedOffset.multiplyScalar(t));
+  const tag = actor.children.find(obj => obj.userData.isRoleTag);
+  if (tag) tag.position.y = THREE.MathUtils.lerp(1.85,1.44,t);
+  return progress;
 }
 
 export function ClinicViewport3D() {
@@ -310,13 +344,13 @@ export function ClinicViewport3D() {
     labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
     patientsGroup: THREE.Group;
-    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean }>;
+    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; bedside: boolean; exiting?: boolean }>;
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
     clinicalEngMesh: THREE.Group | null;
     doctor1Mesh: THREE.Group | null;
     doctor2Mesh: THREE.Group | null;
-    doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean }>;
+    doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean; held: number }>;
     acLedMaterials: THREE.MeshStandardMaterial[];
     wallMaterials: THREE.MeshStandardMaterial[];
     roomFloorMap: Map<string, THREE.MeshStandardMaterial>;
@@ -346,7 +380,7 @@ export function ClinicViewport3D() {
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphicsQuality === 'high' ? 2 : 1.25));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setSize(Math.max(1,container.clientWidth), Math.max(1,container.clientHeight));
     renderer.shadowMap.enabled = graphicsQuality === 'high';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -473,6 +507,10 @@ export function ClinicViewport3D() {
 
     // Asphalt Village Access Road in front of parking
     addStyledBox(scene, 78, 0.05, 4.4, 8, 0.005, -10.4, '#2D3748', { roughness: 0.92, castShadow: false });
+    // Continuous asphalt connection from public road to the west visitor bays.
+    addStyledBox(scene,6.6,.052,2.70,2.0,.019,-8.65,'#334155',{roughness:.92,castShadow:false});
+    const arrivalCar = buildParkedCar('#0D9488');
+    scene.add(arrivalCar);
     for (let rx = -24; rx <= 40; rx += 3.6) {
       addStyledBox(scene, 1.8, 0.01, 0.14, rx, 0.036, -10.4, '#F8FAFC', { castShadow: false });
     }
@@ -691,14 +729,14 @@ export function ClinicViewport3D() {
     addPartition(1.6, 0.14, 13.5, 6.0);
 
     // === INTERACTIVE HINGED ROOM DOORS (Auto-Open for Patients/Nurses + Click to Open/Close!) ===
-    const doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean }> = [];
+    const doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean; held: number }> = [];
     CLINIC_ROOMS.forEach((room) => {
       if (room.doorOrientation !== 'horizontal') return;
       const dx = room.door[0];
       const dz = room.door[1];
       const dw = Math.min(1.05, room.doorWidth);
       const hingeX = dx - dw / 2;
-      const openDir = dz <= 4.1 ? -1 : 1; // Swing inward into each room
+      const openDir = dz <= 4.1 ? 1 : -1; // Swing inward into each room
 
       const pivot = new THREE.Group();
       pivot.position.set(hingeX, 0.28, dz);
@@ -746,7 +784,7 @@ export function ClinicViewport3D() {
       handle.userData.doorId = room.id;
 
       wallsGroup.add(pivot);
-      doors.push({ id: room.id, pivot, x: dx, z: dz, openDir, manualOpen: false });
+      doors.push({ id: room.id, pivot, x: dx, z: dz, openDir, manualOpen: false, held: 0 });
     });
 
     // === INDOOR SPLIT AIR CONDITIONING (AC) UNITS IN CLINICAL ROOMS ===
@@ -880,13 +918,14 @@ export function ClinicViewport3D() {
       ws.position.set(ox + 1.15, yFloor, 7.35);
       furnGroup.add(ws);
 
-      const bed = buildExaminationBed('#025aab', false);
-      bed.position.set(ox + 2.65, yFloor, 8.65);
-      furnGroup.add(bed);
-
-      const lamp = buildExamLamp();
-      lamp.position.set(ox + 2.05, yFloor, 8.95);
-      furnGroup.add(lamp);
+      if (ox === 0) {
+        const bed = buildExaminationBed('#025aab', false);
+        bed.position.set(ox + 2.65, yFloor, 8.65);
+        furnGroup.add(bed);
+        const lamp = buildExamLamp();
+        lamp.position.set(ox + 2.05, yFloor, 8.95);
+        furnGroup.add(lamp);
+      }
 
       const sink = buildClinicalSink();
       sink.position.set(ox + 0.6, yFloor, 9.45);
@@ -898,6 +937,28 @@ export function ClinicViewport3D() {
         roughness: 0.4,
       });
     });
+
+    // The east consultation room doubles as a visually distinct, conceptual dental bay.
+    // Its general consultation capacity in the simulation is unchanged.
+    const dentalBay = new THREE.Group();
+    dentalBay.position.set(6.06,yFloor,8.67);
+    addStyledBox(dentalBay,.74,.16,1.51,0,.16,0,'#DCE7ED');
+    addStyledBox(dentalBay,.42,.37,.53,0,.35,.05,'#AABFCB');
+    addStyledBox(dentalBay,.62,.15,.57,0,.59,.12,'#0F9F99');
+    addStyledBox(dentalBay,.60,.12,.60,0,.51,.56,'#0F9F99').rotation.x = -.16;
+    addStyledBox(dentalBay,.61,.14,.62,0,.78,-.34,'#0F9F99').rotation.x = .59;
+    addStyledBox(dentalBay,.32,.12,.23,0,.97,-.65,'#0B716E');
+    addStyledBox(dentalBay,.28,.15,.28,.55,.83,.01,'#F1F5F9');
+    addStyledBox(dentalBay,.08,1.57,.08,.53,.8,-.62,'#C5D5DE');
+    addStyledBox(dentalBay,.63,.06,.065,.35,1.57,-.62,'#C5D5DE');
+    addStyledBox(dentalBay,.09,.21,.07,.04,1.47,-.62,'#C5D5DE');
+    addStyledBox(dentalBay,.37,.105,.23,.04,1.34,-.62,'#F1F5F9');
+    addStyledBox(dentalBay,.24,.035,.16,.04,1.28,-.62,'#DDF7FF',{emissive:'#A5E7FF',emissiveIntensity:.55});
+    addStyledBox(dentalBay,.32,.04,.38,-.42,.89,.1,'#CBD5E1');
+    [-.52,-.44,-.36].forEach(x => {
+      addStyledBox(dentalBay,.032,.04,.19,x,.925,.09,'#475569');
+    });
+    furnGroup.add(dentalBay);
 
     // 5. TREATMENT ROOM (x: 7..11, z: 6..10)
     const treatBed = buildExaminationBed('#025aab', true);
@@ -1211,7 +1272,7 @@ export function ClinicViewport3D() {
 
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
-    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean }>();
+    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; bedside: boolean; exiting?: boolean }>();
     scene.add(staffGroup);
     scene.add(patientsGroup);
 
@@ -1288,15 +1349,40 @@ export function ClinicViewport3D() {
     const onResize = () => {
       if (!container) return;
       const w = container.clientWidth;
-      const h = Math.max(1, container.clientHeight);
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    const sceneSizeObserver = new ResizeObserver(onResize);
+    sceneSizeObserver.observe(container);
+
+    const cePickupProp = addStyledBox(furnGroup,.12,.085,.19,14.27,yFloor+.92,1.71,'#FACC15');
+    let frontHold = 0;
+    // Test the intended crossing against the animated leaves, not just the doorway geometry.
+    function doorTravelLimit(x: number, z: number, nextX: number, nextZ: number, now: number) {
+      const dz = nextZ-z;
+      if (Math.abs(dz) < 1e-6) return 1;
+      let limit = 1;
+      const check = (cx: number, cz: number, half: number, ready: boolean, hold: () => void) => {
+        const across = (cz-z)/dz;
+        if (across < 0 || across > 1.001 || Math.abs(x+(nextX-x)*across-cx) > half) return;
+        const gap = Math.abs(cz-z);
+        if (gap < 1.65) hold();
+        if (!ready) limit = Math.min(limit,Math.max(0,gap-.36)/Math.abs(dz));
+      };
+      check(3,0,.70,frontDoorPanel.position.x > 4.65,() => { frontHold = now+950; });
+      for(const door of doors) {
+        check(door.x,door.z,.46,Math.abs(door.pivot.rotation.y)>1.44,() => { door.held = now+950; });
+      }
+      return limit;
+    }
 
     const smokeDummy = new THREE.Object3D();
     let lastTime = performance.now();
+    let vehicleSeconds = CLINIC_VEHICLE_INITIAL_SECONDS;
     let rafId = 0;
 
     const labelWorld = new THREE.Vector3();
@@ -1319,6 +1405,12 @@ export function ClinicViewport3D() {
       if (!state.tourActive && state.simPlaying) {
         state.advanceSimTime(dt * 1.35);
       }
+
+      if (state.tourActive ? state.tourPlaying : state.simPlaying) vehicleSeconds += dt;
+      const vehicle = getClinicVehiclePose(vehicleSeconds);
+      arrivalCar.position.set(vehicle.x,.052,vehicle.z);
+      arrivalCar.rotation.y = vehicle.yaw;
+      arrivalCar.visible = vehicle.visible;
 
       const isExt = state.viewingMode === 'exterior';
       const isExp = state.viewingMode === 'exploded';
@@ -1352,27 +1444,33 @@ export function ClinicViewport3D() {
       };
 
       // Smooth patient walking interpolation + find actively moving clinical patient for Nurse Escort (respects Toilet privacy!)
-      let escortedX: number | null = null;
-      let escortedZ: number | null = null;
+
+      let patientOnBed: THREE.Group | null = null;
       for (const [pid, entry] of refs.patientMeshMap.entries()) {
+        const patient = entry.mesh;
+        const atBed = entry.bedside &&
+          Math.hypot(patient.position.x-BED_SIDE[0],patient.position.z-BED_SIDE[1]) < .075;
+        if (atBed && !patientOnBed) patientOnBed = patient;
+        const lying = poseOnBed(patient,dt,atBed && patientOnBed === patient);
+        if (lying > .001 || atBed) {
+          updateGait(patient,dt,0);
+          continue;
+        }
         const [nextX, nextZ] = nextClinicWaypoint([entry.mesh.position.x, entry.mesh.position.z], [entry.targetX, entry.targetZ]);
         const dx = nextX - entry.mesh.position.x;
         const dz = nextZ - entry.mesh.position.z;
         const dist = Math.hypot(dx, dz);
         // Responsive smooth glide so patients hug doorways & corridor turns cleanly without cutting corners
         const speed = dist < 0.025 ? 0 : Math.min(1.95, dist * 5.6);
-        const followRate = dist > 0 ? Math.min(1, speed * dt / dist) : 0;
+        const maxFraction = doorTravelLimit(entry.mesh.position.x,entry.mesh.position.z,nextX,nextZ,now);
+        const followRate = dist > 0 ? Math.min(maxFraction, speed * dt / dist) : 0;
         entry.mesh.position.x += dx * followRate;
         entry.mesh.position.z += dz * followRate;
-        updateGait(entry.mesh, dt, speed);
-        if (dist > 0.04) {
+        updateGait(entry.mesh, dt, dt > 0 ? dist*followRate/dt : 0);
+        if (dist > 0.04 && followRate > .0001) {
           const desiredRot = Math.atan2(dx, dz);
           entry.mesh.rotation.y = lerpAngle(entry.mesh.rotation.y, desiredRot, dt * 7.5);
           entry.mesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.5 + pid)) * 0.036;
-          if (!entry.usingToilet && escortedX === null && entry.mesh.position.z > 2.6 && entry.mesh.position.z < 9.2) {
-            escortedX = entry.mesh.position.x;
-            escortedZ = entry.mesh.position.z;
-          }
         } else {
           entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, 0.28, dt * 6.0);
         }
@@ -1397,25 +1495,45 @@ export function ClinicViewport3D() {
         if (mop) mop.rotation.z = 0.12 + (speed < 0.06 ? 0.16 * Math.sin(elapsed * 4) : 0.04 * Math.sin(elapsed * 5));
       }
 
-      function moveOnClinicPath(actor: THREE.Group, x: number, z: number, maxSpeed: number) {
-        const [nextX, nextZ] = nextClinicWaypoint([actor.position.x, actor.position.z], [x,z]);
+      function moveOnClinicPath(actor: THREE.Group, x: number, z: number, maxSpeed: number, waypoint = nextClinicWaypoint) {
+        const [nextX, nextZ] = waypoint([actor.position.x, actor.position.z], [x,z]);
         const dx = nextX - actor.position.x;
         const dz = nextZ - actor.position.z;
         const dist = Math.hypot(dx,dz);
         const speed = dist > .018 ? Math.min(maxSpeed, dist * 4) : 0;
         if (speed > 0) {
-          const fraction = Math.min(1, speed * dt / dist);
+          const fraction = Math.min(doorTravelLimit(actor.position.x,actor.position.z,nextX,nextZ,now), speed * dt / dist);
           actor.position.x += dx * fraction;
           actor.position.z += dz * fraction;
           actor.rotation.y = lerpAngle(actor.rotation.y, Math.atan2(dx,dz), dt * 7);
         }
-        updateGait(actor, dt, speed);
+        const advance = dist > 0 ? Math.min(doorTravelLimit(actor.position.x,actor.position.z,nextX,nextZ,now)*dist/dt,speed) : 0;
+        updateGait(actor,dt,Number.isFinite(advance) ? advance : 0);
       }
 
       if (refs.escortNurseMesh) {
-        const targetX = escortedX === null ? 12.0 : Math.max(.35, Math.min(15.6, escortedX));
-        const targetZ = escortedZ === null ? 1.55 : Math.max(.35, Math.min(9.45, escortedZ));
-        moveOnClinicPath(refs.escortNurseMesh, targetX, targetZ, 1.1);
+        const nurse = refs.escortNurseMesh;
+        const atTriage = [...refs.patientMeshMap.values()].some(({mesh}) =>
+          Math.hypot(mesh.position.x-11.45,mesh.position.z-2.35)<.32);
+        const x = 11.98;
+        const z = atTriage ? 2.50 : 2.98;
+        const working = atTriage && Math.hypot(nurse.position.x-x,nurse.position.z-z)<.09;
+        nurse.userData.reach = working ? .47+.30*Math.sin(tSec*2.2) : 0;
+        if (working) nurse.rotation.y = lerpAngle(nurse.rotation.y,-Math.PI/2,dt*6);
+        moveOnClinicPath(nurse,x,z,.95);
+      }
+      const treatmentNurse = refs.staffGroup.getObjectByName('staff-nurse2');
+      if (treatmentNurse instanceof THREE.Group) {
+        const besidePatient = Boolean(patientOnBed);
+        const x = 8.50;
+        const z = besidePatient ? 8.34 : 7.23;
+        const there = Math.hypot(treatmentNurse.position.x-x,treatmentNurse.position.z-z)<.10;
+        const prop = treatmentNurse.getObjectByName('check-device');
+        const inspecting = besidePatient && there;
+        treatmentNurse.userData.reach = inspecting ? Math.max(0, .48 + .41*Math.sin(tSec*2.15)) : 0;
+        if (prop) prop.visible = inspecting;
+        if (inspecting) treatmentNurse.rotation.y = lerpAngle(treatmentNurse.rotation.y,Math.PI/2,dt*7);
+        moveOnClinicPath(treatmentNurse,x,z,.95);
       }
       // Dynamic Doctors Movement: Doctors step from Desk -> Examination Bed when examining a patient!
       const updateDoctor = (docMesh: THREE.Group | null, roomMinX: number, roomMaxX: number, deskX: number, bedSideX: number, phaseOffset: number) => {
@@ -1431,29 +1549,42 @@ export function ClinicViewport3D() {
         const atBed = hasPatientInRoom && Math.floor((tSec + phaseOffset) / 5.5) % 2 === 1;
         const dxTarget = atBed ? bedSideX : deskX;
         const dzTarget = atBed ? 8.35 : 6.75;
-        const ddx = dxTarget - docMesh.position.x;
-        const ddz = dzTarget - docMesh.position.z;
-        const ddist = Math.hypot(ddx, ddz);
-        updateGait(docMesh, dt, Math.min(1.3, ddist * 2.4));
-        docMesh.position.x = THREE.MathUtils.lerp(docMesh.position.x, dxTarget, Math.min(1, dt * 2.4));
-        docMesh.position.z = THREE.MathUtils.lerp(docMesh.position.z, dzTarget, Math.min(1, dt * 2.4));
-        if (ddist > 0.05) {
-          docMesh.rotation.y = lerpAngle(docMesh.rotation.y, Math.atan2(ddx, ddz), dt * 6.0);
-          docMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.2 + phaseOffset)) * 0.032;
-        } else {
-          const idleFacing = atBed ? Math.PI * 0.45 : 0; // Face exam bed when checking, or face patient across desk
-          docMesh.rotation.y = lerpAngle(docMesh.rotation.y, idleFacing, dt * 4.5);
-          docMesh.position.y = THREE.MathUtils.lerp(docMesh.position.y, 0.28, dt * 5.0);
+        // Keep the route on the free side of the desk, rather than a direct diagonal.
+        const aisleX = bedSideX;
+        const nearDeskRow = docMesh.position.z < 6.82;
+        const beside = Math.abs(docMesh.position.x-aisleX)<.13;
+        const stepX = atBed ? aisleX : nearDeskRow ? deskX : aisleX;
+        const stepZ = atBed ? beside || !nearDeskRow ? dzTarget : 6.73 : 6.73;
+        moveOnClinicPath(docMesh,stepX,stepZ,.90);
+        if (Math.hypot(docMesh.position.x-dxTarget,docMesh.position.z-dzTarget)<.13) {
+          docMesh.rotation.y = lerpAngle(docMesh.rotation.y,atBed ? Math.PI/2 : 0,dt*4.5);
         }
       };
-      updateDoctor(refs.doctor1Mesh, 0.0, 3.5, 1.05, 1.95, 0);
-      updateDoctor(refs.doctor2Mesh, 3.5, 7.0, 4.55, 5.45, 2.7);
+      updateDoctor(refs.doctor1Mesh, 0.0, 3.5, 1.05, 2.10, 0);
+      updateDoctor(refs.doctor2Mesh, 3.5, 7.0, 4.55, 5.60, 2.7);
 
       // CE visits modeled rooms only. All transfers funnel through real doors.
       if (refs.clinicalEngMesh) {
-        const round = Math.floor(tSec / 20) % 3;
-        const [x,z] = ([[14.75,2.45],[9.0,7.1],[7.25,1.35]] as const)[round];
-        moveOnClinicPath(refs.clinicalEngMesh, x, z, 1.02);
+        const ce = refs.clinicalEngMesh;
+        const visits = CLINICAL_ENGINEER_STOPS;
+        const visit = Number(ce.userData.visit) || 0;
+        const [x,z] = visits[visit];
+        const arrived = Math.hypot(ce.position.x-x, ce.position.z-z)<.10;
+        const dwell = arrived ? (Number(ce.userData.dwell)||0)+dt : 0;
+        ce.userData.dwell = dwell;
+        const pickup = arrived && visit===0 && dwell>.45 && dwell<2.05;
+        ce.userData.reach = pickup ? Math.sin(Math.PI*Math.min(1,(dwell-.45)/1.60)) : 0;
+        if (arrived && visit===0) ce.rotation.y = lerpAngle(ce.rotation.y,-Math.PI/2,dt*7);
+        if (arrived && visit===0 && dwell>1.22) ce.userData.carrying = true;
+        if (visit===2 && dwell>2.8) ce.userData.carrying = false;
+        const caseInHand = ce.getObjectByName('ce-hand-device');
+        if (caseInHand) caseInHand.visible = Boolean(ce.userData.carrying);
+        cePickupProp.visible = !ce.userData.carrying;
+        if (dwell>3.1) {
+          ce.userData.visit = (visit+1)%visits.length;
+          ce.userData.dwell = 0;
+        }
+        moveOnClinicPath(ce,x,z,1.08,nextClinicalEngineerWaypoint);
       }
       for (const actor of refs.staffGroup.children) {
         if (actor.userData.shelterTarget) {
@@ -1462,32 +1593,17 @@ export function ClinicViewport3D() {
         }
       }
 
-      const frontNear = [...refs.patientsGroup.children, ...refs.staffGroup.children].some(
-        (actor) => Math.abs(actor.position.x - 3) < .72 && Math.abs(actor.position.z) < 1.15);
-      frontDoorPanel.position.x = THREE.MathUtils.lerp(frontDoorPanel.position.x, frontNear ? 4.8 : 3, Math.min(1, dt * 7));
-      // Smooth Hinged Door Auto-Open (when Patient, Nurse, or Clinical Engineer approaches) + Manual Toggle
-      refs.doors.forEach((door) => {
-        let nearPerson = door.manualOpen;
-        if (!nearPerson) {
-          refs.patientMeshMap.forEach((entry) => {
-            if (Math.hypot(entry.mesh.position.x - door.x, entry.mesh.position.z - door.z) < 1.65) {
-              nearPerson = true;
-            }
-          });
-        }
-        if (!nearPerson && refs.escortNurseMesh) {
-          if (Math.hypot(refs.escortNurseMesh.position.x - door.x, refs.escortNurseMesh.position.z - door.z) < 1.65) {
-            nearPerson = true;
-          }
-        }
-        if (!nearPerson && refs.clinicalEngMesh) {
-          if (Math.hypot(refs.clinicalEngMesh.position.x - door.x, refs.clinicalEngMesh.position.z - door.z) < 1.65) {
-            nearPerson = true;
-          }
-        }
-        const targetAngle = nearPerson ? door.openDir * 1.38 : 0;
-        door.pivot.rotation.y = THREE.MathUtils.lerp(door.pivot.rotation.y, targetAngle, dt * 4.2);
-      });
+      const feet = [...refs.patientsGroup.children, ...refs.staffGroup.children];
+      const frontInThreshold = feet.some(actor => Math.abs(actor.position.x-3) < .72 && Math.abs(actor.position.z)<.24);
+      if (frontInThreshold) frontHold = now+850;
+      const frontTarget = frontHold > now ? 4.8 : 3;
+      frontDoorPanel.position.x = THREE.MathUtils.lerp(frontDoorPanel.position.x,frontTarget,1-Math.exp(-dt*5.8));
+      for (const door of doors) {
+        const inThreshold = feet.some(actor => Math.abs(actor.position.x-door.x)<.44 && Math.abs(actor.position.z-door.z)<.28);
+        if (inThreshold) door.held = now+850;
+        const target = door.manualOpen || door.held>now ? door.openDir*Math.PI/2 : 0;
+        door.pivot.rotation.y = THREE.MathUtils.lerp(door.pivot.rotation.y,target,1-Math.exp(-dt*5.8));
+      }
 
       // Slow dignified camera orbit during guided tour
       if (state.tourActive && state.tourPlaying && state.viewingMode !== 'walkthrough') {
@@ -1587,6 +1703,7 @@ export function ClinicViewport3D() {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      sceneSizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
@@ -1696,6 +1813,7 @@ export function ClinicViewport3D() {
 
     // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), 1 Maintenance / Clinical Engineer, and 1 Satpam
     const cleanerPatrolTime = refs.cleanerMesh?.userData.patrolTime ?? 0;
+    const ceMotion = refs.clinicalEngMesh?.userData;
     const oldStaff = new Map(refs.staffGroup.children.filter(actor => actor.name).map(actor => [actor.name, actor.position.clone()]));
     refs.staffGroup.clear();
     refs.escortNurseMesh = null;
@@ -1758,9 +1876,14 @@ export function ClinicViewport3D() {
       new THREE.BoxGeometry(0.12, 0.22, 0.28),
       new THREE.MeshStandardMaterial({ color: '#F59E0B', roughness: 0.4, metalness: 0.2 })
     );
-    ceToolCase.position.set(0.28, 0.52, 0.08);
-    clinicalEng.add(ceToolCase);
-    clinicalEng.position.set(14.75, 0.28, 2.45); clinicalEng.name = 'staff-engineer'; if (oldStaff.has(clinicalEng.name)) clinicalEng.position.copy(oldStaff.get(clinicalEng.name)!);
+    ceToolCase.geometry.dispose();
+    ceToolCase.geometry = new THREE.BoxGeometry(.12,.085,.19);
+    ceToolCase.name = 'ce-hand-device';
+    ceToolCase.position.set(0,-.025,.055);
+    ceToolCase.visible = false;
+    clinicalEng.getObjectByName('right-hand')?.add(ceToolCase);
+    if (ceMotion) Object.assign(clinicalEng.userData,ceMotion);
+    clinicalEng.position.set(14.77, 0.28, 1.71); clinicalEng.name = 'staff-engineer'; if (oldStaff.has(clinicalEng.name)) clinicalEng.position.copy(oldStaff.get(clinicalEng.name)!);
     refs.staffGroup.add(clinicalEng);
     refs.clinicalEngMesh = clinicalEng;
 
@@ -1826,7 +1949,7 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      n1.position.set(12.0, 0.28, 1.55); n1.name = 'staff-nurse1'; if (oldStaff.has(n1.name)) n1.position.copy(oldStaff.get(n1.name)!);
+      n1.position.set(11.98, 0.28, 2.98); n1.name = 'staff-nurse1'; if (oldStaff.has(n1.name)) n1.position.copy(oldStaff.get(n1.name)!);
       refs.staffGroup.add(n1);
       refs.escortNurseMesh = n1;
     }
@@ -1847,7 +1970,16 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      n2.position.set(8.6, 0.28, 7.25);
+      n2.name = 'staff-nurse2';
+      n2.position.set(8.50,.28,7.23);
+      const oldN2 = oldStaff.get(n2.name);
+      if (oldN2) n2.position.copy(oldN2);
+      const device = new THREE.Mesh(new THREE.BoxGeometry(.13,.035,.17),
+        new THREE.MeshStandardMaterial({color:'#47D2DB',roughness:.38}));
+      device.name = 'check-device';
+      device.position.set(0,-.025,.05);
+      device.visible = false;
+      n2.getObjectByName('right-hand')?.add(device);
       refs.staffGroup.add(n2);
     }
 
@@ -2012,9 +2144,20 @@ export function ClinicViewport3D() {
     if (!refs) return;
 
     const pts = getPatientPositionsAtTime(simResult, simTimeMin, wildfireVisible);
+    const previous = refs.patientsGroup.userData.visualTime as number | undefined;
+    refs.patientsGroup.userData.visualTime = simTimeMin;
+    const continuous = previous !== undefined && simTimeMin >= previous && simTimeMin-previous < 5;
     const activeIds = new Set(pts.map((p) => p.patientId));
     refs.patientMeshMap.forEach((entry, pid) => {
       if (!activeIds.has(pid)) {
+        if (continuous && entry.exiting && Math.hypot(entry.mesh.position.x-3,entry.mesh.position.z+3.2)>.15) {
+          // Let a patient already in the exit stage complete the walk before removing their mesh.
+          entry.targetX = 3;
+          entry.targetZ = -3.2;
+          entry.bedside = false;
+          entry.mesh.userData.seat = undefined;
+          return;
+        }
         entry.mesh.traverse((obj) => {
           const m = obj as THREE.Mesh;
           if (m.geometry) m.geometry.dispose();
@@ -2043,6 +2186,8 @@ export function ClinicViewport3D() {
       const targetZ = needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
         existing.mesh.userData.seat = needsIndoorWaiting ? undefined : pt.seat;
+        existing.bedside = pt.state === "treat" && !isToilet && Math.hypot(targetX-BED_SIDE[0],targetZ-BED_SIDE[1]) < .09;
+        existing.exiting = pt.state === "completion" || pt.state === "referral";
         existing.targetX = targetX;
         existing.targetZ = targetZ;
         return;
@@ -2099,9 +2244,14 @@ export function ClinicViewport3D() {
           evidence: 'simulation_result',
         },
       });
-      actor.position.set(existing ? existing.mesh.position.x : targetX, 0.28,
-        existing ? existing.mesh.position.z : targetZ);
+      const arriving = !existing && continuous && pt.state === 'registration';
+      actor.position.set(existing ? existing.mesh.position.x : arriving ? 3 : targetX, 0.28,
+        existing ? existing.mesh.position.z : arriving ? -3.35 : targetZ);
       actor.userData.seat = needsIndoorWaiting ? undefined : pt.seat;
+      if (existing) {
+        actor.userData.recline = existing.mesh.userData.recline;
+        actor.rotation.y = existing.mesh.rotation.y;
+      }
       if (pt.isWaiting) {
         const halo = new THREE.Mesh(
           new THREE.SphereGeometry(0.08, 10, 10),
@@ -2117,6 +2267,8 @@ export function ClinicViewport3D() {
         targetZ,
         isWaiting: pt.isWaiting,
         usingToilet: isToilet,
+        exiting: pt.state === "completion" || pt.state === "referral",
+        bedside: pt.state === "treat" && !isToilet && Math.hypot(targetX-BED_SIDE[0],targetZ-BED_SIDE[1]) < .09,
       });
     });
   }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, viewingMode === 'floorplan']);

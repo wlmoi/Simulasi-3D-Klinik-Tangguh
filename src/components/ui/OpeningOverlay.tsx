@@ -78,7 +78,8 @@ export function OpeningOverlay() {
         >
           <ClinicLogo className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
           <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.14em] text-blue-200 font-semibold leading-tight">
-            {GROUP_LABEL[language]}
+            <span className="sm:hidden">{language === 'id' ? 'EB4013 Kelompok 5' : 'EB4013 Group 5'}</span>
+            <span className="hidden sm:inline">{GROUP_LABEL[language]}</span>
           </span>
         </motion.div>
 
@@ -88,7 +89,7 @@ export function OpeningOverlay() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.14 }}
-            className="text-3xl sm:text-[46px] md:text-[56px] leading-[1.05] font-extrabold tracking-tight bg-gradient-to-r from-white via-blue-100 to-[#8b98ff] bg-clip-text text-transparent drop-shadow-[0_2px_18px_rgba(61,78,232,0.4)]"
+            className="text-[clamp(1.625rem,7.5vw,2rem)] sm:text-[46px] md:text-[56px] leading-[1.05] font-extrabold tracking-tight bg-gradient-to-r from-white via-blue-100 to-[#8b98ff] bg-clip-text text-transparent drop-shadow-[0_2px_18px_rgba(61,78,232,0.4)]"
           >
             {OFFICIAL_PROJECT_TITLE}
           </motion.h2>
@@ -103,7 +104,7 @@ export function OpeningOverlay() {
         </div>
 
         {/* Glowing Animated Clinical ECG Heartbeat Line */}
-        <div className="w-60 sm:w-80 h-7 overflow-hidden">
+        <div className="hidden w-60 overflow-hidden sm:block sm:h-7 sm:w-80">
           <svg
             viewBox="0 0 320 32"
             fill="none"
@@ -133,9 +134,7 @@ export function OpeningOverlay() {
         >
           <MapPin className="w-4 h-4 text-[#6d7bf0] shrink-0 mt-0.5 sm:mt-0" />
           <span className="leading-relaxed">
-            {language === 'id'
-              ? 'Berada di tengah permukiman warga Desa Pangkalan Panduk (Jl. Lintas Bono) sehingga masyarakat sekitar mendapatkan akses layanan medis cepat dan ruang aman asap karhutla.'
-              : 'Strategically centered among Pangkalan Panduk Village households (Jl. Lintas Bono) for rapid primary care and wildfire haze protection.'}
+            Pangkalan Panduk, Pelalawan, Riau
           </span>
         </motion.div>
 

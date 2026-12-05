@@ -85,7 +85,12 @@ body {
     transform: none;
     overflow-y: auto;
   }
-  [data-mobile-panel="open"] > :is(.sim-scene, .sim-inspection) { display: none; }
+  /* Keep canvas dimensions stable while the analysis screen covers the scene. */
+  [data-mobile-panel="open"] > .sim-scene { visibility: hidden; pointer-events: none; }
+  [data-mobile-panel="open"] > .sim-inspection { display: none; }
+  .sim-mobile-panel :is(input[type="number"], input[type="text"], select),
+  dialog :is(input[type="number"], input[type="text"], select) { font-size: 16px; }
+  .sim-module-menu button, .sim-mobile-panel-toolbar button { touch-action: manipulation; }
   .sim-mobile-panel {
     position: absolute;
     inset: 3.5rem 0 0;

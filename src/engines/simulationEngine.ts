@@ -333,7 +333,7 @@ function getUnobstructedRoomSpot(
   if (roomId === 'triage') return [11.45, 2.35];
   if (roomId === 'consult1') return [1.15, 8.05];
   if (roomId === 'consult2') return [4.65, 8.05];
-  if (roomId === 'treat') return [8.85, 8.25];
+  if (roomId === 'treat') return [9.73, 8.27];
   const room = getRoomById(roomId);
   return room ? getRoomCenter(room) : [3.0, 1.5];
 }

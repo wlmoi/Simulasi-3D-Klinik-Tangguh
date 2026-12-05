@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLINIC_ROOMS } from '@/data/clinicLayout';
 import { DEFAULT_SIMULATION_PARAMS, SCENARIO_PRESETS, getPatientPositionsAtTime, simulateClinic } from '@/engines/simulationEngine';
-import { allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
+import { CLINICAL_ENGINEER_STOPS, allowsClinicalEngineerSegment, allowsPatientWalkSegment, nextClinicalEngineerWaypoint, allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
 
-const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => [room.x + room.w / 2, room.z + room.d / 2]);
+const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => room.id === "treat" ? [9.73,8.27] : [room.x + room.w / 2, room.z + room.d / 2]);
 const points: WalkPoint[] = [...rooms, [3,-3.4],[.65,-1.75],[16.95,5.85],[9,10.9],[5,5],[3.95,.74]];
 describe('NPC door routing', () => {
   it('rejects wall shortcuts, while accepting actual entry and room thresholds', () => {
@@ -56,7 +56,7 @@ describe('rendered patient journeys by scenario', () => {
         const next: WalkPoint = [start[0]+dx*fraction,start[1]+dz*fraction];
         if (fraction) {
           traversals++;
-          if(!allowsWalkSegment(start,next)) blocked++;
+          if(!allowsPatientWalkSegment(start,next)) blocked++;
         }
         positions.set(p.patientId,next);
       }
@@ -68,4 +68,37 @@ describe('rendered patient journeys by scenario', () => {
     if (scenario === 'karhutla') expect(states).toContain('referral');
     if (sim.referrals > 0) expect(states).toContain('referral');
   });
+});
+describe('Clinical Engineer furniture-aware route', () => {
+  it('rejects the sofa shortcut and clears the reception counter via the east aisle', () => {
+    expect(allowsWalkSegment([4.25,3.55], CLINICAL_ENGINEER_STOPS[2])).toBe(true);
+    expect(allowsClinicalEngineerSegment([4.25,3.55], CLINICAL_ENGINEER_STOPS[2])).toBe(false);
+    expect(allowsClinicalEngineerSegment([8.1,3.02], [8.1,1.45])).toBe(true);
+  });
+
+  it('reaches every equipment stop in both directions with renderer-sized motion', () => {
+    for (const a of CLINICAL_ENGINEER_STOPS) for (const b of CLINICAL_ENGINEER_STOPS) {
+      let p = a;
+      for (let frame = 0; frame < 1200 && Math.hypot(b[0]-p[0], b[1]-p[1]) > .025; frame++) {
+        const step = nextClinicalEngineerWaypoint(p,b);
+        const dx = step[0]-p[0], dz = step[1]-p[1], dist = Math.hypot(dx,dz);
+        if (dist <= .018) break;
+        const f = Math.min(1, Math.min(1.02, dist * 4) / 60 / dist);
+        const q: WalkPoint = [p[0] + f*dx, p[1] + f*dz];
+        expect(allowsClinicalEngineerSegment(p,q), JSON.stringify([a,b,p,q])).toBe(true);
+        p = q;
+      }
+      expect(Math.hypot(b[0]-p[0], b[1]-p[1]),JSON.stringify([a,b,p])).toBeLessThan(.026);
+    }
+  });
+});
+
+it('walks up the east side of the treatment bed instead of through it', () => {
+  const bedside: WalkPoint = [9.73,8.27];
+  const hall: WalkPoint = [9,6.2];
+  expect(allowsPatientWalkSegment(hall,bedside)).toBe(false);
+  for (const pair of [[hall,bedside],[bedside,hall]]) {
+    const route = planClinicWalk(pair[0],pair[1]);
+    route.slice(1).forEach((next,i) => expect(allowsPatientWalkSegment(route[i],next)).toBe(true));
+  }
 });

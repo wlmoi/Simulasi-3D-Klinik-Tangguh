@@ -72,7 +72,7 @@ export function HeaderNav() {
   const canTogglePanel = ['simulasi', 'alur', 'teknologi', 'kelayakan'].includes(activeModule);
 
   return (
-    <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#0B1724] border-b border-slate-800/90 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3">
+    <header className="fixed top-0 inset-x-0 z-30 h-14 bg-[#0B1724] border-b border-slate-800/90 px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-3">
       {/* Left: Project identity */}
       <div className="flex items-center gap-2 min-w-0">
         <ClinicLogo className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
@@ -91,16 +91,16 @@ export function HeaderNav() {
 
       {/* Center: Clean Unified Dropdown Menu for All 6 Modules */}
       {hasStarted && (
-        <div ref={menuRef} className="relative">
+        <div ref={menuRef} className="relative min-w-0 max-w-[calc(100%-12.5rem)] sm:max-w-none">
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-label="Menu Modul"
-            className="flex items-center gap-1.5 sm:gap-2 rounded-md bg-slate-900 hover:bg-[#025aab]/40 border border-[#3d4ee8]/80 min-h-11 px-2.5 sm:px-3.5 lg:min-h-0 lg:py-1.5 text-xs font-semibold text-slate-100 transition-colors"
+            className="flex items-center gap-1.5 sm:gap-2 rounded-md bg-slate-900 hover:bg-[#025aab]/40 border border-[#3d4ee8]/80 min-h-11 max-w-full px-2 sm:px-3.5 lg:min-h-0 lg:py-1.5 text-xs font-semibold text-slate-100 transition-colors"
           >
             <CurrentIcon className="w-3.5 h-3.5 text-[#6d7bf0] shrink-0" />
-            <span className="max-w-[110px] sm:max-w-none truncate">{t.nav[activeModule]}</span>
+            <span className="min-w-0 truncate max-w-[110px] sm:max-w-none">{t.nav[activeModule]}</span>
             <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
           </button>
 
@@ -139,14 +139,14 @@ export function HeaderNav() {
       )}
 
       {/* Right: Tour trigger, panel toggle, graphics quality, ID EN switch, personal branding */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {hasStarted && !tourActive && (
           <button
             type="button"
             onClick={startGuidedTour}
             aria-label={t.playGuidedTour}
             title={t.playGuidedTour}
-            className="flex min-h-11 min-w-9 items-center justify-center gap-1.5 rounded bg-[#3d4ee8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#025aab] lg:min-h-0 lg:px-3 lg:py-1.5"
+            className="flex min-h-11 min-w-10 items-center justify-center gap-1.5 rounded bg-[#3d4ee8] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#025aab] lg:min-h-0 lg:px-3 lg:py-1.5"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span className="hidden lg:inline">{t.playGuidedTour}</span>
@@ -160,7 +160,7 @@ export function HeaderNav() {
             aria-label={language === 'id' ? 'Panel modul' : 'Module panel'}
             aria-pressed={panelOpen}
             title={language === 'id' ? 'Panel modul' : 'Module panel'}
-            className={`grid min-h-11 min-w-9 place-items-center rounded border text-xs transition-colors lg:min-h-0 lg:min-w-0 lg:p-1.5 ${
+            className={`grid min-h-11 min-w-10 place-items-center rounded border text-xs transition-colors lg:min-h-0 lg:min-w-0 lg:p-1.5 ${
               panelOpen
                 ? 'border-[#3d4ee8] bg-[#3d4ee8]/20 text-[#6d7bf0]'
                 : 'border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white'
@@ -185,7 +185,7 @@ export function HeaderNav() {
           <button
             type="button"
             onClick={() => setLanguage('id')}
-            className={`min-h-9 px-1.5 lg:min-h-0 lg:px-2 lg:py-0.5 rounded text-[11px] font-bold transition-colors ${
+            className={`min-h-10 min-w-7 px-1 lg:min-h-0 lg:px-2 lg:py-0.5 rounded text-[11px] font-bold transition-colors ${
               language === 'id' ? 'bg-[#3d4ee8] text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -194,7 +194,7 @@ export function HeaderNav() {
           <button
             type="button"
             onClick={() => setLanguage('en')}
-            className={`min-h-9 px-1.5 lg:min-h-0 lg:px-2 lg:py-0.5 rounded text-[11px] font-bold transition-colors ${
+            className={`min-h-10 min-w-7 px-1 lg:min-h-0 lg:px-2 lg:py-0.5 rounded text-[11px] font-bold transition-colors ${
               language === 'en' ? 'bg-[#3d4ee8] text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
