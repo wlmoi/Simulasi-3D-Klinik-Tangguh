@@ -3,7 +3,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
-import { formatVillagePopulation, PANGKALAN_PANDUK_POPULATION } from '@/data/clinicPopulation';
+import { formatVillagePopulation, PANGKALAN_PANDUK_POPULATION, KERUMUTAN_STUDY_ROWS, KERUMUTAN_STUDY_TOTALS } from '@/data/clinicPopulation';
 import {
   UI_TEXT,
   OFFICIAL_PROJECT_TITLE,
@@ -141,23 +141,60 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
           </span>
         </motion.div>
 
-        <a href={PANGKALAN_PANDUK_POPULATION.source} target="_blank" rel="noreferrer"
-          className="flex w-fit max-w-full items-center gap-2.5 rounded-lg border border-emerald-400/55 bg-[#0B1724]/95 px-3 py-2 text-emerald-100 hover:border-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-          <Users aria-hidden className="size-5 shrink-0 text-emerald-300" />
-          <div>
-            <strong className="block text-base font-extrabold tabular-nums">
-              {formatVillagePopulation(language)} {language === 'id' ? 'penduduk desa' : 'village residents'}
-            </strong>
-            <span className="my-1 block text-xs leading-snug text-slate-200">
-              {language === 'id'
-                ? 'Ini jumlah penduduk Desa Pangkalan Panduk. Angka ini memberi gambaran skala wilayah kajian, bukan proyeksi kunjungan klinik.'
-                : 'This is the population of Pangkalan Panduk village. It shows the scale of the study area, not projected clinic visits.'}
-            </span>
-            <span className="block text-[10px] leading-tight text-slate-300">
-              Pangkalan Panduk, {PANGKALAN_PANDUK_POPULATION.year} · {language === 'id' ? 'BPS, Tabel 3.1' : 'BPS, Table 3.1'}
-            </span>
+        <section className="w-fit max-w-full rounded-lg border border-emerald-400/55 bg-[#0B1724]/95 px-3 py-2.5 text-emerald-100">
+          <div className="flex items-start gap-2.5">
+            <Users aria-hidden className="mt-0.5 size-5 shrink-0 text-emerald-300" />
+            <div>
+              <strong className="block text-base font-extrabold tabular-nums">
+                {KERUMUTAN_STUDY_TOTALS.within10.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}{' '}
+                {language === 'id' ? 'penduduk di 3 desa (kajian 10 km)' : 'residents in 3 villages (10 km study area)'}
+              </strong>
+              <p className="text-xs leading-snug text-slate-200">
+                {language === 'id' ? 'Termasuk ' : 'Including '}{formatVillagePopulation(language)}{' '}
+                {language === 'id' ? 'penduduk Pangkalan Panduk, lokasi usulan.' : 'residents of Pangkalan Panduk, the proposed location.'}
+              </p>
+            </div>
           </div>
-        </a>
+          <details className="mt-1.5 text-xs">
+            <summary className="w-fit cursor-pointer rounded py-1 font-medium underline underline-offset-2">
+              {language === 'id' ? 'Rincian wilayah dan sumber' : 'Area breakdown and sources'}
+            </summary>
+            <p className="my-1 text-slate-200">
+              {language === 'id'
+                ? 'Data 2023. Jarak lurus antar kantor desa, bukan jarak jalan. Total mencakup seluruh penduduk desa terpilih, bukan proyeksi kunjungan atau cakupan resmi.'
+                : '2023 data. Straight-line distances between village offices, not road distances. Counts represent whole villages, not projected visits or official service coverage.'}
+            </p>
+            <ul className="divide-y divide-slate-800">
+              {KERUMUTAN_STUDY_ROWS.map(({ name, population, km }) => (
+                <li key={name} className="flex flex-wrap justify-between gap-x-3 py-1">
+                  <span>{name}</span>
+                  <span className="tabular-nums">
+                    {km.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB', { maximumFractionDigits: 1 })} km ·{' '}
+                    {population.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-slate-200">
+              {language === 'id' ? 'Skenario 15 km: ' : '15 km scenario: '}
+              <b>{KERUMUTAN_STUDY_TOTALS.within15.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}</b>
+              {language === 'id' ? ' penduduk di 6 desa.' : ' residents in 6 villages.'}
+            </p>
+            <p className="my-1 text-slate-200">
+              {language === 'id'
+                ? 'Jumlah penjumlahan 9 desa dan 1 kelurahan: '
+                : 'Sum across 9 villages and 1 urban ward: '}
+              <b>{KERUMUTAN_STUDY_TOTALS.byVillage.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}</b>.
+              {language === 'id'
+                ? ' Baris total BPS tercetak 24.144, sehingga angka agregat perlu dikonfirmasi.'
+                : ' The published BPS total reads 24,144 and needs reconciliation.'}
+            </p>
+            <a href={PANGKALAN_PANDUK_POPULATION.source} target="_blank" rel="noreferrer"
+              className="inline-block rounded py-1 font-medium underline underline-offset-2">
+              {language === 'id' ? 'BPS, Tabel 1.3 dan 3.1' : 'BPS, Tables 1.3 and 3.1'}
+            </a>
+          </details>
+        </section>
 
         {/* Three Glowing Quality Pillars (Responsive Grid) */}
         <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-xl pt-0.5">
