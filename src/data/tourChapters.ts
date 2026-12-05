@@ -191,8 +191,8 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       en: 'Combining clinical resilience with a realistic, sustainable business model.',
     },
     narration: {
-      id: 'Kelayakan bergantung pada jumlah kunjungan, biaya tim dan bukti kesiapan. Buka menu Kelayakan untuk membandingkan biaya, titik impas dan status BPJS. Model ini belum merupakan persetujuan untuk membangun.',
-      en: 'Feasibility depends on visits, staffing costs and evidence of readiness. Open Feasibility to compare costs, break even and BPJS status. The model does not constitute approval to build.',
+      id: 'Kelayakan bergantung pada jumlah kunjungan, biaya tim dan bukti kesiapan. Buka menu Kelayakan untuk membandingkan biaya, titik impas dan status BPJS.',
+      en: 'Feasibility depends on visits, staffing costs and evidence of readiness. Open Feasibility to compare costs, break even and BPJS status.',
     },
     metricValue: '504',
     metricLabel: { id: 'Titik impas kunjungan per bulan', en: 'Break even visits per month' },
