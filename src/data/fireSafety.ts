@@ -1,8 +1,8 @@
 import type { InspectableObject } from '@/types/clinic';
 
 export const FIRE_EXTINGUISHERS = [
-  { id: 'apar-reception', x: 5.92, z: 0.23, area: { id: 'Pendaftaran', en: 'Reception' } },
-  { id: 'apar-treatment', x: 10.42, z: 6.24, area: { id: 'Ruang tindakan', en: 'Treatment room' } },
+  { id: 'apar-hall-west', x: 0.27, z: 5.0, yaw: Math.PI / 2, area: { id: 'Ujung Barat Koridor', en: 'West Hall End' } },
+  { id: 'apar-hall-east', x: 15.73, z: 5.0, yaw: -Math.PI / 2, area: { id: 'Ujung Timur Koridor', en: 'East Hall End' } },
 ] as const;
 
 export function inspectExtinguisher(unit: (typeof FIRE_EXTINGUISHERS)[number]): InspectableObject {

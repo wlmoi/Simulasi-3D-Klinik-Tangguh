@@ -155,9 +155,13 @@ function createArticulatedHuman(
       new THREE.CylinderGeometry(0.06, 0.055, 0.62, 10),
       new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.75 })
     );
-    leg.position.set(lx, 0.31, 0);
+    const hip = new THREE.Group();
+    hip.position.set(lx, 0.62, 0);
+    hip.userData.gait = lx < 0 ? 1 : -1;
+    leg.position.y = -0.31;
     leg.castShadow = true;
-    group.add(leg);
+    hip.add(leg);
+    group.add(hip);
   });
   const torso = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.16, 0.44, 6, 12),
@@ -172,10 +176,14 @@ function createArticulatedHuman(
       new THREE.CylinderGeometry(0.045, 0.04, 0.46, 8),
       new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.6 })
     );
-    arm.position.set(ax, 0.84, 0);
-    arm.rotation.z = ax < 0 ? 0.14 : -0.14;
+    const shoulder = new THREE.Group();
+    shoulder.position.set(ax, 1.07, 0);
+    shoulder.rotation.z = ax < 0 ? 0.14 : -0.14;
+    shoulder.userData.gait = ax < 0 ? -0.65 : 0.65;
+    arm.position.y = -0.23;
     arm.castShadow = true;
-    group.add(arm);
+    shoulder.add(arm);
+    group.add(shoulder);
   });
 
   const head = new THREE.Mesh(
@@ -233,6 +241,17 @@ function createArticulatedHuman(
   return group;
 }
 
+function updateGait(actor: THREE.Group, dt: number, metresPerSecond: number) {
+  const amplitude = THREE.MathUtils.clamp(metresPerSecond * 0.28, 0, 0.42);
+  const phase = (Number(actor.userData.stepPhase) || 0) + dt * metresPerSecond * 8.5;
+  actor.userData.stepPhase = phase;
+  actor.children.forEach((limb) => {
+    if (typeof limb.userData.gait !== 'number') return;
+    const swing = Math.sin(phase) * amplitude * limb.userData.gait;
+    limb.rotation.x = THREE.MathUtils.lerp(limb.rotation.x, swing, 1 - Math.exp(-dt * 14));
+  });
+}
+
 export function ClinicViewport3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -263,6 +282,7 @@ export function ClinicViewport3D() {
     roofGroup: THREE.Group;
     wallsGroup: THREE.Group;
     furnGroup: THREE.Group;
+    cleanerMesh: THREE.Group | null;
     treesGroup: THREE.Group;
     labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
@@ -1051,15 +1071,15 @@ export function ClinicViewport3D() {
     });
     scene.add(furnGroup);
 
+    const hallSafetyGroup = new THREE.Group();
     FIRE_EXTINGUISHERS.forEach((unit) => {
       const apparatus = buildFireExtinguisher(inspectExtinguisher(unit));
       apparatus.position.set(unit.x, yFloor, unit.z);
-      furnGroup.add(apparatus);
+      apparatus.rotation.y = unit.yaw;
+      hallSafetyGroup.add(apparatus);
     });
-    // Referral pickup remains an unoccupied conceptual transfer point, not a clinic-owned vehicle.
-    const pickup = createCalloutSprite('Titik Jemput Rujukan', 'Mitra bila diperlukan', '#B45309');
-    pickup.position.set(10.8, 1.35, 12.7);
-    scene.add(pickup);
+    hallSafetyGroup.visible = useSimulatorStore.getState().viewingMode === 'walkthrough';
+    scene.add(hallSafetyGroup);
 
     // === DENSE PERIMETER TROPICAL FOREST TREELINE ===
 
@@ -1180,6 +1200,7 @@ export function ClinicViewport3D() {
       roofGroup,
       wallsGroup,
       furnGroup,
+      cleanerMesh: null,
       treesGroup,
       labelsGroup,
       conduitGroup,
@@ -1271,6 +1292,7 @@ export function ClinicViewport3D() {
       const isExt = state.viewingMode === 'exterior';
       const isExp = state.viewingMode === 'exploded';
       const isEng = state.viewingMode === 'engineering';
+      hallSafetyGroup.visible = state.viewingMode === 'walkthrough';
 
       // Smooth, slow architectural roof lift & exploded easing
       const targetRoofY = isExt ? 0 : isExp ? 3.5 : 9.0;
@@ -1306,9 +1328,11 @@ export function ClinicViewport3D() {
         const dz = entry.targetZ - entry.mesh.position.z;
         const dist = Math.hypot(dx, dz);
         // Responsive smooth glide so patients hug doorways & corridor turns cleanly without cutting corners
-        const followRate = Math.min(1, dt * 5.6);
+        const speed = dist < 0.025 ? 0 : Math.min(1.95, dist * 5.6);
+        const followRate = dist > 0 ? Math.min(1, speed * dt / dist) : 0;
         entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetX, followRate);
         entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetZ, followRate);
+        updateGait(entry.mesh, dt, speed);
         if (dist > 0.04) {
           const desiredRot = Math.atan2(dx, dz);
           entry.mesh.rotation.y = lerpAngle(entry.mesh.rotation.y, desiredRot, dt * 7.5);
@@ -1320,6 +1344,25 @@ export function ClinicViewport3D() {
         } else {
           entry.mesh.position.y = THREE.MathUtils.lerp(entry.mesh.position.y, 0.28, dt * 6.0);
         }
+      }
+
+      // Cleaning stays in one clear corridor lane, with brief pauses to work at each end.
+      if (refs.cleanerMesh) {
+        const cleaner = refs.cleanerMesh;
+        const elapsed = (Number(cleaner.userData.patrolTime) || 0) + dt;
+        cleaner.userData.patrolTime = elapsed;
+        const legTime = 12;
+        const dwell = 2;
+        const cycle = elapsed % (2 * (legTime + dwell));
+        const returning = cycle >= legTime + dwell;
+        const along = THREE.MathUtils.clamp((cycle % (legTime + dwell)) / legTime, 0, 1);
+        const eased = along * along * (3 - 2 * along);
+        cleaner.position.x = returning ? 12.2 - 8.2 * eased : 4 + 8.2 * eased;
+        cleaner.rotation.y = lerpAngle(cleaner.rotation.y, returning ? -Math.PI / 2 : Math.PI / 2, dt * 5);
+        const speed = along < 1 ? 8.2 * 6 * along * (1 - along) / legTime : 0;
+        updateGait(cleaner, dt, speed);
+        const mop = cleaner.getObjectByName('cleaning-mop');
+        if (mop) mop.rotation.z = 0.12 + (speed < 0.06 ? 0.16 * Math.sin(elapsed * 4) : 0.04 * Math.sin(elapsed * 5));
       }
 
       // Helper for routing staff cleanly through exact corridor doors (never cutting through partition walls!)
@@ -1361,6 +1404,7 @@ export function ClinicViewport3D() {
         const ndx = stepNX - curNX;
         const ndz = stepNZ - curNZ;
         const ndist = Math.hypot(ndx, ndz);
+        updateGait(refs.escortNurseMesh, dt, Math.min(1.5, ndist * 2.8));
         refs.escortNurseMesh.position.x = THREE.MathUtils.lerp(curNX, stepNX, Math.min(1, dt * 2.8));
         refs.escortNurseMesh.position.z = THREE.MathUtils.lerp(curNZ, stepNZ, Math.min(1, dt * 2.8));
         if (ndist > 0.06) {
@@ -1388,6 +1432,7 @@ export function ClinicViewport3D() {
         const ddx = dxTarget - docMesh.position.x;
         const ddz = dzTarget - docMesh.position.z;
         const ddist = Math.hypot(ddx, ddz);
+        updateGait(docMesh, dt, Math.min(1.3, ddist * 2.4));
         docMesh.position.x = THREE.MathUtils.lerp(docMesh.position.x, dxTarget, Math.min(1, dt * 2.4));
         docMesh.position.z = THREE.MathUtils.lerp(docMesh.position.z, dzTarget, Math.min(1, dt * 2.4));
         if (ddist > 0.05) {
@@ -1505,6 +1550,7 @@ export function ClinicViewport3D() {
         const cdx = stepX - curX;
         const cdz = stepZ - curZ;
         const cdist = Math.hypot(cdx, cdz);
+        updateGait(refs.clinicalEngMesh, dt, Math.min(1.55, cdist * 2.1));
         refs.clinicalEngMesh.position.x = THREE.MathUtils.lerp(curX, stepX, Math.min(1, dt * 2.1));
         refs.clinicalEngMesh.position.z = THREE.MathUtils.lerp(curZ, stepZ, Math.min(1, dt * 2.1));
         const baseY = curOutside ? 0.06 : 0.28;
@@ -1640,7 +1686,7 @@ export function ClinicViewport3D() {
     const syncTags = (grp: THREE.Group) => {
       grp.traverse((obj) => {
         if (obj.userData?.isRoleTag) {
-          obj.visible = showLabels;
+          obj.visible = showLabels || (obj.userData.alwaysInHall && viewingMode === 'walkthrough');
         }
       });
     };
@@ -1713,6 +1759,7 @@ export function ClinicViewport3D() {
     });
 
     // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), 1 Maintenance / Clinical Engineer, and 1 Satpam
+    const cleanerPatrolTime = refs.cleanerMesh?.userData.patrolTime ?? 0;
     refs.staffGroup.clear();
     refs.escortNurseMesh = null;
     refs.clinicalEngMesh = null;
@@ -1906,8 +1953,20 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
       },
     });
-    cleaner.position.set(14.5, 0.28, 7.32);
+    cleaner.position.set(4, 0.28, 5.42);
     cleaner.rotation.y = Math.PI / 2;
+    cleaner.userData.patrolTime = cleanerPatrolTime;
+    const mop = new THREE.Group();
+    mop.name = 'cleaning-mop';
+    mop.position.set(0.28, 0.03, 0.25);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.94, 8), new THREE.MeshStandardMaterial({ color: '#94A3B8' }));
+    handle.position.y = 0.49;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.13), new THREE.MeshStandardMaterial({ color: '#D1FAE5' }));
+    head.position.y = 0.025;
+    mop.add(handle, head);
+    cleaner.add(mop);
+    cleaner.children.filter((c) => c.userData.isRoleTag).forEach((c) => { c.userData.alwaysInHall = true; });
+    refs.cleanerMesh = cleaner;
     refs.staffGroup.add(cleaner);
 
     // 6. Outdoor Visitors & Accompanying Family (4 orang waiting on shaded veranda benches & walking from parking)
@@ -2001,7 +2060,7 @@ export function ClinicViewport3D() {
 
     // Ensure staff & outdoor visitor role tags obey current showLabels toggle (default hidden)
     refs.staffGroup.traverse((obj) => {
-      if (obj.userData?.isRoleTag) obj.visible = showLabels;
+      if (obj.userData?.isRoleTag) obj.visible = showLabels || (obj.userData.alwaysInHall && useSimulatorStore.getState().viewingMode === 'walkthrough');
     });
   }, [simParams, simResult, activeEngineeringLayer, selectedObject, showLabels, wildfireVisible]);
 
@@ -2164,6 +2223,26 @@ export function ClinicViewport3D() {
         </div>
       ) : (
         <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      )}
+
+      {!tourActive && viewingMode === 'walkthrough' && !webglError && (
+        <div className="absolute inset-x-0 bottom-20 z-20 flex justify-center gap-2 px-2" aria-label={language === 'id' ? 'Lihat ujung koridor' : 'View hall ends'}>
+          {FIRE_EXTINGUISHERS.map((unit, i) => (
+            <button key={unit.id} type="button" className="min-h-10 rounded-lg border border-slate-600 bg-[#0B1724] px-3 text-xs font-semibold text-slate-100 shadow"
+              onClick={() => {
+                const refs = sceneRefs.current;
+                if (!refs) return;
+                const west = i === 0;
+                const x = west ? 4.5 : 11.5;
+                refs.camera.position.set(x, 1.75, 5.0);
+                refs.controls.target.set(west ? 0.16 : 15.84, 1.72, 5.0);
+                refs.animatingCam = false;
+                refs.controls.update();
+              }}>
+              {language === 'id' ? (i === 0 ? 'APAR Barat' : 'APAR Timur') : (i === 0 ? 'West APAR' : 'East APAR')}
+            </button>
+          ))}
+        </div>
       )}
 
       {/* Crisp 3D Role Legend & Live Total People Counter + Outdoor vs Indoor Karhutla Air Comparison */}
