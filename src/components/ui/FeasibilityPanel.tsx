@@ -1,387 +1,89 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  ReferenceLine,
-  Cell,
-} from 'recharts';
+import React, { useMemo, useState } from 'react';
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Banknote, ChevronDown, ClipboardCheck, ExternalLink, Flame, Info, Ruler, Sun, Target, Users } from 'lucide-react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { simulateClinic } from '@/engines/simulationEngine';
 import { calculateFinance } from '@/engines/financeEngine';
-import { UI_TEXT } from '@/data/translations';
-import { TrendingUp, TrendingDown, Users } from 'lucide-react';
-
-function formatIdrMillions(val: number): string {
-  const sign = val < 0 ? '-' : '';
-  const abs = Math.abs(val) / 1_000_000;
-  return `${sign}Rp ${abs.toFixed(1)} jt`;
-}
-
-function formatIdrThousands(val: number): string {
-  return `Rp ${(val / 1000).toFixed(0)} rb`;
-}
+import { buildClinicPayroll, PAYROLL_FLOOR_IDR, PELALAWAN_UMK_2027, UMK_SOURCE } from '@/data/clinicPayroll';
+import { BPJS_CHECKS, CLINIC_SOURCE } from '@/data/clinicReadiness';
+import { BUILDING_DIMENSIONS } from '@/data/clinicLayout';
 
 export function FeasibilityPanel() {
   const language = useSimulatorStore((s) => s.language);
-  const simParams = useSimulatorStore((s) => s.simParams);
-  const updateSimParam = useSimulatorStore((s) => s.updateSimParam);
-
-  const t = UI_TEXT[language];
-  const simResult = useMemo(() => simulateClinic(simParams), [simParams]);
-  const finance = useMemo(() => calculateFinance(simParams, simResult), [simParams, simResult]);
-
-  const contributionMargin = Math.max(0, simParams.revenuePerVisitIdr - simParams.variableCostPerVisitIdr);
-  const marginPct = simParams.revenuePerVisitIdr > 0
-    ? Math.round((contributionMargin / simParams.revenuePerVisitIdr) * 100)
-    : 0;
-  const bepProgress = Number.isFinite(finance.breakEvenVisitsPerMonth) && finance.breakEvenVisitsPerMonth > 0
-    ? Math.min(140, Math.round((finance.monthlyVisits / finance.breakEvenVisitsPerMonth) * 100))
-    : 0;
-  const dailyBep = Number.isFinite(finance.breakEvenVisitsPerMonth)
-    ? Math.ceil(finance.breakEvenVisitsPerMonth / Math.max(1, simParams.operatingDaysPerMonth))
-    : 0;
-  const isSurplus = finance.monthlyOperatingBalanceIdr >= 0;
-
-  // Payback period calculation (years to recover initial Capex)
-  const annualBalance = finance.monthlyOperatingBalanceIdr * 12;
-  const paybackYears = annualBalance > 0 ? simParams.initialCapexIdr / annualBalance : null;
-
-  const monthlyComparisonData = [
-    {
-      name: language === 'id' ? 'Pendapatan' : 'Revenue',
-      val: Number((finance.monthlyRevenueIdr / 1_000_000).toFixed(1)),
-      color: '#3d4ee8',
-    },
-    {
-      name: language === 'id' ? 'Biaya Variabel' : 'Var Cost',
-      val: Number((finance.monthlyVariableCostIdr / 1_000_000).toFixed(1)),
-      color: '#F59E0B',
-    },
-    {
-      name: language === 'id' ? 'Biaya Tetap' : 'Fixed Cost',
-      val: Number((finance.monthlyFixedCostIdr / 1_000_000).toFixed(1)),
-      color: '#025aab',
-    },
-  ];
-
-  // Cumulative 5-Year Cash Curve starting at Tahun 0 = -Capex through Tahun 5 (academic financial PDF format)
-  const cumulativeCurveData = [
-    {
-      name: 'T0',
-      cashM: Number((-simParams.initialCapexIdr / 1_000_000).toFixed(1)),
-    },
-    ...finance.projections.map((p) => ({
-      name: `T${p.year}`,
-      cashM: Number((p.cumulativeCashIdr / 1_000_000).toFixed(1)),
-    })),
-  ];
-
-  // Explicit Clinic Staffing & Financial Management Roster (Operational Sustainability Allocation)
-  const staffingRoster = [
-    {
-      role: language === 'id' ? 'Dokter Umum (Staff Medis)' : 'General Practitioners (Medical)',
-      count: `${simParams.doctors} orang`,
-      color: '#F8FAFC',
-      share: '32%',
-    },
-    {
-      role: language === 'id' ? 'Suster Perawat (Pengantar dan Klinis)' : 'Nurses (Escort and Clinical)',
-      count: `${simParams.nurses} orang`,
-      color: '#025aab',
-      share: '16%',
-    },
-    {
-      role: language === 'id' ? 'Maintenance (Teknisi Clinical Engineer)' : 'Maintenance (Clinical Engineer)',
-      count: '1 orang',
-      color: '#F59E0B',
-      share: '10%',
-    },
-    {
-      role: language === 'id' ? 'Manajemen Keuangan dan Kasir' : 'Financial Management and Admin',
-      count: '1 orang',
-      color: '#6366F1',
-      share: '10%',
-    },
-    {
-      role: language === 'id' ? 'Satpam Keamanan dan Parkir' : 'Security and Parking Officer',
-      count: '1 orang',
-      color: '#1E3A5F',
-      share: '7%',
-    },
-    {
-      role: language === 'id' ? 'Utilitas AC, Filter HEPA, dan Limbah B3' : 'AC Utilities, HEPA Filter, Medical Waste',
-      count: 'Operasional',
-      color: '#64748B',
-      share: '25%',
-    },
-  ];
-
-  const applyBusinessCase = (arrivals: number, revenue: number) => {
-    updateSimParam('arrivals', arrivals);
-    updateSimParam('revenuePerVisitIdr', revenue);
-  };
+  const params = useSimulatorStore((s) => s.simParams);
+  const update = useSimulatorStore((s) => s.updateSimParam);
+  const preset = useSimulatorStore((s) => s.applyScenarioPreset);
+  const [tab, setTab] = useState<'cost' | 'space' | 'bpjs'>('cost');
+  const l = (id: string, en: string) => language === 'id' ? id : en;
+  const locale = l('id-ID', 'en-GB');
+  const money = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+  const compact = (n: number) => 'Rp ' + (n / 1e6).toLocaleString(locale, { maximumFractionDigits: 1 }) + l(' jt', 'm');
+  const sim = useMemo(() => simulateClinic(params), [params]);
+  const fin = useMemo(() => calculateFinance(params, sim), [params, sim]);
+  const payroll = buildClinicPayroll(params);
+  const months = fin.monthlyOperatingBalanceIdr > 0 ? params.initialCapexIdr / fin.monthlyOperatingBalanceIdr : null;
+  const progress = Number.isFinite(fin.breakEvenVisitsPerMonth) ? Math.min(100, 100 * fin.monthlyVisits / Math.max(1, fin.breakEvenVisitsPerMonth)) : 0;
+  const graph = [{ year: 'T0', cash: -params.initialCapexIdr / 1e6 }, ...fin.projections.map((p) => ({ year: 'T' + p.year, cash: p.cumulativeCashIdr / 1e6 }))];
+  const inputDef = [
+    ['revenuePerVisitIdr', l('Penerimaan per kunjungan', 'Revenue per visit'), 10000],
+    ['variableCostPerVisitIdr', l('Biaya variabel per kunjungan', 'Variable cost per visit'), 5000],
+    ['fixedNonPayrollCostIdr', l('Biaya tetap selain gaji', 'Fixed cost excluding pay'), 500000],
+    ['operatingDaysPerMonth', l('Hari buka per bulan', 'Open days per month'), 1],
+    ['initialCapexIdr', l('Investasi awal', 'Initial investment'), 1000000],
+  ] as const;
 
   return (
-    <aside className="fixed inset-x-2 bottom-16 max-h-[54vh] sm:inset-x-auto sm:top-16 sm:right-4 sm:bottom-auto sm:w-[415px] sm:max-h-[calc(100vh-92px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
-      <div>
-        <h3 className="text-sm font-bold text-slate-50">{t.feasibility.title}</h3>
-        <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-          {t.feasibility.subtitle}
-        </p>
+    <aside aria-label={l('Kelayakan', 'Feasibility')} className="fixed inset-x-2 bottom-16 max-h-[54vh] sm:inset-x-auto sm:top-16 sm:right-4 sm:bottom-auto sm:w-[415px] sm:max-h-[calc(100vh-92px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        {([{ key: 'cost', icon: Banknote, label: l('Biaya', 'Costs') }, { key: 'space', icon: Ruler, label: l('Ukuran', 'Rooms') }, { key: 'bpjs', icon: ClipboardCheck, label: 'BPJS' }] as const).map(({ key, icon: Icon, label }) => (
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`min-h-11 rounded-lg border px-2 text-xs font-semibold flex items-center justify-center gap-1.5 ${tab === key ? 'border-indigo-400 bg-indigo-950 text-white' : 'border-slate-700 bg-slate-900 text-slate-300'}`}><Icon aria-hidden className="size-4 shrink-0" />{label}</button>
+        ))}
       </div>
-
-      <div className="space-y-4">
-        {/* Quick Interactive Business Scenarios (Positive Sustainable Presets) */}
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
-            {language === 'id' ? 'Uji Cepat Skenario Bisnis' : 'Quick Business Scenarios'}
-          </p>
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => applyBusinessCase(25, 225000)}
-              className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[10.5px] font-medium text-left leading-tight"
-            >
-              {language === 'id' ? 'Normal 25 pasien' : 'Normal 25 visits'}
-            </button>
-            <button
-              type="button"
-              onClick={() => applyBusinessCase(32, 225000)}
-              className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[10.5px] font-medium text-left leading-tight"
-            >
-              {language === 'id' ? 'Optimal 32 pasien' : 'Optimal 32 visits'}
-            </button>
-            <button
-              type="button"
-              onClick={() => applyBusinessCase(45, 225000)}
-              className="px-2 py-1.5 rounded border border-slate-700 bg-slate-900 hover:border-[#3d4ee8] text-[10.5px] font-medium text-left leading-tight"
-            >
-              {language === 'id' ? 'Karhutla 45 pasien' : 'Karhutla 45 visits'}
-            </button>
-          </div>
+      {tab === 'cost' && <>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => { preset('normal'); update('doctors', 2); update('nurses', 2); }} className="min-h-11 flex-1 rounded-lg border border-slate-700 text-xs flex items-center justify-center gap-2"><Sun aria-hidden className="size-4 text-amber-300" />{l('Reguler', 'Regular')}</button>
+          <button type="button" onClick={() => { preset('karhutla'); update('doctors', 3); update('nurses', 4); }} className="min-h-11 flex-1 rounded-lg border border-slate-700 text-xs flex items-center justify-center gap-2"><Flame aria-hidden className="size-4 text-orange-300" />{l('Siaga', 'Alert')}</button>
         </div>
-
-          {/* 1. Unit Economics Visual Card */}
-          <div className="rounded-lg border border-[#025aab] bg-slate-900 p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-slate-200">
-                {language === 'id' ? 'Ekonomi per 1 Kunjungan Pasien' : 'Unit Economics per Patient Visit'}
-              </span>
-              <span className="text-[11px] font-bold text-[#6d7bf0]">
-                Margin {formatIdrThousands(contributionMargin)} ({marginPct}%)
-              </span>
-            </div>
-            <div className="w-full h-3 rounded-full overflow-hidden flex bg-slate-800">
-              <div style={{ width: `${marginPct}%` }} className="bg-[#3d4ee8] h-full transition-all" />
-              <div style={{ width: `${Math.max(0, 100 - marginPct)}%` }} className="bg-amber-500 h-full transition-all" />
-            </div>
-            <div className="flex justify-between text-[10px] text-slate-400">
-              <span>{language === 'id' ? 'Tarif' : 'Tariff'}: {formatIdrThousands(simParams.revenuePerVisitIdr)}</span>
-              <span>{language === 'id' ? 'Obat dan BHP' : 'Supplies'}: {formatIdrThousands(simParams.variableCostPerVisitIdr)}</span>
-              <span className="text-blue-200 font-semibold">+{formatIdrThousands(contributionMargin)}</span>
-            </div>
-          </div>
-
-          {/* 2. Break-Even Visual Progress Gauge */}
-          <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold text-slate-200">
-                  {language === 'id' ? 'Pencapaian Titik Impas Bulanan' : 'Monthly Break Even Progress'}
-                </p>
-                <p className="text-[10px] text-slate-400">
-                  {finance.monthlyVisits} dari {Number.isFinite(finance.breakEvenVisitsPerMonth) ? finance.breakEvenVisitsPerMonth : '-'} kunjungan ({dailyBep} pasien selesai per hari)
-                </p>
-              </div>
-              <div
-                className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-bold ${
-                  isSurplus ? 'bg-[#3d4ee8]/30 text-blue-200' : 'bg-red-950/70 text-red-300'
-                }`}
-              >
-                {isSurplus ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                <span>{formatIdrMillions(finance.monthlyOperatingBalanceIdr)}</span>
-              </div>
-            </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                style={{ width: `${Math.min(100, bepProgress)}%` }}
-                className={`h-full transition-all ${isSurplus ? 'bg-[#3d4ee8]' : 'bg-amber-500'}`}
-              />
-            </div>
-          </div>
-
-          {/* 3. Five-Year Cumulative Cash Curve (T0 -Capex to T5, PDF Financial Curve Style) */}
-          <div className="rounded-lg border border-[#025aab] bg-slate-900 p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold text-slate-100">
-                {t.feasibility.fiveYearTitle} (T0 hingga T5)
-              </p>
-              <span className="text-[10px] font-semibold text-[#6d7bf0]">
-                {paybackYears && paybackYears <= 5
-                  ? `Payback ~${paybackYears.toFixed(1)} thn`
-                  : language === 'id'
-                  ? 'Belum balik modal 5 thn'
-                  : 'Payback exceeds 5 yrs'}
-              </span>
-            </div>
-            <div className="h-36 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={cumulativeCurveData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="cashFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3d4ee8" stopOpacity={0.5} />
-                      <stop offset="95%" stopColor="#025aab" stopOpacity={0.05} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} />
-                  <YAxis stroke="#94A3B8" fontSize={10} />
-                  <ReferenceLine y={0} stroke="#F59E0B" strokeDasharray="4 3" strokeWidth={1.5} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0B1724',
-                      borderColor: '#3d4ee8',
-                      fontSize: '11px',
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="cashM"
-                    stroke="#3d4ee8"
-                    strokeWidth={2.5}
-                    fill="url(#cashFill)"
-                    dot={{ r: 3.5, fill: '#6d7bf0', stroke: '#FFFFFF', strokeWidth: 1 }}
-                    name="Kas Kumulatif Rp Juta"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex justify-between text-[10px] text-slate-400">
-              <span>Investasi Awal T0: {formatIdrMillions(-simParams.initialCapexIdr)}</span>
-              <span>Posisi T5: {formatIdrMillions(finance.projections[4]?.cumulativeCashIdr ?? 0)}</span>
-            </div>
-          </div>
-
-          {/* 4. Staffing Organization & Financial Management Breakdown */}
-          <div className="rounded-lg border border-slate-800 bg-slate-900 p-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 font-semibold text-slate-100">
-                <Users className="w-3.5 h-3.5 text-[#6d7bf0]" />
-                <span>{language === 'id' ? 'Organisasi SDM dan Alokasi Biaya Tetap' : 'Staffing Roster and Fixed Cost Allocation'}</span>
-              </span>
-              <span className="font-mono text-slate-300">{formatIdrMillions(simParams.fixedMonthlyCostIdr)}</span>
-            </div>
-            <div className="space-y-1.5">
-              {staffingRoster.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between text-[11px] bg-slate-950/70 rounded px-2 py-1.5 border border-slate-800/80">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-slate-600" style={{ backgroundColor: item.color }} />
-                    <span className="text-slate-200 truncate">{item.role}</span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 font-mono text-[10px]">
-                    <span className="text-blue-200">{item.count}</span>
-                    <span className="text-slate-400">{item.share}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 5. Monthly Revenue vs Cost Bar Chart */}
-          <div>
-            <p className="text-[11px] font-semibold text-slate-300 mb-1.5">
-              {language === 'id' ? 'Perbandingan Arus Kas Bulanan (Rp Juta)' : 'Monthly Cash Comparison (Rp Million)'}
-            </p>
-            <div className="h-24 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyComparisonData} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} />
-                  <YAxis stroke="#64748B" fontSize={10} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#0B1724',
-                      borderColor: '#025aab',
-                      fontSize: '11px',
-                    }}
-                  />
-                  <Bar dataKey="val" radius={[4, 4, 0, 0]} name="Rp Juta">
-                    {monthlyComparisonData.map((entry, idx) => (
-                      <Cell key={`cell-${idx}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* 6. Editable Financial Inputs */}
-          <div className="rounded border border-slate-800 bg-slate-900 p-3 space-y-2 text-xs">
-            <p className="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">
-              {t.feasibility.financialInputs}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1">
-                <span className="text-[10px] text-slate-400 block">{t.feasibility.revenuePerVisit}</span>
-                <input
-                  type="number"
-                  step={10000}
-                  min={20000}
-                  value={simParams.revenuePerVisitIdr}
-                  onChange={(e) => updateSimParam('revenuePerVisitIdr', Number(e.target.value) || 0)}
-                  className="w-full rounded bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-100"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[10px] text-slate-400 block">{t.feasibility.variableCost}</span>
-                <input
-                  type="number"
-                  step={5000}
-                  min={0}
-                  value={simParams.variableCostPerVisitIdr}
-                  onChange={(e) => updateSimParam('variableCostPerVisitIdr', Number(e.target.value) || 0)}
-                  className="w-full rounded bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-100"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[10px] text-slate-400 block">{t.feasibility.fixedMonthly}</span>
-                <input
-                  type="number"
-                  step={5000000}
-                  min={10000000}
-                  value={simParams.fixedMonthlyCostIdr}
-                  onChange={(e) => updateSimParam('fixedMonthlyCostIdr', Number(e.target.value) || 0)}
-                  className="w-full rounded bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-100"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[10px] text-slate-400 block">{t.feasibility.operatingDays}</span>
-                <input
-                  type="number"
-                  step={1}
-                  min={15}
-                  max={30}
-                  value={simParams.operatingDaysPerMonth}
-                  onChange={(e) => updateSimParam('operatingDaysPerMonth', Number(e.target.value) || 26)}
-                  className="w-full rounded bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-mono text-slate-100"
-                />
-              </label>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-lg border border-slate-700 bg-slate-900 p-3"><Banknote aria-hidden className="mb-1 size-4 text-indigo-300" /><span className="text-xs text-slate-300">{l('Biaya tetap', 'Fixed cost')}</span><strong className="block text-lg">{compact(fin.monthlyFixedCostIdr)}</strong></div>
+          <div className="rounded-lg border border-slate-700 bg-slate-900 p-3"><Target aria-hidden className="mb-1 size-4 text-indigo-300" /><span className="text-xs text-slate-300">{l('Titik impas bulanan', 'Monthly break-even')}</span><strong className="block text-lg">{Number.isFinite(fin.breakEvenVisitsPerMonth) ? fin.breakEvenVisitsPerMonth : '—'} <small className="text-xs font-normal">{l('kunjungan', 'visits')}</small></strong></div>
         </div>
-
-      <p className="text-[10px] text-slate-400 leading-relaxed border-t border-slate-800 pt-2">
-        {t.feasibility.disclaimer}
-      </p>
+        <div className="rounded-lg border border-slate-700 p-3">
+          <div className="flex flex-wrap justify-between gap-1 text-xs"><span>{fin.monthlyVisits} {l('kunjungan selesai per bulan', 'completed visits per month')}</span><b className={fin.monthlyOperatingBalanceIdr < 0 ? 'text-rose-300' : 'text-emerald-300'}>{compact(fin.monthlyOperatingBalanceIdr)}</b></div>
+          <div className="mt-2 h-2 overflow-hidden rounded bg-slate-800"><div style={{ width: progress + '%' }} className="h-full rounded bg-indigo-400" /></div>
+          <p className="mt-2 text-xs text-slate-400">{l('Tarif ilustrasi, bukan tarif atau pendapatan BPJS.', 'Illustrative price, not BPJS tariffs or revenue.')}</p>
+        </div>
+        <details className="rounded-lg border border-slate-700 p-3">
+          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-bold"><Users aria-hidden className="size-4 text-indigo-300" />{l('Tim dan gaji', 'Staff and wages')}<span className="ml-auto text-indigo-200">{compact(payroll.payrollIdr)}</span><ChevronDown aria-hidden className="size-4" /></summary>
+          <p className="mb-2 text-xs text-slate-400">{payroll.count} {l('posisi. Satpam juga menyambut pasien. Tidak ada greeter terpisah.', 'positions. Security also greets patients.')}</p>
+          <ul className="divide-y divide-slate-800 text-xs">{payroll.roles.map((role) => <li key={role.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{role.count} × {role.label[language]}</span><b>{money(role.wage)} {l('per orang', 'each')}</b></li>)}</ul>
+          <p className="mt-2 text-xs text-slate-400">UMK Pelalawan 2027: {money(PELALAWAN_UMK_2027)}. {l('Batas gaji model:', 'Model wage floor:')} {money(PAYROLL_FLOOR_IDR)}. <a className="underline" href={UMK_SOURCE} target="_blank" rel="noreferrer">{l('Sumber Pemprov Riau', 'Riau government source')}</a></p>
+          <p className="mt-2 text-xs text-slate-400">{l('Gaji dasar saja. THR, iuran pemberi kerja, lembur, dan tenaga tambahan sesuai layanan belum dibebankan.', 'Base pay only. Employer contributions, holiday allowance, overtime and additional service staffing are excluded.')}</p>
+        </details>
+        <details className="rounded-lg border border-slate-700 p-3">
+          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-bold"><Info aria-hidden className="size-4 text-indigo-300" />{l('Asumsi dan proyeksi', 'Inputs and forecast')}<ChevronDown aria-hidden className="ml-auto size-4" /></summary>
+          <div className="grid grid-cols-2 gap-2 text-xs">{inputDef.map(([key,label,step]) => <label key={key} className="min-w-0"><span className="block text-slate-300">{label}</span><input type="number" min={key === 'operatingDaysPerMonth' ? 1 : 0} max={key === 'operatingDaysPerMonth' ? 31 : undefined} step={step} value={params[key]} onChange={(e) => { const n = Number(e.target.value) || 0; update(key, key === 'operatingDaysPerMonth' ? Math.min(31, Math.max(1, Math.floor(n))) : Math.max(0,n)); }} className="mt-1 min-h-10 w-full rounded border border-slate-700 bg-slate-950 px-2" /></label>)}</div>
+          <p className="mt-3 text-xs">{l('Balik modal:', 'Payback:')} {months === null ? l('belum tercapai', 'not reached') : months.toFixed(1) + l(' bulan', ' months')}</p>
+          <div className="mt-2 h-32 w-full" aria-label={l('Kas kumulatif lima tahun', 'Five-year cumulative cash')}><ResponsiveContainer width="100%" height="100%"><AreaChart data={graph}><CartesianGrid stroke="#1e293b" /><XAxis dataKey="year" fontSize={10} /><YAxis fontSize={10} width={45} /><ReferenceLine y={0} stroke="#f59e0b" /><Tooltip contentStyle={{ background: '#0B1724' }} /><Area dataKey="cash" name={l('Kas Rp juta', 'Cash IDR million')} stroke="#818cf8" fill="#312e81" /></AreaChart></ResponsiveContainer></div>
+        </details>
+      </>}
+      {tab === 'space' && <>
+        <div className="rounded-lg border border-slate-700 bg-slate-900 p-3"><strong className="text-lg">{BUILDING_DIMENSIONS.width} × {BUILDING_DIMENSIONS.depth} m</strong><p className="text-xs text-slate-300">{BUILDING_DIMENSIONS.grossAreaM2} m² {l('luas kotor, bukan luas bersih atau bukti lulus.', 'gross area, not net or evidence of compliance.')}</p></div>
+        <ul className="space-y-2 text-xs">
+          <li><b>{l('Konsultasi', 'Consultation')}</b>: 2 × 14 m² {l('kotor. Minimum 7,5 m² dengan ukuran 2,5 × 3 m. Ukur bersih.', 'gross. Minimum 7.5 m² with 2.5 × 3 m dimensions. Verify clear space.')}</li>
+          <li><b>{l('Tindakan', 'Treatment')}</b>: 16 m² {l('kotor. Minimum 7 m². Cek fungsi gawat darurat.', 'gross. Minimum 7 m². Check emergency function.')}</li>
+          <li><b>{l('Toilet dan laktasi', 'Toilets and lactation')}</b>: {l('Denah masih satu toilet dan laktasi bersama ruang staf. Perlu pemisahan fungsi sesuai standar, pintu bersih dan privasi.', 'Concept has one toilet and shares lactation with staff space. Separate required functions and verify clear door width and privacy.')}</li>
+          <li><b>APAR</b>: {l('Posisi dalam model bukan bukti instalasi. Verifikasi tanda, akses, tinggi pemasangan, dan pemeriksaan berkala.', 'Model positions are not installed evidence. Check signs, access, mounting height and inspection.')}</li>
+        </ul>
+        <a href={CLINIC_SOURCE + '#page=69'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-indigo-300 underline"><ExternalLink aria-hidden className="size-3" />Permenkes 11 Tahun 2025</a>
+      </>}
+      {tab === 'bpjs' && <>
+        <p className="rounded-lg border border-amber-700 bg-amber-950/30 p-3 text-sm font-semibold text-amber-200">{l('Belum terverifikasi sebagai FKTP BPJS', 'Not verified as a BPJS provider')}</p>
+        <div className="space-y-2">{BPJS_CHECKS.map((item) => <details key={item.href} className="rounded-lg border border-slate-700 p-3"><summary className="min-h-8 cursor-pointer text-sm font-semibold">{item.title[language === 'id' ? 0 : 1]}</summary><p className="text-xs text-slate-300">{item.note[language === 'id' ? 0 : 1]}</p><a href={item.href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-indigo-300 underline">{l('Buka aturan resmi', 'Open official regulation')}</a></details>)}</div>
+        <p className="text-xs text-slate-400">{l('Asumsi rawat jalan tanpa persalinan. Tidak menganggarkan unit ambulans milik sendiri. Kebutuhan layanan ambulans mitra masih bergantung pada risiko dan lingkup tindakan. Rujukan tetap direncanakan.', 'Outpatient care without delivery. No owned ambulance budget. Partner ambulance requirements depend on procedure risk and scope. Referral remains planned.')}</p>
+      </>}
     </aside>
   );
 }

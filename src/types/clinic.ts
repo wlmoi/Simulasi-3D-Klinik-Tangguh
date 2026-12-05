@@ -150,7 +150,7 @@ export interface SimulationParams {
   operatingDaysPerMonth: number;
   revenuePerVisitIdr: number;
   variableCostPerVisitIdr: number;
-  fixedMonthlyCostIdr: number;
+  fixedNonPayrollCostIdr: number;
   initialCapexIdr: number;
 }
 

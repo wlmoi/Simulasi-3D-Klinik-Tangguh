@@ -8,6 +8,7 @@ import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { simulateClinic, getPatientPositionsAtTime } from '@/engines/simulationEngine';
 import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
+import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
 import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
 import {
   buildExaminationBed,
@@ -21,7 +22,7 @@ import {
   buildBackupGenerator,
   buildWaterTower,
   buildWasteShelter,
-  buildDetailedAmbulance,
+  buildFireExtinguisher,
   buildTropicalRoof,
   buildTropicalTree,
   buildParkedCar,
@@ -33,7 +34,7 @@ import {
 import { FloorPlanView } from './FloorPlanView';
 import { UI_TEXT } from '@/data/translations';
 import type { ViewingMode, InspectableObject, RoomSpec } from '@/types/clinic';
-import { RotateCcw, Eye, Tag, Flame, ShieldCheck } from 'lucide-react';
+import { RotateCcw, Tag, Flame, ShieldCheck, Box, DoorOpen, Map as MapIcon, Footprints, Layers, Settings } from 'lucide-react';
 
 const CAMERA_PRESETS: Record<
   ViewingMode,
@@ -243,6 +244,7 @@ export function ClinicViewport3D() {
   const graphicsQuality = useSimulatorStore((s) => s.graphicsQuality);
   const simParams = useSimulatorStore((s) => s.simParams);
   const applyScenarioPreset = useSimulatorStore((s) => s.applyScenarioPreset);
+  const wildfireVisible = useSimulatorStore((s) => s.simParams.outdoorPm25 > 60);
   const triggerCameraReset = useSimulatorStore((s) => s.triggerCameraReset);
   const cameraResetNonce = useSimulatorStore((s) => s.cameraResetNonce);
   const tourActive = useSimulatorStore((s) => s.tourActive);
@@ -1049,10 +1051,17 @@ export function ClinicViewport3D() {
     });
     scene.add(furnGroup);
 
-    // === DETAILED RURAL AMBULANCE & DENSE PERIMETER TROPICAL FOREST TREELINE ===
-    const ambulance = buildDetailedAmbulance();
-    ambulance.position.set(9.2, 0.04, 13.0);
-    scene.add(ambulance);
+    FIRE_EXTINGUISHERS.forEach((unit) => {
+      const apparatus = buildFireExtinguisher(inspectExtinguisher(unit));
+      apparatus.position.set(unit.x, yFloor, unit.z);
+      furnGroup.add(apparatus);
+    });
+    // Referral pickup remains an unoccupied conceptual transfer point, not a clinic-owned vehicle.
+    const pickup = createCalloutSprite('Titik Jemput Rujukan', 'Mitra bila diperlukan', '#B45309');
+    pickup.position.set(10.8, 1.35, 12.7);
+    scene.add(pickup);
+
+    // === DENSE PERIMETER TROPICAL FOREST TREELINE ===
 
     const treesGroup = new THREE.Group();
     // Dense multi-ring tropical Riau treeline enclosing all 4 out-of-bounds sides
@@ -1394,7 +1403,7 @@ export function ClinicViewport3D() {
       updateDoctor(refs.doctor2Mesh, 3.5, 7.0, 4.55, 5.45, 2.7);
 
       // Smart Clinical Engineer (Teknisi CE) Full 6-Stop Equipment & Exterior Utility Patrol:
-      // 0: CE Warehouse -> 1: Ruang Tindakan (O2/Crash Cart) -> 2: Backup Generator -> 3: Clean Water Tank -> 4: Ambulance -> 5: Waiting HEPA
+      // 0: CE Warehouse -> 1: Ruang Tindakan (O2/Crash Cart) -> 2: Backup Generator -> 3: Clean Water Tank -> 4: Referral pickup -> 5: Waiting HEPA
       if (refs.clinicalEngMesh) {
         let treatOccupied = false;
         let hepaCornerOccupied = false;
@@ -1422,7 +1431,7 @@ export function ClinicViewport3D() {
           ceTargetX = 16.95;
           ceTargetZ = 5.85;
         } else if (cyclePhase === 4) {
-          // Inspect Rural Ambulance (South-East ambulance transfer bay)
+          // Inspect partner referral pickup clearance (south-east transfer point)
           ceTargetX = 11.75;
           ceTargetZ = 12.65;
         } else if (cyclePhase === 5 && !hepaCornerOccupied) {
@@ -1468,7 +1477,7 @@ export function ClinicViewport3D() {
             stepZ = 2.45;
           }
         } else if (curOutside && targetOutside) {
-          // Exterior perimeter walk: Genset (16.95, 2.45) -> Water Tank (16.95, 5.85) -> Ambulance (11.75, 12.65)
+          // Exterior perimeter walk: Genset (16.95, 2.45) -> Water Tank (16.95, 5.85) -> Referral pickup (11.75, 12.65)
           if (ceTargetZ > 10.2 && curZ < 10.6) {
             stepX = 16.95;
             stepZ = 11.2;
@@ -1725,8 +1734,8 @@ export function ClinicViewport3D() {
         },
         details: [
           {
-            id: 'Memantau pencapaian titik impas operasional 304 kunjungan selesai per bulan pada asumsi awal',
-            en: 'Tracks monthly operating break even of 304 completed visits under initial assumptions',
+            id: 'Memantau titik impas sesuai hasil simulasi dengan biaya gaji terbaru',
+            en: 'Tracks operating break-even using the updated staffing costs',
           },
         ],
         evidence: 'planning_assumption',
@@ -1873,16 +1882,33 @@ export function ClinicViewport3D() {
         },
         details: [
           {
-            id: 'Mendukung keberlangsungan operasional harian serta ketertiban pengunjung di kursi tunggu teras luar',
-            en: 'Supports daily operational continuity and orderly family waiting on the covered veranda benches',
+            id: 'Merangkap penyambut dan membantu mengarahkan pengunjung. Saat uji asap, pos berpindah ke area penerimaan dalam.',
+            en: 'Also greets and directs visitors. During the haze demo, the officer moves to indoor reception.',
           },
         ],
         evidence: 'planning_assumption',
       },
     });
-    securityGuard.position.set(0.65, 0.28, -1.75);
-    securityGuard.rotation.y = Math.PI; // Facing North toward parking lot & arriving patients
+    securityGuard.position.set(wildfireVisible ? 3.95 : 0.65, 0.28, wildfireVisible ? 0.74 : -1.75);
+    securityGuard.rotation.y = Math.PI; // Faces arriving patients in either location
     refs.staffGroup.add(securityGuard);
+
+    const cleaner = createArticulatedHuman('#16A34A', '#14532D', '#E2E8F0', {
+      roleTag: { label: 'Cleaning Service', bg: '#166534' },
+      inspectData: {
+        kind: 'staff',
+        id: 'staff-cleaning',
+        title: { id: 'Petugas Kebersihan', en: 'Cleaning Service' },
+        metricValue: '1',
+        metricLabel: { id: 'Representasi visual', en: 'Visual representation' },
+        summary: { id: 'Menjaga area publik dan sanitasi, terpisah dari peran Satpam.', en: 'Maintains public areas and sanitation, separate from security.' },
+        details: [],
+        evidence: 'planning_assumption',
+      },
+    });
+    cleaner.position.set(14.5, 0.28, 7.32);
+    cleaner.rotation.y = Math.PI / 2;
+    refs.staffGroup.add(cleaner);
 
     // 6. Outdoor Visitors & Accompanying Family (4 orang waiting on shaded veranda benches & walking from parking)
     const outdoorSpecs: Array<{
@@ -1946,23 +1972,30 @@ export function ClinicViewport3D() {
         summaryEn: 'Arriving visitor walking from the motorcycle parking bay toward the front veranda entrance',
       },
     ];
-    outdoorSpecs.forEach((vis) => {
+    // Visitors use distinct indoor spots, separate from the simulated patient queue and main door.
+    const protectedVisitorSpots = [[0.62, 0.57], [1.43, 0.57], [2.23, 0.57], [5.23, 0.62]] as const;
+    outdoorSpecs.forEach((vis, index) => {
+      const indoor = protectedVisitorSpots[index];
       const person = createArticulatedHuman(vis.shirt, vis.pants, '#E2E8F0', {
         hasMask: simParams.outdoorPm25 > 80,
         roleTag: { label: vis.label, bg: '#475569' },
         inspectData: {
           kind: 'patient',
           id: vis.id,
-          title: { id: 'Pengunjung dan Keluarga Pengantar Luar', en: 'Outdoor Visitor and Family Companion' },
-          metricValue: 'Area Luar',
-          metricLabel: { id: 'Teras tunggu luar dan area parkir', en: 'Outdoor veranda and parking zone' },
-          summary: { id: vis.summaryId, en: vis.summaryEn },
+          title: { id: 'Pengunjung dan Keluarga Pengantar', en: 'Visitor and Family Companion' },
+          metricValue: wildfireVisible ? 'Dalam / Indoor' : 'Luar / Outdoor',
+          metricLabel: wildfireVisible
+            ? { id: 'Area tunggu terlindung', en: 'Protected indoor waiting area' }
+            : { id: 'Teras tunggu dan parkir', en: 'Veranda and parking zone' },
+          summary: wildfireVisible
+            ? { id: 'Menunggu di dalam, bukan di teras, selama uji asap.', en: 'Waits indoors rather than on the veranda during the haze demo.' }
+            : { id: vis.summaryId, en: vis.summaryEn },
           details: [],
           evidence: 'planning_assumption',
         },
       });
-      person.position.set(vis.x, vis.y, vis.z);
-      person.rotation.y = vis.rotY;
+      person.position.set(wildfireVisible ? indoor[0] : vis.x, wildfireVisible ? 0.28 : vis.y, wildfireVisible ? indoor[1] : vis.z);
+      person.rotation.y = wildfireVisible ? 0 : vis.rotY;
       refs.staffGroup.add(person);
     });
 
@@ -1970,7 +2003,7 @@ export function ClinicViewport3D() {
     refs.staffGroup.traverse((obj) => {
       if (obj.userData?.isRoleTag) obj.visible = showLabels;
     });
-  }, [simParams, simResult, activeEngineeringLayer, selectedObject, showLabels]);
+  }, [simParams, simResult, activeEngineeringLayer, selectedObject, showLabels, wildfireVisible]);
 
   // Lightweight per-tick Patient Position Update (ZERO staff rebuilds, ZERO GPU texture leaks!)
   useEffect(() => {
@@ -2000,9 +2033,17 @@ export function ClinicViewport3D() {
     pts.forEach((pt) => {
       const existing = refs.patientMeshMap.get(pt.patientId);
       const isToilet = Boolean(pt.usingToilet);
+      // Keep the visual queue inside during haze, even for a transition arriving from outdoors.
+      // Do not alter simulation timings or the walkable paths of patients already indoors.
+      const needsIndoorWaiting = wildfireVisible && pt.isWaiting &&
+        (pt.x < 0.15 || pt.x > 15.85 || pt.z < 0.15 || pt.z > 9.85);
+      const fallbackSlot = pt.queueSlot ?? 0;
+      const targetX = needsIndoorWaiting ? 0.78 + (fallbackSlot % 3) * 0.73 : pt.x;
+      const targetZ = needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
-        existing.targetX = pt.x;
-        existing.targetZ = pt.z;
+        if (needsIndoorWaiting) existing.mesh.position.set(targetX, 0.28, targetZ);
+        existing.targetX = targetX;
+        existing.targetZ = targetZ;
         return;
       }
       if (existing) {
@@ -2058,7 +2099,8 @@ export function ClinicViewport3D() {
           evidence: 'simulation_result',
         },
       });
-      actor.position.set(existing ? existing.mesh.position.x : pt.x, 0.28, existing ? existing.mesh.position.z : pt.z);
+      actor.position.set(existing && !needsIndoorWaiting ? existing.mesh.position.x : targetX, 0.28,
+        existing && !needsIndoorWaiting ? existing.mesh.position.z : targetZ);
       if (pt.isWaiting) {
         const halo = new THREE.Mesh(
           new THREE.SphereGeometry(0.08, 10, 10),
@@ -2070,13 +2112,13 @@ export function ClinicViewport3D() {
       refs.patientsGroup.add(actor);
       refs.patientMeshMap.set(pt.patientId, {
         mesh: actor,
-        targetX: pt.x,
-        targetZ: pt.z,
+        targetX,
+        targetZ,
         isWaiting: pt.isWaiting,
         usingToilet: isToilet,
       });
     });
-  }, [simResult, simTimeMin, showLabels]);
+  }, [simResult, simTimeMin, showLabels, wildfireVisible]);
 
   const activePatientsNow = useMemo(
     () => getPatientPositionsAtTime(simResult, simTimeMin),
@@ -2084,9 +2126,9 @@ export function ClinicViewport3D() {
   );
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
-  const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 3; // Doctors + Nurses + 1 Engineer + 1 Finance + 1 Security
-  const outdoorVisitorsCount = 4;
-  const totalPeopleAround = activeStaffCount + activePatientsNow.length + outdoorVisitorsCount;
+  const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 4; // Engineer, finance, security and cleaning in addition to clinical staff
+  const visitorsCount = 4; // Same visitor actors move indoors in haze; counted just once.
+  const totalPeopleAround = activeStaffCount + activePatientsNow.length + visitorsCount;
 
   if (viewingMode === 'floorplan') {
     return (
@@ -2126,7 +2168,7 @@ export function ClinicViewport3D() {
 
       {/* Crisp 3D Role Legend & Live Total People Counter + Outdoor vs Indoor Karhutla Air Comparison */}
       {!tourActive && (
-        <div className="absolute top-16 sm:top-14 left-2 sm:left-4 z-10 flex flex-col gap-2 max-w-[270px] sm:max-w-[300px]">
+        <div className="clinic-scene-metrics absolute top-2 lg:top-14 left-2 lg:left-4 z-10 flex max-w-[calc(100%-1rem)] flex-col gap-2 sm:max-w-[300px]">
           <div className="pointer-events-none rounded-lg bg-[#0B1724] border border-[#025aab] px-2.5 sm:px-3 py-1.5 sm:py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5 sm:space-y-2">
             <div className="flex items-center justify-between gap-2.5 sm:gap-4 sm:border-b sm:border-slate-800 sm:pb-1.5">
               <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
@@ -2136,15 +2178,16 @@ export function ClinicViewport3D() {
                 {totalPeopleAround} {language === 'id' ? 'orang' : 'people'}
               </span>
             </div>
-            <div className="hidden sm:grid grid-cols-2 gap-x-4 gap-y-1">
+            <div className="hidden lg:grid grid-cols-2 gap-x-4 gap-y-1">
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500" />{language === 'id' ? 'Kebersihan (1)' : 'Cleaning (1)'}</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />Pengunjung Luar ({outdoorVisitorsCount})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />{wildfireVisible ? (language === 'id' ? 'Pengantar Dalam' : 'Indoor companions') : (language === 'id' ? 'Pengantar Luar' : 'Outdoor companions')} ({visitorsCount})</span>
             </div>
           </div>
 
@@ -2241,38 +2284,47 @@ function ViewingModeToolbar({
   ];
 
   return (
-    <div className="no-print absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-16px)] overflow-x-auto flex items-center gap-1 rounded-lg bg-[#0B1724] border border-[#025aab] px-2 py-1.5 shadow-2xl">
-      <Eye className="w-3.5 h-3.5 text-[#6d7bf0] ml-1 mr-1 hidden sm:block" />
-      {modes.map((m) => (
+    <div aria-label="3D views" role="group" className="clinic-view-toolbar no-print absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-8 items-center gap-0.5 rounded-lg bg-[#0B1724] border border-[#025aab] px-1.5 py-1.5 shadow-2xl lg:inset-x-auto lg:left-1/2 lg:-translate-x-1/2 lg:bottom-5 lg:flex lg:gap-1 lg:px-2">
+      {modes.map((m, index) => {
+        const Icon = [Box, DoorOpen, MapIcon, Footprints, Layers, Settings][index];
+        return (
         <button
           key={m}
           type="button"
           onClick={() => setViewingMode(m)}
-          className={`px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-colors ${
+          aria-pressed={viewingMode === m}
+          aria-label={labels[m]}
+          title={labels[m]}
+          className={`flex min-h-10 min-w-0 items-center justify-center gap-1 rounded px-1 text-xs font-medium transition-colors lg:whitespace-nowrap lg:px-2 ${
             viewingMode === m
               ? 'bg-[#3d4ee8] text-white'
               : 'text-slate-300 hover:bg-[#025aab]/45 hover:text-white'
           }`}
         >
-          {labels[m]}
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="hidden xl:inline">{labels[m]}</span>
         </button>
-      ))}
+        );
+      })}
       <button
         type="button"
         onClick={onToggleLabels}
         title="Tampilkan atau Sembunyikan Label 3D"
-        className={`ml-1 flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap transition-colors ${
+        aria-label="Toggle 3D labels"
+        aria-pressed={showLabels}
+        className={`flex min-h-10 items-center justify-center gap-1 rounded text-xs font-medium transition-colors lg:px-2 ${
           showLabels ? 'bg-[#025aab] text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
         }`}
       >
         <Tag className="w-3.5 h-3.5" />
-        <span>Label</span>
+        <span className="hidden xl:inline">Label</span>
       </button>
       <button
         type="button"
         onClick={onReset}
         title="Reset Camera"
-        className="p-1.5 rounded text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+        aria-label="Reset Camera"
+        className="flex min-h-10 items-center justify-center rounded text-slate-300 transition-colors hover:bg-slate-800 hover:text-white lg:px-2"
       >
         <RotateCcw className="w-3.5 h-3.5" />
       </button>

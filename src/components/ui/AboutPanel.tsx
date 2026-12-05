@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpen, Box, ClipboardList, Info, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Box, ClipboardList, Info, X, MapPin, PanelsTopLeft, Cpu, Users, ShieldCheck, Camera, ChevronDown, CalendarCheck, Baby, Stethoscope, Ambulance, Flame } from 'lucide-react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 
 const chapters = [
@@ -35,31 +35,43 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
   const [gap, setGap] = useState('');
   useEffect(() => { ref.current?.showModal(); }, []);
   const l = (a: string, b: string) => id ? a : b;
+  const icons = [MapPin, PanelsTopLeft, Cpu, Users, ShieldCheck, Camera];
+  const findingIcons = [CalendarCheck, Baby, Stethoscope, Ambulance, Flame];
+  const findingLabels = [['Registrasi', 'Registration'], ['Jalur KIA', 'Maternal and child care'], ['Kapasitas poli gigi', 'Dental capacity'], ['Rujukan', 'Referrals'], ['Kesiapan alat', 'Equipment readiness']];
   const rupiah = new Intl.NumberFormat(id ? 'id-ID' : 'en-GB', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      aria-labelledby="about-title" className="m-auto max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-auto rounded-2xl border border-slate-700 bg-[#0B1724] p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/70">
+      aria-labelledby="about-title" className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] sm:max-h-[88dvh] sm:w-[calc(100%-1.5rem)] max-w-3xl overflow-auto rounded-2xl border border-slate-700 bg-[#0B1724] p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/70">
       <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-800 bg-[#0B1724] p-4 sm:px-6">
         <div><p className="text-[11px] font-bold uppercase tracking-widest text-indigo-300">EB4013 · {l('Kelompok 5', 'Group 5')}</p>
           <h2 id="about-title" className="text-lg font-bold">{l('Tentang Klinik Tangguh', 'About the Resilient Clinic')}</h2></div>
-        <button type="button" onClick={onClose} aria-label={l('Tutup About', 'Close About')} className="rounded-lg border border-slate-700 p-2 hover:bg-slate-800"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} aria-label={l('Tutup About', 'Close About')} className="grid h-11 w-11 place-items-center rounded-lg border border-slate-700 hover:bg-slate-800"><X className="h-4 w-4" /></button>
       </header>
-      <div className="space-y-5 p-4 text-sm sm:p-6">
-        <p className="leading-relaxed text-slate-300">{l('Simulator studi kelayakan Klinik Pratama Tangguh Karhutla di Pangkalan Panduk. Model 160 m² adalah konsep, bukan bangunan beroperasi, layanan BPJS aktif, atau bukti izin.', 'Feasibility simulator for a wildfire-resilient primary clinic in Pangkalan Panduk. The 160 m² concept is not an operating clinic, an active BPJS provider, or evidence of licensing.')}</p>
+      <div className="space-y-4 p-3 text-sm sm:p-6">
+        <p className="flex items-start gap-2 text-xs text-slate-300"><Info className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />{l('Pangkalan Panduk. Konsep akademik, bukan klinik berizin atau mitra BPJS aktif.', 'Pangkalan Panduk. Academic concept, not a licensed clinic or active BPJS partner.')}</p>
         <section aria-labelledby="chapters-title">
           <h3 id="chapters-title" className="mb-2 flex items-center gap-2 font-bold"><Box className="h-4 w-4 text-indigo-300" />{l('Jelajahi sesuai urutan presentasi', 'Explore in presentation order')}</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {chapters.map((chapter, i) => <button type="button" key={i} className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-left hover:border-indigo-400"
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {chapters.map((chapter, i) => { const Icon = icons[i]; return <button type="button" key={i} className="flex min-h-12 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-left text-xs font-semibold hover:border-indigo-400"
               onClick={() => { clear(null); select(chapter.id); if ('view' in chapter) view(chapter.view); if (chapter.id === 'teknologi') layer('electrical'); onClose(); }}>
-              <span className="font-mono text-indigo-300">{String(i + 1).padStart(2, '0')}</span><span className="flex-1">{chapter.label[id ? 0 : 1]}</span><ArrowUpRight className="h-3 w-3 shrink-0 text-slate-400" />
-            </button>)}
+              <Icon className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" /><span className="flex-1">{chapter.label[id ? 0 : 1]}</span><ArrowUpRight className="hidden h-3 w-3 shrink-0 text-slate-400 sm:block" aria-hidden="true" />
+            </button>; })}
           </div>
         </section>
         <section className="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
           <h3 className="flex items-center gap-2 font-bold"><BookOpen className="h-4 w-4 text-indigo-300" />{l('Temuan wawancara UPT ITB', 'UPT ITB interview findings')}</h3>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">{l('William Anthony mewawancarai Dr. apt. Cindra Tri Yuniar, Kepala Bidang Pelayanan UPT Layanan Kesehatan ITB, pada 4 Desember 2026. Temuan merupakan pembanding operasional, bukan data Pangkalan Panduk.', 'William Anthony interviewed Dr. apt. Cindra Tri Yuniar, Head of Services at ITB Health Services, on 4 December 2026. These findings are an operational benchmark, not Pangkalan Panduk data.')}</p>
+          <p className="mt-1 text-xs text-slate-300">{l('Dr. apt. Cindra Tri Yuniar, 4 Desember 2026', 'Dr. apt. Cindra Tri Yuniar, 4 December 2026')}</p>
           <ul className="mt-3 divide-y divide-slate-700">
-            {findings.map((f) => <li key={f[2]} className="py-2.5 leading-relaxed"><span>{f[id ? 0 : 1]}</span><span className="mt-0.5 block text-[11px] text-indigo-300">{id ? f[2] : f[2].replace('Hlm.', 'pp.')}</span></li>)}
+            {findings.map((f, i) => { const Icon = findingIcons[i]; return <li key={f[2]}>
+              <details className="group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 font-medium">
+                  <Icon className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                  <span className="flex-1">{findingLabels[i][id ? 0 : 1]}</span>
+                  <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="pb-3 pl-6 text-xs text-slate-300">{f[id ? 0 : 1]}<span className="mt-1 block text-indigo-300">{id ? f[2] : f[2].replace('Hlm.', 'pp.')}</span></p>
+              </details>
+            </li>; })}
           </ul>
           <a href="https://yankes.itb.ac.id/klinik-pratama/" target="_blank" rel="noreferrer" className="text-xs text-indigo-300 underline">{l('Profil resmi Klinik Pratama UPT ITB', 'Official ITB primary clinic profile')}</a>
         </section>
@@ -69,7 +81,7 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
             <label htmlFor="about-min" className="mt-3 block text-xs">{l('Menit per konsultasi', 'Minutes per consultation')}: {minutes}</label>
             <input id="about-min" type="range" min="10" max="30" step="5" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="w-full accent-indigo-400" />
             <p className="mt-2 tabular-nums">{l('Reguler', 'Regular')}: <b>{Math.floor(16 * 60 * .75 / minutes)}</b> · {l('Siaga', 'Alert')}: <b>{Math.floor(22 * 60 * .75 / minutes)}</b> {l('slot', 'slots')}</p>
-            <p className="mt-2 text-xs text-slate-400">{l('08.00–16.00: proyeksi 26 pasien. Siaga hingga 22.00: 47–60 pasien. Dasar: 16 dan 22 jam-dokter, 75% efektif. Bukan kapasitas seluruh klinik atau hasil simulasi antrean.', '08:00–16:00: 26 projected visits. Alert until 22:00: 47–60 visits. Assumes 16 and 22 doctor-hours, 75% productive. Not clinic-wide capacity or a queue simulation result.')}</p>
+            <details className="mt-2 text-xs text-slate-400"><summary className="min-h-8 cursor-pointer py-1.5 text-indigo-300">{l('Asumsi', 'Assumptions')}</summary><p>{l('16 dan 22 jam-dokter, 75% efektif. Khusus konsultasi, bukan kapasitas total.', '16 and 22 doctor-hours at 75% productivity. Consultation capacity only.')}</p></details>
           </div>
           <div className="rounded-xl border border-slate-700 p-4">
             <h3 className="flex items-center gap-2 font-bold"><Info className="h-4 w-4 text-indigo-300" />{l('Kas sebelum kapitasi BPJS', 'Cash before BPJS capitation')}</h3>
@@ -79,7 +91,7 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
               {[6, 7, 9].map((m) => <button type="button" key={m} aria-pressed={m === months} onClick={() => setMonths(m)} className={`rounded border px-2 py-1 text-xs ${m === months ? 'border-indigo-400 bg-indigo-950' : 'border-slate-700'}`}>{m} {l('bulan', 'months')}</button>)}
             </div>
             <p className="tabular-nums" aria-live="polite">{gap === '' ? l('Masukkan defisit untuk menghitung.', 'Enter a deficit to estimate.') : rupiah.format(Math.max(0, Number(gap) || 0) * months)}</p>
-            <p className="mt-2 text-xs text-slate-400">{l('Ilustrasi defisit konstan. Belum termasuk konstruksi, biaya praoperasi, atau cadangan. Bukan durasi resmi BPJS. Jangan salin subsidi ITB ke proyeksi lokal.', 'Constant-gap illustration. Excludes construction, pre-opening costs and reserves. Not an official BPJS timeline. Do not carry ITB subsidies into local projections.')}</p>
+            <details className="mt-2 text-xs text-slate-400"><summary className="min-h-8 cursor-pointer py-1.5 text-indigo-300">{l('Asumsi', 'Assumptions')}</summary><p>{l('Defisit konstan. Tidak termasuk konstruksi, praoperasi, atau cadangan. Bukan durasi resmi BPJS.', 'Constant gap. Excludes construction, pre-opening costs, and reserves. Not an official BPJS timeline.')}</p></details>
           </div>
         </section>
       </div>

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
+import { Box } from 'lucide-react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeaderNav } from '@/components/ui/HeaderNav';
@@ -43,16 +44,18 @@ export function AppShell() {
   const activeModule = useSimulatorStore((s) => s.activeModule);
   const tourActive = useSimulatorStore((s) => s.tourActive);
   const panelOpen = useSimulatorStore((s) => s.panelOpen);
+  const setPanelOpen = useSimulatorStore((s) => s.setPanelOpen);
   const language = useSimulatorStore((s) => s.language);
 
   const isGeoScene = activeModule === 'lokasi';
   const t = UI_TEXT[language];
+  const showPanel = hasStarted && !tourActive && panelOpen && ['simulasi', 'alur', 'teknologi', 'kelayakan'].includes(activeModule);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#0B1724] text-slate-100 select-none">
+    <main data-mobile-panel={showPanel ? "open" : undefined} className="relative h-dvh w-full overflow-hidden bg-[#0B1724] text-slate-100 select-none">
       <HeaderNav />
 
-      <div className="w-full h-full pt-14">
+      <div className="sim-scene h-full w-full pt-14">
         <ErrorBoundary>
           {isGeoScene ? <GeographicViewport /> : <ClinicViewport3D />}
         </ErrorBoundary>
@@ -60,21 +63,30 @@ export function AppShell() {
 
       {!hasStarted && <OpeningOverlay />}
 
-      {hasStarted && !tourActive && panelOpen && (
-        <ErrorBoundary>
-          {(activeModule === 'simulasi' || activeModule === 'alur') && <ScenarioLabPanel />}
-          {activeModule === 'teknologi' && <TechnologyPanel />}
-          {activeModule === 'kelayakan' && <FeasibilityPanel />}
-        </ErrorBoundary>
+      {showPanel && (
+        <div className="sim-mobile-panel">
+          <div className="sim-mobile-panel-toolbar">
+            <span>{t.nav[activeModule]}</span>
+            <button type="button" onClick={() => setPanelOpen(false)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-3 text-sm font-semibold hover:bg-slate-800">
+              <Box className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+              {language === 'id' ? 'Lihat 3D' : 'View 3D'}
+            </button>
+          </div>
+          <ErrorBoundary>
+            {(activeModule === 'simulasi' || activeModule === 'alur') && <ScenarioLabPanel />}
+            {activeModule === 'teknologi' && <TechnologyPanel />}
+            {activeModule === 'kelayakan' && <FeasibilityPanel />}
+          </ErrorBoundary>
+        </div>
       )}
 
       {hasStarted && !tourActive && !isGeoScene && (
-        <div className="hidden sm:block pointer-events-none fixed top-16 left-4 z-10 rounded bg-[#0B1724] border border-slate-700/80 px-3 py-1.5 text-[11px] text-slate-300 shadow">
+        <div className="hidden lg:block pointer-events-none fixed top-16 left-4 z-10 rounded bg-[#0B1724] border border-slate-700/80 px-3 py-1.5 text-[11px] text-slate-300 shadow">
           {t.inspect.clickHint}
         </div>
       )}
 
-      <InspectionPanel />
+      <div className="sim-inspection"><InspectionPanel /></div>
       <TourPlaybackBar />
 
       {hasStarted && !tourActive && !isGeoScene && (

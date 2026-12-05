@@ -122,7 +122,7 @@ export const UI_TEXT: Record<Language, {
   id: {
     heroTitle: 'Klinik Tangguh Karhutla',
     heroSubtitle: 'Pelayanan kesehatan sepanjang tahun.',
-    heroTagline: 'Klinik Pratama Tangguh, siap untuk dibangun.',
+    heroTagline: 'Konsep klinik untuk diuji sebelum dibangun.',
     playGuidedTour: 'Mulai Tur 3D',
     exploreFreely: 'Jelajahi Mandiri',
     conceptualNotice: 'Model perencanaan konseptual akademik bukan fasilitas eksisting atau persetujuan lahan',

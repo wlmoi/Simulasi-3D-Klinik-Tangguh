@@ -7,6 +7,8 @@ import type {
   FeasibilityStatus,
 } from '@/types/clinic';
 
+import { buildClinicPayroll } from '@/data/clinicPayroll';
+
 export function calculateFinance(
   params: SimulationParams,
   sim: SimulationResult
@@ -14,7 +16,7 @@ export function calculateFinance(
   const monthlyVisits = sim.completed * params.operatingDaysPerMonth;
   const monthlyRevenueIdr = monthlyVisits * params.revenuePerVisitIdr;
   const monthlyVariableCostIdr = monthlyVisits * params.variableCostPerVisitIdr;
-  const monthlyFixedCostIdr = params.fixedMonthlyCostIdr;
+  const monthlyFixedCostIdr = Math.max(0, params.fixedNonPayrollCostIdr) + buildClinicPayroll(params).payrollIdr;
   const monthlyOperatingBalanceIdr =
     monthlyRevenueIdr - monthlyVariableCostIdr - monthlyFixedCostIdr;
 

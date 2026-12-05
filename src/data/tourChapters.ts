@@ -191,12 +191,12 @@ export const TOUR_CHAPTERS: TourChapter[] = [
       en: 'Combining clinical resilience with a realistic, sustainable business model.',
     },
     narration: {
-      id: 'Pada akhirnya, klinik yang baik harus tangguh secara klinis sekaligus berkelanjutan secara finansial. Dengan 20 hari kerja per bulan dan titik impas 304 kunjungan, model ini menunjukkan surplus operasional yang sehat serta proyeksi arus kas lima tahun yang positif. Klinik Pratama Tangguh, siap untuk dibangun.',
-      en: 'Ultimately, a strong clinic must be both clinically resilient and financially sustainable. Operating 20 days per month with a 304 visit break even point, this model demonstrates healthy operating surplus and a positive five year cash projection. Klinik Pratama Tangguh, ready to be built.',
+      id: 'Kelayakan bergantung pada jumlah kunjungan, biaya tim dan bukti kesiapan. Buka menu Kelayakan untuk membandingkan biaya, titik impas dan status BPJS. Model ini belum merupakan persetujuan untuk membangun.',
+      en: 'Feasibility depends on visits, staffing costs and evidence of readiness. Open Feasibility to compare costs, break even and BPJS status. The model does not constitute approval to build.',
     },
-    metricValue: '304',
+    metricValue: '504',
     metricLabel: { id: 'Titik impas kunjungan per bulan', en: 'Break even visits per month' },
-    assumptionBadge: { id: 'Proyeksi operasional 20 hari kerja', en: '20 working days operational projection' },
+    assumptionBadge: { id: 'Contoh roster reguler dan 20 hari buka', en: 'Example regular roster and 20 operating days' },
   },
 ];
 

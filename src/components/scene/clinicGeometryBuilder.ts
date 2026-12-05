@@ -13,6 +13,49 @@ function tagInspect(obj: THREE.Object3D, data?: InspectableObject) {
   });
 }
 
+/** Wall-mounted visual APAR. Top of cylinder assembly is 1.2 m above finished floor. */
+export function buildFireExtinguisher(data: InspectableObject): THREE.Group {
+  const group = new THREE.Group();
+  function put(mesh: THREE.Mesh, x: number, y: number, z: number) {
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  }
+  const red = '#D71922';
+  put(box(0.22, 0.32, 0.033, '#64748B'), 0, 0.95, -0.085);
+  put(cyl(0.085, 0.085, 0.33, red, { roughness: 0.4, metalness: 0.2 }), 0, 0.915, 0);
+  put(cyl(0.042, 0.085, 0.045, red), 0, 1.1025, 0);
+  put(cyl(0.027, 0.027, 0.04, '#D4AF37'), 0, 1.1425, 0);
+  put(box(0.135, 0.026, 0.046, '#18181B'), 0.045, 1.185, 0.006);
+  put(box(0.07, 0.11, 0.007, '#F8FAFC'), 0, 0.945, 0.088);
+  const hose = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.028, 1.15, 0.012), new THREE.Vector3(0.121, 1.12, 0.028),
+    new THREE.Vector3(0.14, 0.95, 0.026), new THREE.Vector3(0.094, 0.875, 0.025),
+  ]);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(hose, 12, 0.012, 6, false),
+    new THREE.MeshStandardMaterial({ color: '#18181B', roughness: 0.85 })));
+
+  const sign = document.createElement('canvas');
+  sign.width = 256;
+  sign.height = 160;
+  const ctx = sign.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#B91C1C'; ctx.fillRect(0, 0, 256, 160);
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.strokeRect(7, 7, 242, 146);
+    ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+    ctx.font = 'bold 61px sans-serif'; ctx.fillText('APAR', 128, 80);
+    ctx.beginPath(); ctx.moveTo(108, 109); ctx.lineTo(148, 109);
+    ctx.lineTo(128, 137); ctx.closePath(); ctx.fill();
+    const map = new THREE.CanvasTexture(sign);
+    map.colorSpace = THREE.SRGBColorSpace;
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.181),
+      new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide })), 0, 1.47, -0.08);
+  }
+  tagInspect(group, data);
+  group.name = data.id;
+  return group;
+}
+
 function box(
   w: number,
   h: number,

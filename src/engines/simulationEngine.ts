@@ -26,8 +26,8 @@ export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
   operatingDaysPerMonth: 20,
   revenuePerVisitIdr: 225000,
   variableCostPerVisitIdr: 100000,
-  fixedMonthlyCostIdr: 38000000,
-  initialCapexIdr: 650000000,
+  fixedNonPayrollCostIdr: 10000000,
+  initialCapexIdr: 680000000,
 };
 
 export const SCENARIO_PRESETS = {

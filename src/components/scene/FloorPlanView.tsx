@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { CANVA_PATIENT_PATHS } from '@/data/canvaPatientPaths';
+import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
 import { Printer, Download } from 'lucide-react';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
@@ -450,6 +451,22 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             </g>
           ))}
 
+          {FIRE_EXTINGUISHERS.map((unit) => {
+            const label = inspectExtinguisher(unit).title[language];
+            const select = () => setSelectedObject(inspectExtinguisher(unit));
+            return (
+              <g key={unit.id} transform={`translate(${PAD_LEFT + unit.x * SCALE}, ${PAD_TOP + unit.z * SCALE})`}
+                role="button" tabIndex={0} aria-label={label} className="cursor-pointer"
+                onClick={select} onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
+                }}>
+                <title>{label}</title>
+                <circle r="11" fill="#B91C1C" stroke={selectedObject?.id === unit.id ? '#FBBF24' : '#fff'} strokeWidth="2" />
+                <path d="M-3 -3h6v9h-6z M-2 -3v-3h5 M1 -6q4 0 4 4" fill="none" stroke="#FFF" strokeWidth="1.4" strokeLinejoin="round" />
+              </g>
+            );
+          })}
+
           {/* === NORTH DIMENSION CHAIN (Overall + Individual Room Widths) === */}
           <line x1={PAD_LEFT} y1={PAD_TOP - 76} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 76} stroke="#0F172A" strokeWidth="1.2" />
           <line x1={PAD_LEFT} y1={PAD_TOP - 82} x2={PAD_LEFT} y2={PAD_TOP - 70} stroke="#0F172A" strokeWidth="1.2" />
@@ -569,6 +586,10 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
               {language === 'id' ? 'Titik Alat Medis Utama' : 'Major Medical Equipment'}
             </span>
           </div>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
+            <span className="h-2.5 w-2.5 rounded-full bg-red-700" aria-hidden="true" />
+            {language === 'id' ? 'APAR (2 titik)' : 'Fire extinguishers (2)'}
+          </span>
           <div className="text-[10.5px] font-semibold text-slate-500">
             {language === 'id'
               ? '9 Ruang Fungsional  Koridor 32 m²  Total 160 m²'
