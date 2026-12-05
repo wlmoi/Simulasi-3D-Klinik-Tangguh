@@ -1634,6 +1634,11 @@ export function ClinicViewport3D() {
       }
 
       controls.update();
+      // In eye-level mode, do not render a character through the camera.
+      for (const actor of [...refs.staffGroup.children, ...refs.patientsGroup.children]) {
+        const clearance = Math.hypot(camera.position.x - actor.position.x, camera.position.z - actor.position.z);
+        actor.visible = state.viewingMode !== 'walkthrough' || clearance > 0.48;
+      }
       renderer.render(scene, camera);
     };
 
@@ -2242,6 +2247,18 @@ export function ClinicViewport3D() {
               {language === 'id' ? (i === 0 ? 'APAR Barat' : 'APAR Timur') : (i === 0 ? 'West APAR' : 'East APAR')}
             </button>
           ))}
+          <button type="button" className="min-h-10 rounded-lg border border-emerald-700 bg-[#0B1724] px-3 text-xs font-semibold text-emerald-100 shadow"
+            onClick={() => {
+              const refs = sceneRefs.current;
+              const actor = refs?.cleanerMesh;
+              if (!refs || !actor) return;
+              refs.camera.position.set(Math.max(.9, actor.position.x - 4.1), 1.72, 4.68);
+              refs.controls.target.set(actor.position.x, 1.05, actor.position.z);
+              refs.animatingCam = false;
+              refs.controls.update();
+            }}>
+            Cleaning Service
+          </button>
         </div>
       )}
 
