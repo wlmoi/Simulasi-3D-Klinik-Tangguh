@@ -146,13 +146,9 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
             <Users aria-hidden className="mt-0.5 size-5 shrink-0 text-emerald-300" />
             <div>
               <strong className="block text-base font-extrabold tabular-nums">
-                {KERUMUTAN_STUDY_TOTALS.within10.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}{' '}
-                {language === 'id' ? 'penduduk di 3 desa (kajian 10 km)' : 'residents in 3 villages (10 km study area)'}
+                {KERUMUTAN_STUDY_TOTALS.within15.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}{' '}
+                {language === 'id' ? 'penduduk dalam jarak 15 km dari klinik' : 'residents within 15 km of the clinic'}
               </strong>
-              <p className="text-xs leading-snug text-slate-200">
-                {language === 'id' ? 'Termasuk ' : 'Including '}{formatVillagePopulation(language)}{' '}
-                {language === 'id' ? 'penduduk Pangkalan Panduk, lokasi usulan.' : 'residents of Pangkalan Panduk, the proposed location.'}
-              </p>
             </div>
           </div>
           <details className="mt-1.5 text-xs">
@@ -161,8 +157,8 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
             </summary>
             <p className="my-1 text-slate-200">
               {language === 'id'
-                ? 'Data 2023. Jarak lurus antar kantor desa, bukan jarak jalan. Total mencakup seluruh penduduk desa terpilih, bukan proyeksi kunjungan atau cakupan resmi.'
-                : '2023 data. Straight-line distances between village offices, not road distances. Counts represent whole villages, not projected visits or official service coverage.'}
+                ? 'Data 2023. Kajian 15 km mencakup 6 desa. Kantor Desa Pangkalan Panduk digunakan sebagai titik acuan lokasi klinik. Jarak diukur lurus antar kantor desa, bukan lewat jalan. Angka menjumlahkan seluruh penduduk desa terpilih, bukan proyeksi kunjungan atau cakupan resmi.'
+                : '2023 data. The 15 km study area includes 6 villages. Pangkalan Panduk village office represents the clinic location. Distances are measured in a straight line between village offices, not by road. Counts represent whole villages, not projected visits or official service coverage.'}
             </p>
             <ul className="divide-y divide-slate-800">
               {KERUMUTAN_STUDY_ROWS.map(({ name, population, km }) => (
@@ -176,9 +172,10 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
               ))}
             </ul>
             <p className="mt-2 text-slate-200">
-              {language === 'id' ? 'Skenario 15 km: ' : '15 km scenario: '}
-              <b>{KERUMUTAN_STUDY_TOTALS.within15.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}</b>
-              {language === 'id' ? ' penduduk di 6 desa.' : ' residents in 6 villages.'}
+              {language === 'id' ? 'Dalam kajian 10 km: ' : 'Within the 10 km study area: '}
+              <b>{KERUMUTAN_STUDY_TOTALS.within10.toLocaleString(language === 'id' ? 'id-ID' : 'en-GB')}</b>
+              {language === 'id' ? ' penduduk di 3 desa, termasuk ' : ' residents in 3 villages, including '}
+              {formatVillagePopulation(language)}{language === 'id' ? ' penduduk Pangkalan Panduk.' : ' residents of Pangkalan Panduk.'}
             </p>
             <p className="my-1 text-slate-200">
               {language === 'id'
@@ -256,8 +253,7 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
         </div>
       </motion.div>
 
-      <footer className="pointer-events-auto grid shrink-0 gap-2 border-t border-slate-700/80 pt-3 text-xs text-slate-300 sm:grid-cols-[1fr_auto] sm:gap-x-4">
-        <span className="text-[11px]">{t.conceptualNotice}</span>
+      <footer className="pointer-events-auto grid shrink-0 gap-2 border-t border-slate-700/80 pt-3 text-xs text-slate-300">
         <div className="flex flex-wrap items-center gap-2 text-slate-200">
           <a
             href={PORTFOLIO_URL}
