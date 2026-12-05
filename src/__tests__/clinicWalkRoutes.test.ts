@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CLINIC_ROOMS } from '@/data/clinicLayout';
+import { INDOOR_STANDING } from '@/data/waitingSeats';
 import { DEFAULT_SIMULATION_PARAMS, SCENARIO_PRESETS, getPatientPositionsAtTime, simulateClinic } from '@/engines/simulationEngine';
-import { CLINICAL_ENGINEER_STOPS, allowsClinicalEngineerSegment, allowsPatientWalkSegment, nextClinicalEngineerWaypoint, allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
+import { CLINICAL_ENGINEER_STOPS, allowsClinicalEngineerSegment, allowsPatientWalkSegment, allowsPublicCashierSegment, nextClinicalEngineerWaypoint, allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
 
 const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => room.id === 'treat' ? [9.73,8.27]
   : room.id === 'consult1' ? [1.45,7.97] : room.id === 'consult2' ? [5.43,8.10]
@@ -48,9 +49,8 @@ describe('rendered patient journeys by scenario', () => {
     for(let t=0; t<=sim.horizonMin+3.2; t+=.14) {
       for(const p of getPatientPositionsAtTime(sim,t,scenario !== 'normal')) {
         states.add(p.usingToilet ? 'toilet' : p.state);
-        const sheltered = scenario !== 'normal' && p.isWaiting && (p.x<.15 || p.x>15.85 || p.z<.15 || p.z>9.85);
-        const slot = p.queueSlot ?? 0;
-        const goal: WalkPoint = sheltered ? [.78+(slot%3)*.73,1.58+(Math.floor(slot/3)%2)*1.22] : [p.x,p.z];
+        if (p.waitingBeyondVisualCapacity) { positions.delete(p.patientId); continue; }
+        const goal: WalkPoint = p.waitingTarget ? [p.waitingTarget.x,p.waitingTarget.z] : [p.x,p.z];
         const start = positions.get(p.patientId) ?? goal;
         const step = nextClinicWaypoint(start,goal);
         const dx=step[0]-start[0], dz=step[1]-start[1], dist=Math.hypot(dx,dz);
@@ -72,10 +72,10 @@ describe('rendered patient journeys by scenario', () => {
   });
 });
 describe('Clinical Engineer furniture-aware route', () => {
-  it('rejects the sofa shortcut and clears the reception counter via the east aisle', () => {
+  it('rejects both the sofa shortcut and the cashier staff-side shortcut', () => {
     expect(allowsWalkSegment([4.25,3.55], CLINICAL_ENGINEER_STOPS[2])).toBe(true);
     expect(allowsClinicalEngineerSegment([4.25,3.55], CLINICAL_ENGINEER_STOPS[2])).toBe(false);
-    expect(allowsClinicalEngineerSegment([8.1,3.02], [8.1,1.45])).toBe(true);
+    expect(allowsClinicalEngineerSegment([8.1,3.02], [8.1,1.45])).toBe(false);
   });
 
   it('reaches every equipment stop in both directions with renderer-sized motion', () => {
@@ -127,4 +127,24 @@ it.each([
     }
     expect(Math.hypot(goal[0]-p[0],goal[1]-p[1])).toBeLessThan(.05);
   }
+});
+
+describe('staff-only cashier lane', () => {
+  it('blocks both desk crossings and shortcuts behind the cashier', () => {
+    expect(allowsPatientWalkSegment([6.55,1.45],[6.55,3.22])).toBe(false);
+    expect(allowsPatientWalkSegment([4.25,3.28],[7.9,3.28])).toBe(false);
+    expect(allowsPatientWalkSegment([3.15,.7],[6.55,1.45])).toBe(true);
+  });
+
+  it('connects cash desk, all standing marks and direction stops to the hallway without entering the cashier lane', () => {
+    const destinations: WalkPoint[] = [[6.55,1.45], [4.52,.98], [7.15,4.70], [9.5,1.65], ...INDOOR_STANDING];
+    for (const a of destinations) for (const b of destinations) {
+      const route = planClinicWalk(a,b);
+      expect(route.at(-1),JSON.stringify([a,b,route])).toEqual(b);
+      for (let i=1; i<route.length; i++) {
+        expect(allowsPublicCashierSegment(route[i-1],route[i]),JSON.stringify([a,b,route])).toBe(true);
+        expect(allowsPatientWalkSegment(route[i-1],route[i])).toBe(true);
+      }
+    }
+  });
 });

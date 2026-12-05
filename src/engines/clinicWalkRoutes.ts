@@ -50,7 +50,7 @@ function toHall(point: WalkPoint, pointZone: string): WalkPoint[] {
   const [doorX, doorZ] = room.door;
   const bedAisle: WalkPoint[] = pointZone === 'treat' && point[0] >= 9.67 && point[1] > 7.10
     ? [[9.73,6.84]] : [];
-  const westWaitAisle: WalkPoint[] = pointZone === 'wait' && point[0] > 5.4 ? [[5.15, 1.35], [4.25, 3.25]] : [];
+  const westWaitAisle: WalkPoint[] = pointZone === 'wait' && point[0] >= 5.34 ? [[5.14, 1.50], [4.25, 3.25]] : [];
   const consultEastX = pointZone === 'consult1' ? 2.09 : pointZone === 'consult2' ? 5.59 : null;
   // Go around the desk, then cut left only on the patient side.
   const consultAisle: WalkPoint[] = consultEastX === null || point[1] <= 6.70 ? []
@@ -58,8 +58,18 @@ function toHall(point: WalkPoint, pointZone: string): WalkPoint[] {
   return [point, ...bedAisle, ...westWaitAisle, ...consultAisle, [doorX, doorZ === 4 ? 3.64 : 6.36], [doorX, HALL]];
 }
 
+// The counter is approached from its north/front side. Keep public movement
+// clear of both the counter and the staff-only strip behind it up to the wall.
+export function allowsPublicCashierSegment(a: WalkPoint, b: WalkPoint) {
+  return missesRectangle(a,b,5.34,8.5,1.67,4);
+}
+
+const PUBLIC_WAIT_NODES: WalkPoint[] = [
+  [3.15,1.35], [3.35,1.54], [3.35,3.12], [4.25,3.64], [4.25,HALL], [5.14,1.50],
+];
+
 export function allowsPatientWalkSegment(a: WalkPoint,b: WalkPoint) {
-  if (!allowsWalkSegment(a,b)) return false;
+  if (!allowsWalkSegment(a,b) || !allowsPublicCashierSegment(a,b)) return false;
   // Keep the navigation root outside the bed and rails; the treatment pose is a separate rig.
   return missesRectangle(a,b,8.52,9.68,7.12,9.38)
     // Furniture bounds with .14 m clearance for the moving patient root.
@@ -84,13 +94,19 @@ function missesRectangle(a: WalkPoint,b: WalkPoint,x0:number,x1:number,z0:number
   return false;
 }
 
-export function planClinicWalk(a: WalkPoint, b: WalkPoint): WalkPoint[] {
+function candidateClinicWalk(a: WalkPoint, b: WalkPoint): WalkPoint[] {
   const za = zone(a);
   const zb = zone(b);
   if (za === zb && allowsPatientWalkSegment(a,b)) return [a,b];
   if (za === 'outside' && zb === 'wait') return [...perimeter(a), [FRONT,.52], [3.15,1.35], b];
-  if (za === 'wait' && zb === 'outside') return planClinicWalk(b,a).reverse();
+  if (za === 'wait' && zb === 'outside') return candidateClinicWalk(b,a).reverse();
   return [...toHall(a,za), ...toHall(b,zb).reverse()];
+}
+
+export function planClinicWalk(a: WalkPoint, b: WalkPoint): WalkPoint[] {
+  const candidate = candidateClinicWalk(a,b);
+  if (candidate.slice(1).every((point,i) => allowsPatientWalkSegment(candidate[i],point))) return candidate;
+  return shortestVisibleRoute(a,b,[...candidate.slice(1,-1),...PUBLIC_WAIT_NODES],allowsPatientWalkSegment);
 }
 
 export function nextClinicWaypoint(start: WalkPoint, target: WalkPoint): WalkPoint {
@@ -125,7 +141,7 @@ const ceFurniture = [
 ] as const;
 
 export function allowsClinicalEngineerSegment(a: WalkPoint, b: WalkPoint): boolean {
-  if (!allowsWalkSegment(a,b)) return false;
+  if (!allowsWalkSegment(a,b) || !allowsPublicCashierSegment(a,b)) return false;
   return ceFurniture.every(([x0,x1,z0,z1]) =>
     missesRectangle(a,b,x0-CE_CLEARANCE,x1+CE_CLEARANCE,z0-CE_CLEARANCE,z1+CE_CLEARANCE));
 }
@@ -133,32 +149,41 @@ export function allowsClinicalEngineerSegment(a: WalkPoint, b: WalkPoint): boole
 const CE_ROUTE_NODES: WalkPoint[] = [
   [14.75, 3.60], [14.75, HALL],
   [9, 6.4], [9, HALL],
-  [4.25, HALL], [4.25, 3.55], [8.1, 3.02], [8.1, 1.45],
+  ...PUBLIC_WAIT_NODES,
 ];
 
 // Shortest visible-step route. Re-evaluate from interpolated position each frame;
 // never use a shortcut that the engineer's footprint cannot pass.
-function nextVisibleWaypoint(start: WalkPoint, target: WalkPoint, anchors: readonly WalkPoint[],
-  allowsSegment: (a: WalkPoint, b: WalkPoint) => boolean): WalkPoint {
-  if (allowsSegment(start,target)) return target;
+function shortestVisibleRoute(start: WalkPoint, target: WalkPoint, anchors: readonly WalkPoint[],
+  allowsSegment: (a: WalkPoint, b: WalkPoint) => boolean): WalkPoint[] {
+  if (allowsSegment(start,target)) return [start,target];
   const nodes = [start, target, ...anchors.filter(p => Math.hypot(p[0]-start[0], p[1]-start[1]) > .018)];
   const distances = nodes.map((_,i) => i === 0 ? 0 : Infinity);
   const visited = nodes.map(() => false);
-  const first = nodes.map(() => -1);
+  const previous = nodes.map(() => -1);
   for (let i = 0; i < nodes.length; i++) {
     const here = distances.reduce((best,d,j) => !visited[j] && d < (best < 0 ? Infinity : distances[best]) ? j : best, -1);
     if (here < 0) break;
-    if (here === 1) return nodes[first[here]];
+    if (here === 1) {
+      const route: WalkPoint[] = [];
+      for (let j=here; j>=0; j=previous[j]) route.push(nodes[j]);
+      return route.reverse();
+    }
     visited[here] = true;
     for (let j = 1; j < nodes.length; j++) {
       if (visited[j] || !allowsSegment(nodes[here],nodes[j])) continue;
       const d = distances[here] + Math.hypot(nodes[here][0]-nodes[j][0],nodes[here][1]-nodes[j][1]);
       if (d >= distances[j]) continue;
       distances[j] = d;
-      first[j] = here === 0 ? j : first[here];
+      previous[j] = here;
     }
   }
-  return start;
+  return [start];
+}
+
+function nextVisibleWaypoint(start: WalkPoint, target: WalkPoint, anchors: readonly WalkPoint[],
+  allowsSegment: (a: WalkPoint, b: WalkPoint) => boolean): WalkPoint {
+  return shortestVisibleRoute(start,target,anchors,allowsSegment)[1] ?? start;
 }
 
 export function nextClinicalEngineerWaypoint(start: WalkPoint, target: WalkPoint): WalkPoint {
@@ -193,11 +218,12 @@ const staffFurniture = [
 ] as const;
 
 export function allowsClinicStaffSegment(a: WalkPoint, b: WalkPoint): boolean {
-  return allowsWalkSegment(a,b) && staffFurniture.every(([x0,x1,z0,z1]) =>
+  return allowsWalkSegment(a,b) && allowsPublicCashierSegment(a,b) && staffFurniture.every(([x0,x1,z0,z1]) =>
     missesRectangle(a,b,x0-STAFF_CLEARANCE,x1+STAFF_CLEARANCE,z0-STAFF_CLEARANCE,z1+STAFF_CLEARANCE));
 }
 
 const STAFF_ROUTE_NODES: WalkPoint[] = [
+  ...PUBLIC_WAIT_NODES,
   [12,3.64], [12,HALL], // Triage doorway.
   [9,HALL], [9,6.36], [9.78,6.85], // Treatment doorway and east bedside aisle.
   [1.75,HALL], [1.75,6.34], [2.04,6.75], [2.04,7.42], // General consultation.

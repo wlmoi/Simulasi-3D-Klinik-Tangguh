@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
-import { simulateClinic, getPatientPositionsAtTime, atEncounter, type VisualEncounter } from '@/engines/simulationEngine';
+import { simulateClinic, getPatientPositionsAtTime, atEncounter, TOILET_JOURNEY_STOPS, type PatientVisualSnapshot, type VisualEncounter } from '@/engines/simulationEngine';
 import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
@@ -355,7 +355,7 @@ export function ClinicViewport3D() {
     labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
     patientsGroup: THREE.Group;
-    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; encounter?: VisualEncounter; exiting?: boolean }>;
+    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; encounter?: VisualEncounter; exiting?: boolean; toiletJourney?: PatientVisualSnapshot["toiletJourney"] }>;
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
     clinicalEngMesh: THREE.Group | null;
@@ -1328,7 +1328,7 @@ export function ClinicViewport3D() {
 
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
-    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; encounter?: VisualEncounter; exiting?: boolean }>();
+    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; encounter?: VisualEncounter; exiting?: boolean; toiletJourney?: PatientVisualSnapshot["toiletJourney"] }>();
     scene.add(staffGroup);
     scene.add(patientsGroup);
 
@@ -1448,6 +1448,7 @@ export function ClinicViewport3D() {
     const nearbyLabels: LabelBounds[] = [];
     const drawnLabels: LabelBounds[] = [];
 
+    const escortPhases = new Map<number, { patientId: number; room: VisualEncounter['room']; leading: boolean }>();
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -1506,8 +1507,35 @@ export function ClinicViewport3D() {
       // Care starts only for the assigned patient who reached the real station.
       const workingPatients = new Map<string, THREE.Group>();
       const nurseAssignments = new Map<number, VisualEncounter>();
+      const escortingNurses = new Set<number>();
+      const nurseActor = (index: number) => index === 0
+        ? refs.escortNurseMesh : refs.staffGroup.getObjectByName('staff-nurse2');
+      const directionRequests = new Map<'cleaner'|'security', { patient: THREE.Group; phase: 'approach'|'ask' }>();
+      for (const entry of refs.patientMeshMap.values()) {
+        const visit = entry.toiletJourney;
+        if (visit && (visit.phase === 'approach' || visit.phase === 'ask')) {
+          directionRequests.set(visit.helper, { patient: entry.mesh, phase: visit.phase });
+        }
+      }
+      const security = refs.staffGroup.getObjectByName('staff-security');
+      function talkAboutToilet(actor: THREE.Group, other: THREE.Group, intensity: number) {
+        actor.rotation.y = lerpAngle(actor.rotation.y,
+          Math.atan2(other.position.x-actor.position.x, other.position.z-actor.position.z), dt*8);
+        actor.userData.reach = intensity * (.85+.15*Math.sin(tSec*6));
+        updateGait(actor,dt,0);
+      }
       for (const [pid, entry] of refs.patientMeshMap.entries()) {
         const patient = entry.mesh;
+        patient.userData.reach = 0;
+        if (entry.toiletJourney?.phase === 'ask') {
+          const helper = entry.toiletJourney.helper === 'cleaner' ? refs.cleanerMesh : security;
+          const atMeeting = Math.hypot(patient.position.x-entry.targetX,patient.position.z-entry.targetZ)<.23;
+          if (helper instanceof THREE.Group && atMeeting &&
+            Math.hypot(patient.position.x-helper.position.x,patient.position.z-helper.position.z)<1.12) {
+            talkAboutToilet(patient,helper,.37);
+            continue;
+          }
+        }
         const encounter = entry.encounter;
         const arrived = atEncounter(encounter,patient.position.x,patient.position.z,.048);
         const room = encounter?.room;
@@ -1525,7 +1553,36 @@ export function ClinicViewport3D() {
           updateGait(patient,dt,0);
           continue;
         }
-        const [nextX, nextZ] = nextClinicWaypoint([entry.mesh.position.x, entry.mesh.position.z], [entry.targetX, entry.targetZ]);
+        let destination: [number, number] = [entry.targetX, entry.targetZ];
+        if (encounter && (room === 'triage' || room === 'treat')) {
+          const nurse = nurseActor(encounter.resource);
+          if (nurse instanceof THREE.Group) {
+            const index = encounter.resource;
+            let escort = escortPhases.get(index);
+            if (!escort || escort.patientId !== pid || escort.room !== room) {
+              escort = { patientId: pid, room, leading: false };
+              escortPhases.set(index, escort);
+            }
+            const patientMeet: [number, number] = room === 'triage' ? [4.25,4.88] : [7.85,4.88];
+            const nurseMeet: [number, number] = room === 'triage' ? [4.25,5.55] : [8.48,5.13];
+            const nurseEnd = STAFF_CARE_STOPS[room === 'triage' ? 'triage' : 'treatment'].care;
+            const near = (actor: THREE.Group, [x,z]: [number, number], epsilon: number) =>
+              Math.hypot(actor.position.x-x, actor.position.z-z) < epsilon;
+            if (!escort.leading && near(nurse, nurseMeet,.20) && near(patient,patientMeet,.20)) escort.leading = true;
+            const nurseTarget = escort.leading ? nurseEnd : nurseMeet;
+            escortingNurses.add(index);
+            const device = nurse.getObjectByName('check-device');
+            if (device) device.visible = false;
+            nurse.userData.reach = 0;
+            moveOnClinicPath(nurse,nurseTarget[0],nurseTarget[1],escort.leading ? 1.75 : 2.4,nextClinicStaffWaypoint);
+            if (!escort.leading) destination = patientMeet;
+            else if (!near(nurse,nurseEnd,.22) &&
+              Math.hypot(nurse.position.x-patient.position.x,nurse.position.z-patient.position.z) > 2.65) {
+              destination = [patient.position.x,patient.position.z];
+            }
+          }
+        }
+        const [nextX, nextZ] = nextClinicWaypoint([patient.position.x, patient.position.z], destination);
         const dx = nextX - entry.mesh.position.x;
         const dz = nextZ - entry.mesh.position.z;
         const dist = Math.hypot(dx, dz);
@@ -1548,20 +1605,35 @@ export function ClinicViewport3D() {
       // Cleaning stays in one clear corridor lane, with brief pauses to work at each end.
       if (refs.cleanerMesh) {
         const cleaner = refs.cleanerMesh;
-        const elapsed = (Number(cleaner.userData.patrolTime) || 0) + dt;
-        cleaner.userData.patrolTime = elapsed;
-        const legTime = 12;
-        const dwell = 2;
-        const cycle = elapsed % (2 * (legTime + dwell));
-        const returning = cycle >= legTime + dwell;
-        const along = THREE.MathUtils.clamp((cycle % (legTime + dwell)) / legTime, 0, 1);
-        const eased = along * along * (3 - 2 * along);
-        cleaner.position.x = returning ? 12.2 - 8.2 * eased : 4 + 8.2 * eased;
-        cleaner.rotation.y = lerpAngle(cleaner.rotation.y, returning ? -Math.PI / 2 : Math.PI / 2, dt * 5);
-        const speed = along < 1 ? 8.2 * 6 * along * (1 - along) / legTime : 0;
-        updateGait(cleaner, dt, speed);
-        const mop = cleaner.getObjectByName('cleaning-mop');
-        if (mop) mop.rotation.z = 0.12 + (speed < 0.06 ? 0.16 * Math.sin(elapsed * 4) : 0.04 * Math.sin(elapsed * 5));
+        const request = directionRequests.get('cleaner');
+        if (request) {
+          const [x,z] = TOILET_JOURNEY_STOPS.cleaner.staff;
+          cleaner.userData.reach = 0;
+          const mop = cleaner.getObjectByName('cleaning-mop');
+          if (mop) mop.rotation.z = .03;
+          if (request.phase === 'ask' && Math.hypot(cleaner.position.x-x,cleaner.position.z-z)<.23 &&
+            Math.hypot(cleaner.position.x-request.patient.position.x,cleaner.position.z-request.patient.position.z)<1.12) {
+            talkAboutToilet(cleaner,request.patient,.6);
+          } else moveOnClinicPath(cleaner,x,z,1.9);
+        } else {
+          cleaner.userData.reach = 0;
+          const elapsed = (Number(cleaner.userData.patrolTime) || 0) + dt;
+          cleaner.userData.patrolTime = elapsed;
+          const legTime = 12;
+          const dwell = 2;
+          const cycle = elapsed % (2 * (legTime + dwell));
+          const returning = cycle >= legTime + dwell;
+          const along = THREE.MathUtils.clamp((cycle % (legTime + dwell)) / legTime, 0, 1);
+          const eased = along * along * (3 - 2 * along);
+          const patrolX = returning ? 12.2 - 8.2 * eased : 4 + 8.2 * eased;
+          const beforeX = cleaner.position.x;
+          cleaner.position.x += THREE.MathUtils.clamp(patrolX-beforeX,-1.12*dt,1.12*dt);
+          const speed = dt > 0 ? Math.abs(cleaner.position.x-beforeX)/dt : 0;
+          if (speed > .04) cleaner.rotation.y = lerpAngle(cleaner.rotation.y, cleaner.position.x<beforeX ? -Math.PI/2 : Math.PI/2, dt*5);
+          updateGait(cleaner,dt,speed);
+          const mop = cleaner.getObjectByName('cleaning-mop');
+          if (mop) mop.rotation.z = 0.12 + (speed < 0.06 ? 0.16 * Math.sin(elapsed * 4) : 0.04 * Math.sin(elapsed * 5));
+        }
       }
 
       function moveOnClinicPath(actor: THREE.Group, x: number, z: number, maxSpeed: number, waypoint = nextClinicWaypoint) {
@@ -1601,9 +1673,11 @@ export function ClinicViewport3D() {
         moveOnClinicPath(actor,destination[0],destination[1],1.40,nextClinicStaffWaypoint);
       };
       for (const index of [0,1]) {
-        const nurse = index===0 ? refs.escortNurseMesh : refs.staffGroup.getObjectByName('staff-nurse2');
+        const nurse = nurseActor(index);
         if (!(nurse instanceof THREE.Group)) continue;
         const assignment = nurseAssignments.get(index);
+        if (!assignment) escortPhases.delete(index);
+        if (escortingNurses.has(index)) continue;
         const work = assignment ? (assignment.room === 'treat' ? 'treatment' : 'triage') : (index===0 ? 'triage' : 'treatment');
         workAt(nurse,work,!!assignment);
       }
@@ -1635,8 +1709,18 @@ export function ClinicViewport3D() {
       }
       for (const actor of refs.staffGroup.children) {
         if (actor.userData.shelterTarget) {
-          const [x,z] = actor.userData.shelterTarget as [number,number];
-          moveOnClinicPath(actor as THREE.Group, x, z, 1.16);
+          let [x,z] = actor.userData.shelterTarget as [number,number];
+          const request = actor === security ? directionRequests.get('security') : undefined;
+          if (actor === security) actor.userData.reach = 0;
+          if (request) {
+            [x,z] = TOILET_JOURNEY_STOPS.security.staff;
+            if (request.phase === 'ask' && Math.hypot(actor.position.x-x,actor.position.z-z)<.23 &&
+              Math.hypot(actor.position.x-request.patient.position.x,actor.position.z-request.patient.position.z)<1.12) {
+              talkAboutToilet(actor as THREE.Group, request.patient,.6);
+              continue;
+            }
+          }
+          moveOnClinicPath(actor as THREE.Group, x, z, request ? 2.25 : 1.16);
         }
       }
 
@@ -2225,13 +2309,14 @@ export function ClinicViewport3D() {
       const existing = refs.patientMeshMap.get(pt.patientId);
       const isToilet = Boolean(pt.usingToilet);
       // Route to the assigned chair or standing mark instead of chasing the interpolated schedule.
-      const targetX = pt.encounter?.x ?? pt.waitingTarget?.x ?? pt.x;
-      const targetZ = pt.encounter?.z ?? pt.waitingTarget?.z ?? pt.z;
+      const targetX = pt.toiletJourney?.x ?? pt.encounter?.x ?? pt.waitingTarget?.x ?? pt.x;
+      const targetZ = pt.toiletJourney?.z ?? pt.encounter?.z ?? pt.waitingTarget?.z ?? pt.z;
       const seat = pt.encounter?.room === 'triage' ? ENCOUNTER_SEATS.triage :
-        pt.encounter?.room === 'consult1' ? ENCOUNTER_SEATS.consult1 : pt.waitingTarget?.seat;
+        pt.encounter?.room === 'consult1' ? ENCOUNTER_SEATS.consult1 : pt.toiletJourney ? pt.toiletJourney.seat : pt.waitingTarget?.seat;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet && existing.mesh.userData.labelLanguage === language) {
         existing.mesh.userData.seat = seat;
         existing.encounter = pt.encounter;
+        existing.toiletJourney = pt.toiletJourney;
         existing.exiting = pt.state === "completion" || pt.state === "referral";
         existing.targetX = targetX;
         existing.targetZ = targetZ;
@@ -2316,6 +2401,7 @@ export function ClinicViewport3D() {
         usingToilet: isToilet,
         exiting: pt.state === "completion" || pt.state === "referral",
         encounter: pt.encounter,
+        toiletJourney: pt.toiletJourney,
       });
     });
   }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, language, viewingMode === 'floorplan']);
@@ -2325,6 +2411,7 @@ export function ClinicViewport3D() {
     [simResult, simTimeMin, wildfireVisible]
   );
   const waitingBeyondVisualCount = activePatientsNow.filter(p => p.waitingBeyondVisualCapacity).length;
+  const askingToilet = activePatientsNow.find(p => p.toiletJourney?.phase === 'ask')?.toiletJourney?.helper;
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
   const activeNurseCount = Math.min(2,simParams.nurses);
@@ -2423,6 +2510,11 @@ export function ClinicViewport3D() {
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />{language === 'id' ? 'Pasien Antre' : 'Patients waiting'} ({waitingNowCount})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />{wildfireVisible ? (language === 'id' ? 'Pengantar Dalam' : 'Indoor companions') : (language === 'id' ? 'Pengantar Luar' : 'Outdoor companions')} ({visitorsCount})</span>
             </div>
+            {askingToilet && <p className="text-slate-200">
+              {askingToilet === 'cleaner'
+                ? (language === 'id' ? 'Pasien bertanya arah toilet ke petugas kebersihan.' : 'A patient asks the cleaner where the toilet is.')
+                : (language === 'id' ? 'Pasien bertanya arah toilet ke satpam.' : 'A patient asks security where the toilet is.')}
+            </p>}
             {waitingBeyondVisualCount > 0 && <p className="text-amber-200">
               {language === 'id'
                 ? 'Antrean di atas kapasitas visual: ' + waitingBeyondVisualCount + ' pasien tidak ditampilkan.'

@@ -6,7 +6,7 @@ import type {
   PatientState,
 } from '@/types/clinic';
 import { CLINIC_ROOMS, getRoomById, getRoomCenter } from '@/data/clinicLayout';
-import { planClinicWalk } from './clinicWalkRoutes';
+import { allowsPatientWalkSegment, planClinicWalk, type WalkPoint } from './clinicWalkRoutes';
 import { INDOOR_SEATS, INDOOR_STANDING, SHELTERED_COMPANIONS, seatForPatient, type WaitSeat } from '@/data/waitingSeats';
 
 export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
@@ -294,6 +294,22 @@ export function atEncounter(encounter: VisualEncounter | undefined, x: number, z
   return Boolean(encounter && Math.hypot(encounter.x-x,encounter.z-z) <= tolerance);
 }
 
+export type ToiletHelper = 'cleaner' | 'security';
+export interface ToiletJourney {
+  helper: ToiletHelper;
+  phase: 'approach' | 'ask' | 'toilet' | 'return';
+  x: number;
+  z: number;
+  seat?: WaitSeat;
+}
+
+// Distinct staff and patient stops on the public side of the reception counter.
+export const TOILET_JOURNEY_STOPS: Record<ToiletHelper, { staff: WalkPoint; patient: WalkPoint }> = {
+  cleaner: { staff: [7.15, 5.42], patient: [7.15, 4.70] },
+  security: { staff: [3.95, .74], patient: [4.52, .98] },
+};
+const TOILET_STOP: WalkPoint = [9.5, 1.65];
+
 export interface PatientVisualSnapshot {
   patientId: number;
   state: PatientState;
@@ -303,6 +319,7 @@ export interface PatientVisualSnapshot {
   isRespiratory: boolean;
   isWaiting: boolean;
   usingToilet?: boolean;
+  toiletJourney?: ToiletJourney;
   encounter?: VisualEncounter;
   queueSlot?: number;
   seat?: WaitSeat;
@@ -425,6 +442,84 @@ function getWaitingSlots(result: SimulationResult, timeMin: number, firstSeat: n
   return slots;
 }
 
+interface ScheduledToiletJourney {
+  patientId: number;
+  helper: ToiletHelper;
+  start: number;
+  approachEnd: number;
+  askEnd: number;
+  toiletEnd: number;
+  end: number;
+  seat: WaitSeat;
+  approach: WalkPoint[];
+  toToilet: WalkPoint[];
+  back: WalkPoint[];
+  toiletWalkMinutes: number;
+}
+const toiletJourneyCache = new WeakMap<SimulationResult, Map<number, ScheduledToiletJourney[]>>();
+
+function compactWalk(start: WalkPoint, end: WalkPoint) {
+  const full = planClinicWalk(start,end);
+  const compact = [full[0]];
+  let current = 0;
+  while (current < full.length - 1) {
+    let next = full.length - 1;
+    while (next > current + 1 && !allowsPatientWalkSegment(full[current], full[next])) next--;
+    compact.push(full[next]);
+    current = next;
+  }
+  return compact;
+}
+
+function walkMinutes(points: WalkPoint[]) {
+  const length = points.reduce((travel, point, i) =>
+    i === 0 ? 0 : travel + Math.hypot(point[0] - points[i - 1][0], point[1] - points[i - 1][1]), 0);
+  // Reserve travel and settling time on the 0.84 simulated minute/second playback clock.
+  return length / 1.95 + .58;
+}
+
+function getScheduledToiletJourneys(result: SimulationResult, firstSeat: number): ScheduledToiletJourney[] {
+  let byMode = toiletJourneyCache.get(result);
+  if (!byMode) {
+    byMode = new Map();
+    toiletJourneyCache.set(result, byMode);
+  }
+  const cached = byMode.get(firstSeat);
+  if (cached) return cached;
+  const journeys: ScheduledToiletJourney[] = [];
+  const served = new Set<number>();
+  const candidates = result.patients.flatMap(p => p.steps
+    .filter(step => step.state === 'waiting' && step.endMin - step.startMin >= 10)
+    .map(step => ({ patientId: p.id, start: step.startMin + 2.85, careTime: step.endMin })))
+    .sort((a,b) => a.start - b.start || a.patientId - b.patientId);
+  for (const candidate of candidates) {
+    const previous = journeys.at(-1);
+    if (served.has(candidate.patientId) || (previous && previous.end + 10 > candidate.start)) continue;
+    const slot = getWaitingSlots(result, candidate.start, firstSeat).get(candidate.patientId);
+    const seat = slot === undefined ? undefined : seatForPatient(slot);
+    if (!seat) continue;
+    const seatPoint: WalkPoint = [seat.x, seat.z];
+    const helper: ToiletHelper = journeys.length % 2 === 0 ? 'cleaner' : 'security';
+    const meeting = TOILET_JOURNEY_STOPS[helper].patient;
+    const approach = compactWalk(seatPoint, meeting);
+    const toToilet = compactWalk(meeting, TOILET_STOP);
+    const back = compactWalk(TOILET_STOP, seatPoint);
+    const approachEnd = candidate.start + Math.max(helper === 'cleaner' ? 3.85 : 4.4, walkMinutes(approach));
+    const askEnd = approachEnd + 1.85;
+    const toiletWalkMinutes = walkMinutes(toToilet);
+    const toiletEnd = askEnd + toiletWalkMinutes + 1.2;
+    const end = toiletEnd + walkMinutes(back);
+    if (end + .9 >= candidate.careTime || end >= result.horizonMin) continue;
+    served.add(candidate.patientId);
+    journeys.push({
+      patientId: candidate.patientId, helper, start: candidate.start, approachEnd, askEnd, toiletEnd,
+      end, seat, approach, toToilet, back, toiletWalkMinutes,
+    });
+  }
+  byMode.set(firstSeat, journeys);
+  return journeys;
+}
+
 export function getPatientPositionsAtTime(
   result: SimulationResult,
   timeMin: number,
@@ -433,6 +528,7 @@ export function getPatientPositionsAtTime(
   const snapshots: PatientVisualSnapshot[] = [];
   const firstSeat = shelterVisitors ? SHELTERED_COMPANIONS : 0;
   const waitSlots = getWaitingSlots(result, Math.min(timeMin, result.horizonMin - 1e-5), firstSeat);
+  const activeToilet = getScheduledToiletJourneys(result, firstSeat).find(j => timeMin >= j.start && timeMin < j.end);
 
   for (const p of result.patients) {
     if (timeMin < p.arrivalMin) continue;
@@ -459,77 +555,33 @@ export function getPatientPositionsAtTime(
     let effectiveRoomId = step.roomId;
     let usingToilet = false;
 
-    // Realistic Accessible Toilet (wc) visit for ~1 in 3 patients (p.id % 3 === 0) during waiting or right before exiting!
-    const wantsToiletVisit = p.id % 3 === 0;
+    let toiletJourney: ToiletJourney | undefined;
     const stepDur = Math.max(0.5, step.endMin - step.startMin);
     const elapsed = timeMin - step.startMin;
 
-    if (wantsToiletVisit && !shelterVisitors && waitingSlot !== undefined && step.state === 'waiting' && stepDur >= 3.2) {
-      // Detour during the middle of waiting: leave wait -> corridor -> wc [9.5, 4.0] -> toilet -> wash hands -> return to wait
-      const wcStart = 1.0;
-      const wcEnd = Math.min(stepDur - 0.6, wcStart + 4.4);
-      if (elapsed >= wcStart && elapsed <= wcEnd) {
-        usingToilet = true;
-        effectiveRoomId = 'wc';
-        const wcProg = (elapsed - wcStart) / Math.max(0.5, wcEnd - wcStart);
-        if (wcProg < 0.34) {
-          const pos = interpolatePolyline(
-            [targetPt, [4.25, 3.25], [4.25, 4.0], [4.25, 5.0], [9.5, 5.0], [9.5, 4.0], [9.5, 1.65]],
-            wcProg / 0.34
-          );
-          x = pos[0];
-          z = pos[1];
-        } else if (wcProg < 0.56) {
-          x = 9.5;
-          z = 1.65;
-        } else if (wcProg < 0.68) {
-          // Wash hands at accessible sink (x=9.15, z=2.2)
-          const pos = interpolatePolyline([[9.5, 1.65], [9.2, 2.2]], (wcProg - 0.56) / 0.12);
-          x = pos[0];
-          z = pos[1];
-        } else {
-          const pos = interpolatePolyline(
-            [[9.2, 2.2], [9.5, 4.0], [9.5, 5.0], [4.25, 5.0], [4.25, 4.0], [4.25, 3.25], targetPt],
-            (wcProg - 0.68) / 0.32
-          );
-          x = pos[0];
-          z = pos[1];
-        }
+    if (activeToilet?.patientId === p.id && step.state === 'waiting' && seat === activeToilet.seat) {
+      const j = activeToilet;
+      const meeting = TOILET_JOURNEY_STOPS[j.helper].patient;
+      const spot = (phase: ToiletJourney['phase'], target: WalkPoint, reservedSeat?: WaitSeat): ToiletJourney =>
+        ({ helper: j.helper, phase, x: target[0], z: target[1], seat: reservedSeat });
+      if (timeMin < j.approachEnd) {
+        toiletJourney = spot('approach', meeting);
+        [x,z] = interpolatePolyline(j.approach, (timeMin-j.start) / (j.approachEnd-j.start));
+      } else if (timeMin < j.askEnd) {
+        toiletJourney = spot('ask', meeting);
+        [x,z] = meeting;
+      } else if (timeMin < j.toiletEnd) {
+        toiletJourney = spot('toilet', TOILET_STOP);
+        [x,z] = interpolatePolyline(j.toToilet, (timeMin-j.askEnd) / j.toiletWalkMinutes);
+      } else {
+        toiletJourney = spot('return', [j.seat.x,j.seat.z], j.seat);
+        [x,z] = interpolatePolyline(j.back, (timeMin-j.toiletEnd) / (j.end-j.toiletEnd));
       }
-    } else if (wantsToiletVisit && step.state === 'completion' && p.finalOutcome === 'completion') {
-      // Quick toilet stop right after consultation/treatment before walking out the front door
-      const exitElapsed = timeMin - step.startMin;
-      if (exitElapsed >= 0 && exitElapsed <= 3.0) {
-        usingToilet = true;
-        effectiveRoomId = 'wc';
-        const fromRoom = prevStep ? getRoomById(prevStep.roomId) : null;
-        const fromDoor: [number, number] = fromRoom ? fromRoom.door : [4.25, 4.0];
-        const fromPt: [number, number] = prevStep
-          ? getUnobstructedRoomSpot(prevStep.roomId, prevStep.state, p.isRespiratory, 0)
-          : [4.25, 5.0];
-        const wcProg = exitElapsed / 3.0;
-        if (wcProg < 0.36) {
-          const pos = interpolatePolyline(
-            [fromPt, fromDoor, [fromDoor[0], 5.0], [9.5, 5.0], [9.5, 4.0], [9.5, 1.65]],
-            wcProg / 0.36
-          );
-          x = pos[0];
-          z = pos[1];
-        } else if (wcProg < 0.58) {
-          x = 9.5;
-          z = 1.65;
-        } else {
-          const pos = interpolatePolyline(
-            [[9.5, 1.65], [9.2, 2.2], [9.5, 4.0], [9.5, 5.0], [4.25, 5.0], [4.25, 4.0], [3.2, 2.8], [3.0, 0.4], [3.0, -3.2]],
-            (wcProg - 0.58) / 0.42
-          );
-          x = pos[0];
-          z = pos[1];
-        }
-      }
+      usingToilet = toiletJourney.phase === 'toilet' || toiletJourney.phase === 'return';
+      if (usingToilet && x > 8.5 && x < 10.5 && z < 4) effectiveRoomId = 'wc';
     }
 
-    if (!usingToilet && prevStep && (prevStep.roomId !== step.roomId || prevStep.state !== step.state)) {
+    if (!toiletJourney && prevStep && (prevStep.roomId !== step.roomId || prevStep.state !== step.state)) {
       const transitDuration = Math.min(3.2, Math.max(1.25, stepDur * 0.52));
       if (elapsed < transitDuration) {
         const u = Math.max(0, Math.min(1, elapsed / transitDuration));
@@ -553,18 +605,19 @@ export function getPatientPositionsAtTime(
       x,
       z,
       isRespiratory: p.isRespiratory,
-      isWaiting: step.state === 'waiting' && !usingToilet,
+      isWaiting: step.state === 'waiting',
       usingToilet,
+      toiletJourney,
       encounter: stepIdx >= 0 && !usingToilet && step.resourceIndex !== undefined &&
         (step.state === 'triage' || step.state === 'consult' || step.state === 'treat') &&
         effectiveRoomId in CARE_PATIENT_STATIONS
         ? { room: effectiveRoomId as CareRoom, resource: step.resourceIndex, x: targetPt[0], z: targetPt[1] }
         : undefined,
-      queueSlot: step.state === 'waiting' && !usingToilet ? waitingSlot : undefined,
-      waitingTarget: step.state === 'waiting' && !usingToilet && waitingSlot !== undefined
+      queueSlot: step.state === 'waiting' ? waitingSlot : undefined,
+      waitingTarget: step.state === 'waiting' && waitingSlot !== undefined
         ? { x: targetPt[0], z: targetPt[1], seat } : undefined,
       waitingBeyondVisualCapacity: step.state === 'waiting' && waitingSlot === undefined,
-      seat: seat && !usingToilet && Math.hypot(x-seat.x,z-seat.z)<.04 ? seat : undefined,
+      seat: seat && !toiletJourney && Math.hypot(x-seat.x,z-seat.z)<.04 ? seat : undefined,
     });
   }
 

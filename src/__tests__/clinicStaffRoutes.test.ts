@@ -61,3 +61,15 @@ describe('furniture-safe clinic staff motion', () => {
     }
   });
 });
+
+it('connects both escort rendezvous points to their stations without entering the cashier area', () => {
+  for (const [duty, meet] of [
+    ['triage', [4.25,5.55]],
+    ['treatment', [8.48,5.13]],
+  ] as const) {
+    const rendezvous: WalkPoint = [meet[0],meet[1]];
+    const {rest,care}=STAFF_CARE_STOPS[duty];
+    auditPath(rest,rendezvous);
+    auditPath(rendezvous,care);
+  }
+});
