@@ -7,7 +7,7 @@ export const CANVA_PATIENT_PATHS = {
   routine: [
     { title: { id: 'Skrining', en: 'Initial screening' }, detail: { id: 'Petugas menilai awal di pintu masuk. Reservasi tidak menentukan prioritas klinis.', en: 'Staff screen at the entrance. Booking does not determine clinical priority.' }, rooms: ['triage'] },
     { title: { id: 'Registrasi dibantu', en: 'Assisted registration' }, detail: { id: 'Pasien boleh datang langsung. Petugas membantu pendaftaran dan mengarahkan ke ruang tunggu berfiltrasi.', en: 'Walk-ins are welcome. Staff assist with registration and direct the patient to filtered waiting.' }, rooms: ['wait'] },
-    { title: { id: 'Konsultasi dan RME', en: 'Consultation and record' }, detail: { id: 'Dokter memeriksa pasien. Petugas mencatat pelayanan di rekam medis elektronik dan menjelaskan tindak lanjut.', en: 'The clinician assesses the patient. Staff document the encounter and explain follow-up.' }, rooms: ['consult1', 'consult2'] },
+    { title: { id: 'Konsultasi dan RME', en: 'Consultation and record' }, detail: { id: 'Dokter memeriksa pasien. Petugas mencatat pelayanan di rekam medis elektronik dan menjelaskan tindak lanjut.', en: 'The clinician assesses the patient. Staff document the encounter and explain follow-up.' }, rooms: ['consult1'] },
   ],
   alert: [
     { title: { id: 'Triase saat siaga', en: 'Alert-mode triage' }, detail: { id: 'Keluhan sesak dinilai untuk menentukan kegawatan. Administrasi tidak menunda penanganan kasus gawat.', en: 'Breathing symptoms are assessed for urgency. Registration does not delay emergency care.' }, rooms: ['triage'] },

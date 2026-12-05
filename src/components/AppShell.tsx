@@ -67,8 +67,8 @@ export function AppShell() {
         <div className="sim-mobile-panel">
           <div className="sim-mobile-panel-toolbar">
             <span>{t.nav[activeModule]}</span>
-            <button type="button" onClick={() => setPanelOpen(false)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-3 text-sm font-semibold hover:bg-slate-800">
-              <Box className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+            <button type="button" onClick={() => setPanelOpen(false)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-indigo-200/60 bg-indigo-600 px-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-950/60 transition-colors hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <Box className="h-4 w-4" aria-hidden="true" />
               {language === 'id' ? 'Lihat 3D' : 'View 3D'}
             </button>
           </div>

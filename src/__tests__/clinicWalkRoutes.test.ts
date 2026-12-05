@@ -3,7 +3,9 @@ import { CLINIC_ROOMS } from '@/data/clinicLayout';
 import { DEFAULT_SIMULATION_PARAMS, SCENARIO_PRESETS, getPatientPositionsAtTime, simulateClinic } from '@/engines/simulationEngine';
 import { CLINICAL_ENGINEER_STOPS, allowsClinicalEngineerSegment, allowsPatientWalkSegment, nextClinicalEngineerWaypoint, allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
 
-const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => room.id === "treat" ? [9.73,8.27] : [room.x + room.w / 2, room.z + room.d / 2]);
+const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => room.id === 'treat' ? [9.73,8.27]
+  : room.id === 'consult1' ? [1.45,7.97] : room.id === 'consult2' ? [5.43,8.10]
+  : [room.x + room.w / 2, room.z + room.d / 2]);
 const points: WalkPoint[] = [...rooms, [3,-3.4],[.65,-1.75],[16.95,5.85],[9,10.9],[5,5],[3.95,.74]];
 describe('NPC door routing', () => {
   it('rejects wall shortcuts, while accepting actual entry and room thresholds', () => {
@@ -13,11 +15,11 @@ describe('NPC door routing', () => {
     expect(allowsWalkSegment([4.25,3.64],[4.25,5])).toBe(true);
     expect(allowsWalkSegment([3,-.48],[3,.52])).toBe(true);
   });
-  it('checks every segment between all room centers and exterior stops in both directions', () => {
+  it('checks every segment between representative room and exterior stops in both directions', () => {
     for (const a of points) for (const b of points) {
       const route = planClinicWalk(a,b);
       expect(route.at(-1)).toEqual(b);
-      route.slice(1).forEach((step,i)=>expect(allowsWalkSegment(route[i],step),JSON.stringify([a,b,route[i],step])).toBe(true));
+      route.slice(1).forEach((step,i)=>expect(allowsPatientWalkSegment(route[i],step),JSON.stringify([a,b,route[i],step])).toBe(true));
     }
   });
   it('reaches all route targets without taking a blocked step even when only moving a short distance each frame', () => {
@@ -29,7 +31,7 @@ describe('NPC door routing', () => {
         if (d<1e-8) break;
         const f = Math.min(1,.16/d);
         const next: WalkPoint = [pos[0]+(step[0]-pos[0])*f,pos[1]+(step[1]-pos[1])*f];
-        expect(allowsWalkSegment(pos,next),JSON.stringify([a,b,pos,next])).toBe(true);
+        expect(allowsPatientWalkSegment(pos,next),JSON.stringify([a,b,pos,next])).toBe(true);
         pos=next;
       }
       expect(Math.hypot(b[0]-pos[0],b[1]-pos[1]),JSON.stringify([a,b,pos])).toBeLessThan(.05);
@@ -100,5 +102,29 @@ it('walks up the east side of the treatment bed instead of through it', () => {
   for (const pair of [[hall,bedside],[bedside,hall]]) {
     const route = planClinicWalk(pair[0],pair[1]);
     route.slice(1).forEach((next,i) => expect(allowsPatientWalkSegment(route[i],next)).toBe(true));
+  }
+});
+
+it.each([
+  [[1.75,5], [1.45,7.97], 1.97],
+  [[5.25,5], [5.43,8.10], 5.47],
+] as [WalkPoint,WalkPoint,number][])('takes the east aisle around consultation furniture from %j to %j', (hall, seat, eastEdge) => {
+  expect(allowsWalkSegment(hall,seat)).toBe(true);
+  expect(allowsPatientWalkSegment(hall,seat)).toBe(false);
+  for (const [start,goal] of [[hall,seat],[seat,hall]]) {
+    const route = planClinicWalk(start,goal);
+    expect(route.some(([x,z])=>x>eastEdge && z>7 && z<8)).toBe(true);
+    route.slice(1).forEach((next,i)=>expect(allowsPatientWalkSegment(route[i],next)).toBe(true));
+    let p = start;
+    for (let frame = 0; frame < 300 && Math.hypot(goal[0]-p[0],goal[1]-p[1])>.04; frame++) {
+      const step = nextClinicWaypoint(p,goal);
+      const d = Math.hypot(step[0]-p[0],step[1]-p[1]);
+      if (d <= .018) break;
+      const v = Math.min(1, .055 / d);
+      const q: WalkPoint = [p[0]+v*(step[0]-p[0]),p[1]+v*(step[1]-p[1])];
+      expect(allowsPatientWalkSegment(p,q)).toBe(true);
+      p=q;
+    }
+    expect(Math.hypot(goal[0]-p[0],goal[1]-p[1])).toBeLessThan(.05);
   }
 });

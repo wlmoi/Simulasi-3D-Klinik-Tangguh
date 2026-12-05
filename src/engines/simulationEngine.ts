@@ -73,7 +73,8 @@ interface Job {
  * Deterministic discrete-event simulation engine independent of the 3D render loop.
  * - Registration: 1 desk (3 min)
  * - Triage and Treatment: shared nurse pool (config.nurses)
- * - Consultation: parallel doctors constrained by min(doctors, rooms, 2 modeled rooms)
+ * - Consultation: one general slot and one optional dedicated dental slot.
+ * - One patient at a time in the modeled triage and treatment rooms.
  * - Consultation effective duration = consultMinutes / 0.8 (80% productive consultation time)
  * - Treatment duration = 12 min (planning assumption)
  * - Every patient is accounted for: completed + referrals + remaining === arrivals.
@@ -82,11 +83,14 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
   const horizonMin = Math.max(60, Math.round(params.operatingHours * 60));
   const arrivals = Math.max(0, Math.round(params.arrivals));
   const activeConsultRooms = Math.max(0, Math.min(params.doctors, params.rooms, 2));
-  const nurseCount = Math.max(0, Math.round(params.nurses));
+  // Two staffed nurse stations are represented; additional roster members are off-station.
+  const nurseCount = Math.max(0, Math.min(2,Math.round(params.nurses)));
 
   const registrationPool = [0];
   const nursePool = Array<number>(nurseCount).fill(0);
+  const nurseLastRoom: Array<"triage" | "treat"> = ["triage","treat"];
   const consultPool = Array<number>(activeConsultRooms).fill(0);
+  const roomFree = { triage: 0, treat: 0 };
 
   const patients: SimulatedPatient[] = [];
   const events: SimulationEvent[] = [];
@@ -113,6 +117,7 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
       id: i,
       arrivalMin,
       isRespiratory,
+      isDental: !isRespiratory && i % 5 === 2, // Synthetic dental demand, not field prevalence.
       steps: [],
       totalWaitMin: 0,
       finalOutcome: 'unserved',
@@ -120,7 +125,7 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
     };
     patients.push(patient);
     recordStep(patient, 'arrival', arrivalMin, arrivalMin + 0.5, 'entry');
-    jobs.push({ patient, readyMin: arrivalMin, stage: 'registration' });
+    jobs.push({ patient, readyMin: arrivalMin + .5, stage: 'registration' });
   }
 
   while (jobs.length > 0) {
@@ -143,7 +148,7 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
     } else if (stage === 'consult') {
       pool = consultPool;
       durationMin = Math.max(1, params.consultMinutes) / 0.8;
-      roomId = 'consult1';
+      roomId = patient.isDental ? 'consult2' : 'consult1';
     } else {
       pool = nursePool;
       durationMin = 12;
@@ -158,11 +163,12 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
       continue;
     }
 
-    if (pool.length === 0) {
+    const dentalUnavailable = stage === "consult" && Boolean(patient.isDental) && activeConsultRooms < 2;
+    if (pool.length === 0 || dentalUnavailable) {
       recordStep(patient, 'waiting', readyMin, horizonMin, 'wait');
       patient.finalOutcome = 'unserved';
       patient.unservedReason =
-        stage === 'consult' && params.rooms === 0 ? 'no_room' : 'no_staff';
+        stage === 'consult' && (params.rooms === 0 || (dentalUnavailable && params.rooms < 2)) ? 'no_room' : 'no_staff';
       patient.endMin = horizonMin;
       continue;
     }
@@ -177,10 +183,21 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
     }
 
     if (stage === 'consult') {
-      roomId = chosenIdx === 0 ? 'consult1' : 'consult2';
+      chosenIdx = patient.isDental ? 1 : 0;
+      earliest = consultPool[chosenIdx];
     }
 
-    const startMin = Math.max(readyMin, earliest);
+    if (stage === "triage" || stage === "treat") {
+      // Block a nurse who needs to change rooms for the time needed to walk the central hallway.
+      const available = (idx: number) => pool[idx] + (nurseLastRoom[idx] === stage ? 0 : 4.5);
+      chosenIdx = 0;
+      earliest = available(0);
+      for (let idx = 1; idx < pool.length; idx++) {
+        if (available(idx) < earliest) { chosenIdx = idx; earliest = available(idx); }
+      }
+    }
+    const roomAvailableAt = stage === "triage" || stage === "treat" ? roomFree[stage] : 0;
+    const startMin = Math.max(readyMin, earliest, roomAvailableAt);
     if (startMin > readyMin) {
       recordStep(patient, 'waiting', readyMin, startMin, 'wait');
     }
@@ -197,6 +214,10 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
     const endMin = startMin + durationMin;
     recordStep(patient, stage, startMin, endMin, roomId, chosenIdx);
     pool[chosenIdx] = endMin;
+    if (stage === "triage" || stage === "treat") {
+      roomFree[stage] = endMin;
+      nurseLastRoom[chosenIdx] = stage;
+    }
 
     if (stage === 'registration') {
       jobs.push({ patient, readyMin: endMin, stage: 'triage' });
@@ -260,6 +281,19 @@ export function simulateClinic(params: SimulationParams): SimulationResult {
   };
 }
 
+export type CareRoom = 'triage' | 'consult1' | 'consult2' | 'treat';
+export type VisualEncounter = { room: CareRoom; resource: number; x: number; z: number };
+export const CARE_PATIENT_STATIONS = {
+  triage: [11.40,2.22],
+  consult1: [1.45,7.97],
+  consult2: [5.43,8.10],
+  treat: [9.73,8.27],
+} as const;
+
+export function atEncounter(encounter: VisualEncounter | undefined, x: number, z: number, tolerance = .1): boolean {
+  return Boolean(encounter && Math.hypot(encounter.x-x,encounter.z-z) <= tolerance);
+}
+
 export interface PatientVisualSnapshot {
   patientId: number;
   state: PatientState;
@@ -269,6 +303,7 @@ export interface PatientVisualSnapshot {
   isRespiratory: boolean;
   isWaiting: boolean;
   usingToilet?: boolean;
+  encounter?: VisualEncounter;
   queueSlot?: number;
   seat?: WaitSeat;
 }
@@ -330,10 +365,7 @@ function getUnobstructedRoomSpot(
     // Keep overflow clear of the door and do not reuse occupied cushions.
     return [4.95 + (waitSlot % 6) * .5, 3.12 + (Math.floor(waitSlot / 6) % 2) * .42];
   }
-  if (roomId === 'triage') return [11.45, 2.35];
-  if (roomId === 'consult1') return [1.15, 8.05];
-  if (roomId === 'consult2') return [4.65, 8.05];
-  if (roomId === 'treat') return [9.73, 8.27];
+  if (roomId in CARE_PATIENT_STATIONS) return [...CARE_PATIENT_STATIONS[roomId as CareRoom]];
   const room = getRoomById(roomId);
   return room ? getRoomCenter(room) : [3.0, 1.5];
 }
@@ -471,6 +503,11 @@ export function getPatientPositionsAtTime(
       isRespiratory: p.isRespiratory,
       isWaiting: step.state === 'waiting' && !usingToilet,
       usingToilet,
+      encounter: stepIdx >= 0 && !usingToilet && step.resourceIndex !== undefined &&
+        (step.state === 'triage' || step.state === 'consult' || step.state === 'treat') &&
+        effectiveRoomId in CARE_PATIENT_STATIONS
+        ? { room: effectiveRoomId as CareRoom, resource: step.resourceIndex, x: targetPt[0], z: targetPt[1] }
+        : undefined,
       queueSlot: step.state === 'waiting' && !usingToilet ? assignedWaitSlot : undefined,
       seat: seat && !usingToilet && Math.hypot(x-seat.x,z-seat.z)<.04 ? seat : undefined,
     });

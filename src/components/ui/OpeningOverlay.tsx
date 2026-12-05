@@ -12,12 +12,14 @@ import {
   ANTIGRAVITY_URL,
 } from '@/data/translations';
 import { ClinicLogo, WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
-import { Play, Compass, ShieldCheck, Activity, Building2, Sparkles, MapPin } from 'lucide-react';
+import { Play, Compass, ShieldCheck, Activity, Building2, Box, ArrowRight, MapPin } from 'lucide-react';
 
 export function OpeningOverlay() {
   const language = useSimulatorStore((s) => s.language);
   const startGuidedTour = useSimulatorStore((s) => s.startGuidedTour);
   const exploreFreely = useSimulatorStore((s) => s.exploreFreely);
+  const setActiveModule = useSimulatorStore((s) => s.setActiveModule);
+  const setViewingMode = useSimulatorStore((s) => s.setViewingMode);
 
   const t = UI_TEXT[language];
 
@@ -166,12 +168,23 @@ export function OpeningOverlay() {
             type="button"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
+            onClick={() => { setActiveModule('model3d'); setViewingMode('exterior'); }}
+            className="flex min-h-12 items-center justify-center gap-2.5 rounded-lg border border-indigo-200/60 bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-950/60 transition-colors hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <Box className="h-5 w-5" aria-hidden="true" />
+            <span>{language === 'id' ? 'Lihat 3D' : 'View 3D'}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={startGuidedTour}
-            className="relative overflow-hidden flex items-center justify-center gap-2.5 rounded-lg bg-gradient-to-r from-[#3d4ee8] to-[#025aab] hover:from-[#4c5df5] hover:to-[#0369c4] text-white px-6 py-3.5 text-sm font-bold shadow-[0_0_28px_rgba(61,78,232,0.55)] border border-[#6d7bf0]/60 transition-all"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-indigo-400/50 bg-[#0B1724]/95 px-5 py-2.5 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-800"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>{t.playGuidedTour}</span>
-            <Sparkles className="w-3.5 h-3.5 text-blue-200" />
           </motion.button>
 
           <motion.button

@@ -51,13 +51,20 @@ function toHall(point: WalkPoint, pointZone: string): WalkPoint[] {
   const bedAisle: WalkPoint[] = pointZone === 'treat' && point[0] >= 9.67 && point[1] > 7.10
     ? [[9.73,6.84]] : [];
   const westWaitAisle: WalkPoint[] = pointZone === 'wait' && point[0] > 5.4 ? [[5.15, 1.35], [4.25, 3.25]] : [];
-  return [point, ...bedAisle, ...westWaitAisle, [doorX, doorZ === 4 ? 3.64 : 6.36], [doorX, HALL]];
+  const consultEastX = pointZone === 'consult1' ? 2.09 : pointZone === 'consult2' ? 5.59 : null;
+  // Go around the desk, then cut left only on the patient side.
+  const consultAisle: WalkPoint[] = consultEastX === null || point[1] <= 6.70 ? []
+    : point[1] >= 7.84 ? [[consultEastX,7.91],[consultEastX,6.70]] : [[consultEastX,6.70]];
+  return [point, ...bedAisle, ...westWaitAisle, ...consultAisle, [doorX, doorZ === 4 ? 3.64 : 6.36], [doorX, HALL]];
 }
 
 export function allowsPatientWalkSegment(a: WalkPoint,b: WalkPoint) {
   if (!allowsWalkSegment(a,b)) return false;
   // Keep the navigation root outside the bed and rails; the treatment pose is a separate rig.
-  return missesRectangle(a,b,8.52,9.68,7.12,9.38);
+  return missesRectangle(a,b,8.52,9.68,7.12,9.38)
+    // Furniture bounds with .14 m clearance for the moving patient root.
+    && missesRectangle(a,b,.33,1.97,6.86,7.84)
+    && missesRectangle(a,b,3.83,5.47,6.86,7.84);
 }
 
 function missesRectangle(a: WalkPoint,b: WalkPoint,x0:number,x1:number,z0:number,z1:number) {
@@ -131,9 +138,10 @@ const CE_ROUTE_NODES: WalkPoint[] = [
 
 // Shortest visible-step route. Re-evaluate from interpolated position each frame;
 // never use a shortcut that the engineer's footprint cannot pass.
-export function nextClinicalEngineerWaypoint(start: WalkPoint, target: WalkPoint): WalkPoint {
-  if (allowsClinicalEngineerSegment(start,target)) return target;
-  const nodes = [start, target, ...CE_ROUTE_NODES.filter(p => Math.hypot(p[0]-start[0], p[1]-start[1]) > .018)];
+function nextVisibleWaypoint(start: WalkPoint, target: WalkPoint, anchors: readonly WalkPoint[],
+  allowsSegment: (a: WalkPoint, b: WalkPoint) => boolean): WalkPoint {
+  if (allowsSegment(start,target)) return target;
+  const nodes = [start, target, ...anchors.filter(p => Math.hypot(p[0]-start[0], p[1]-start[1]) > .018)];
   const distances = nodes.map((_,i) => i === 0 ? 0 : Infinity);
   const visited = nodes.map(() => false);
   const first = nodes.map(() => -1);
@@ -143,7 +151,7 @@ export function nextClinicalEngineerWaypoint(start: WalkPoint, target: WalkPoint
     if (here === 1) return nodes[first[here]];
     visited[here] = true;
     for (let j = 1; j < nodes.length; j++) {
-      if (visited[j] || !allowsClinicalEngineerSegment(nodes[here],nodes[j])) continue;
+      if (visited[j] || !allowsSegment(nodes[here],nodes[j])) continue;
       const d = distances[here] + Math.hypot(nodes[here][0]-nodes[j][0],nodes[here][1]-nodes[j][1]);
       if (d >= distances[j]) continue;
       distances[j] = d;
@@ -151,4 +159,51 @@ export function nextClinicalEngineerWaypoint(start: WalkPoint, target: WalkPoint
     }
   }
   return start;
+}
+
+export function nextClinicalEngineerWaypoint(start: WalkPoint, target: WalkPoint): WalkPoint {
+  return nextVisibleWaypoint(start,target,CE_ROUTE_NODES,allowsClinicalEngineerSegment);
+}
+
+export const STAFF_CARE_STOPS: Record<'triage' | 'treatment' | 'general' | 'dental', {
+  rest: WalkPoint; care: WalkPoint;
+}> = {
+  triage: { rest: [11.98, 2.98], care: [11.98, 2.50] },
+  treatment: { rest: [9.02, 6.85], care: [9.78, 8.81] },
+  general: { rest: [2.26, 6.72], care: [2.04, 8.08] },
+  dental: { rest: [5.64, 6.72], care: [6.05, 7.69] },
+};
+
+const STAFF_CLEARANCE = .18;
+// [minX,maxX,minZ,maxZ] in clinic world metres, independent of actor pose.
+const staffFurniture = [
+  [11.79,12.91,.85,1.45], // Triage desk.
+  [12.05,12.45,.45,.86], // Triage desk chair.
+  [11.17,11.73,2.02,2.59], // Triage patient chair.
+  [12.49,13.01,2.09,2.61], // Triage vital signs stand.
+  [.47,1.83,7.00,7.70], [3.97,5.33,7.00,7.70], // Consultation desks.
+  [.79,1.27,6.53,7.01], [4.29,4.77,6.53,7.01], // Doctor chairs.
+  [.64,1.66,7.76,8.20], [4.14,5.16,7.76,8.20], // Patient chairs.
+  [2.24,3.06,7.71,9.59], [1.82,2.24,8.87,9.13], // General bed and footstool.
+  [1.81,2.47,8.71,9.19], // General exam lamp, including projecting arm.
+  [5.48,6.44,7.90,9.58], [6.44,6.76,7.98,8.86], // Dental bay, tray, and stand.
+  [8.65,9.55,7.30,9.20], [8.27,8.69,8.47,8.73], // Treatment bed, rails and footstool.
+  [7.96,8.62,7.41,7.89], [7.36,8.08,8.20,8.76], // Treatment lamp and cart.
+  [10.26,10.79,7.35,8.44], // Treatment oxygen and IV system.
+] as const;
+
+export function allowsClinicStaffSegment(a: WalkPoint, b: WalkPoint): boolean {
+  return allowsWalkSegment(a,b) && staffFurniture.every(([x0,x1,z0,z1]) =>
+    missesRectangle(a,b,x0-STAFF_CLEARANCE,x1+STAFF_CLEARANCE,z0-STAFF_CLEARANCE,z1+STAFF_CLEARANCE));
+}
+
+const STAFF_ROUTE_NODES: WalkPoint[] = [
+  [12,3.64], [12,HALL], // Triage doorway.
+  [9,HALL], [9,6.36], [9.78,6.85], // Treatment doorway and east bedside aisle.
+  [1.75,HALL], [1.75,6.34], [2.04,6.75], [2.04,7.42], // General consultation.
+  [5.25,HALL], [5.25,6.34], [5.64,6.72], // Dental consultation.
+];
+
+export function nextClinicStaffWaypoint(start: WalkPoint, target: WalkPoint): WalkPoint {
+  return nextVisibleWaypoint(start,target,STAFF_ROUTE_NODES,allowsClinicStaffSegment);
 }

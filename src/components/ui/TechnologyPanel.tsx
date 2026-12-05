@@ -5,7 +5,7 @@ import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { CLINIC_EQUIPMENT, CLINIC_EQUIPMENT_INVENTORY, getRoomById } from '@/data/clinicLayout';
 import { UI_TEXT } from '@/data/translations';
 import type { EngineeringLayer } from '@/types/clinic';
-import { Cpu, Zap, Stethoscope, Layers } from 'lucide-react';
+import { Cpu, Zap, Stethoscope, Layers, Box } from 'lucide-react';
 
 const LAYERS: EngineeringLayer[] = [
   'equipment',
@@ -23,6 +23,8 @@ export function TechnologyPanel() {
   const activeEngineeringLayer = useSimulatorStore((s) => s.activeEngineeringLayer);
   const setActiveEngineeringLayer = useSimulatorStore((s) => s.setActiveEngineeringLayer);
   const setSelectedObject = useSimulatorStore((s) => s.setSelectedObject);
+  const setPanelOpen = useSimulatorStore((s) => s.setPanelOpen);
+  const setViewingMode = useSimulatorStore((s) => s.setViewingMode);
   const [tab, setTab] = useState<'inventory' | 'layers'>('inventory');
 
   const t = UI_TEXT[language];
@@ -30,6 +32,8 @@ export function TechnologyPanel() {
   const focusRoom = (roomId: string) => {
     const room = getRoomById(roomId);
     if (!room) return;
+    setViewingMode('engineering');
+    if (window.matchMedia('(max-width: 1023px)').matches) setPanelOpen(false);
     setSelectedObject({
       kind: 'room',
       id: room.id,
@@ -107,9 +111,9 @@ export function TechnologyPanel() {
                 <button
                   type="button"
                   onClick={() => focusRoom(group.roomId)}
-                  className="shrink-0 px-2 py-1 rounded bg-[#025aab] hover:bg-[#3d4ee8] text-[10px] font-semibold text-white transition-colors"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-indigo-300/50 bg-indigo-600 px-2.5 text-xs font-bold text-white transition-colors hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
-                  {language === 'id' ? 'Lihat 3D' : 'Focus 3D'}
+                  <Box className="h-4 w-4" aria-hidden="true" />{language === 'id' ? 'Lihat 3D' : 'View 3D'}
                 </button>
               </div>
 

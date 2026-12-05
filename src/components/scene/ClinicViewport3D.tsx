@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
-import { simulateClinic, getPatientPositionsAtTime } from '@/engines/simulationEngine';
+import { simulateClinic, getPatientPositionsAtTime, atEncounter, type VisualEncounter } from '@/engines/simulationEngine';
 import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
-import { CLINICAL_ENGINEER_STOPS, nextClinicalEngineerWaypoint, nextClinicWaypoint } from '@/engines/clinicWalkRoutes';
+import { CLINICAL_ENGINEER_STOPS, STAFF_CARE_STOPS, nextClinicStaffWaypoint, nextClinicalEngineerWaypoint, nextClinicWaypoint } from '@/engines/clinicWalkRoutes';
 import { CLINIC_VEHICLE_INITIAL_SECONDS, getClinicVehiclePose } from '@/engines/clinicVehicleRoute';
 import { INDOOR_SEATS, VERANDA_SEATS, type WaitSeat } from '@/data/waitingSeats';
 import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
@@ -285,23 +285,34 @@ function updateGait(actor: THREE.Group, dt: number, metresPerSecond: number) {
 }
 
 // Keep the navigation root beside the bed. Only the visual rig moves onto the mattress.
-const BED_SIDE = [9.73, 8.27] as const;
-const RECLINE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+const ENCOUNTER_SEATS = {
+  triage: {x: 11.4,z: 2.22,facing: Math.PI},
+  consult1: {x: 1.45,z: 7.97,facing: Math.PI},
+};
+const RECLINE_ANCHORS = {
+  treat: {x:9.10,y:.81,z:8.88,pitch:-Math.PI/2},
+  consult2: {x:6.06,y:.66,z:9.19,pitch:-1.30},
+};
+const reclineRotation = new THREE.Quaternion();
+const X_AXIS = new THREE.Vector3(1,0,0);
 const Y_AXIS = new THREE.Vector3(0,1,0);
 const blendStand = new THREE.Quaternion();
 const blendBed = new THREE.Quaternion();
 const bedOffset = new THREE.Vector3();
 
-function poseOnBed(actor: THREE.Group, dt: number, lieDown: boolean) {
+function poseOnBed(actor: THREE.Group, dt: number, kind?: keyof typeof RECLINE_ANCHORS) {
   const rig = actor.getObjectByName('body-rig');
   if (!rig) return 0;
   const old = Number(actor.userData.recline) || 0;
-  const progress = THREE.MathUtils.clamp(old + (lieDown ? 1 : -1) * dt / 1.22, 0, 1);
+  if (kind) actor.userData.reclineKind = kind;
+  const previousKind = actor.userData.reclineKind as keyof typeof RECLINE_ANCHORS | undefined;
+  const anchor = RECLINE_ANCHORS[previousKind ?? 'treat'];
+  const progress = THREE.MathUtils.clamp(old + (kind ? 1 : -1) * dt / 1.02, 0, 1);
   actor.userData.recline = progress;
   const t = THREE.MathUtils.smoothstep(progress,0,1);
-  blendBed.setFromAxisAngle(Y_AXIS,-actor.rotation.y).multiply(RECLINE);
+  blendBed.setFromAxisAngle(Y_AXIS,-actor.rotation.y).multiply(reclineRotation.setFromAxisAngle(X_AXIS,anchor.pitch));
   rig.quaternion.slerpQuaternions(blendStand,blendBed,t);
-  bedOffset.set(9.10-actor.position.x,.81,8.88-actor.position.z).applyAxisAngle(Y_AXIS,-actor.rotation.y);
+  bedOffset.set(anchor.x-actor.position.x,anchor.y,anchor.z-actor.position.z).applyAxisAngle(Y_AXIS,-actor.rotation.y);
   rig.position.copy(bedOffset.multiplyScalar(t));
   const tag = actor.children.find(obj => obj.userData.isRoleTag);
   if (tag) tag.position.y = THREE.MathUtils.lerp(1.85,1.44,t);
@@ -344,7 +355,7 @@ export function ClinicViewport3D() {
     labelsGroup: THREE.Group;
     conduitGroup: THREE.Group;
     patientsGroup: THREE.Group;
-    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; bedside: boolean; exiting?: boolean }>;
+    patientMeshMap: Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; encounter?: VisualEncounter; exiting?: boolean }>;
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
     clinicalEngMesh: THREE.Group | null;
@@ -792,8 +803,8 @@ export function ClinicViewport3D() {
     const acPlacements: Array<{ id: string; roomName: string; x: number; z: number; rotY: number }> = [
       { id: 'ac-wait', roomName: 'Pendaftaran dan Ruang Tunggu Udara Bersih', x: 4.5, z: 0.24, rotY: 0 },
       { id: 'ac-triage', roomName: 'Ruang Triase', x: 12.0, z: 0.24, rotY: 0 },
-      { id: 'ac-c1', roomName: 'Ruang Konsultasi 1', x: 1.75, z: 9.76, rotY: Math.PI },
-      { id: 'ac-c2', roomName: 'Ruang Konsultasi 2', x: 5.25, z: 9.76, rotY: Math.PI },
+      { id: 'ac-c1', roomName: 'Poli Umum', x: 1.75, z: 9.76, rotY: Math.PI },
+      { id: 'ac-c2', roomName: 'Poli Gigi', x: 5.25, z: 9.76, rotY: Math.PI },
       { id: 'ac-treat', roomName: 'Ruang Tindakan', x: 9.0, z: 9.76, rotY: Math.PI },
     ];
     acPlacements.forEach((ac) => {
@@ -938,8 +949,7 @@ export function ClinicViewport3D() {
       });
     });
 
-    // The east consultation room doubles as a visually distinct, conceptual dental bay.
-    // Its general consultation capacity in the simulation is unchanged.
+    // Dedicated dental chair, lamp and instrument tray in the Dental Clinic.
     const dentalBay = new THREE.Group();
     dentalBay.position.set(6.06,yFloor,8.67);
     addStyledBox(dentalBay,.74,.16,1.51,0,.16,0,'#DCE7ED');
@@ -1272,7 +1282,7 @@ export function ClinicViewport3D() {
 
     const staffGroup = new THREE.Group();
     const patientsGroup = new THREE.Group();
-    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; bedside: boolean; exiting?: boolean }>();
+    const patientMeshMap = new Map<number, { mesh: THREE.Group; targetX: number; targetZ: number; isWaiting: boolean; usingToilet: boolean; encounter?: VisualEncounter; exiting?: boolean }>();
     scene.add(staffGroup);
     scene.add(patientsGroup);
 
@@ -1401,9 +1411,9 @@ export function ClinicViewport3D() {
       const refs = sceneRefs.current;
       if (!refs) return;
 
-      // Calm, realistic simulation speed (1.35 sim minutes per real second)
+      // Calm, realistic simulation speed (.84 sim minutes per real second)
       if (!state.tourActive && state.simPlaying) {
-        state.advanceSimTime(dt * 1.35);
+        state.advanceSimTime(dt * .84);
       }
 
       if (state.tourActive ? state.tourPlaying : state.simPlaying) vehicleSeconds += dt;
@@ -1443,16 +1453,25 @@ export function ClinicViewport3D() {
         return cur + diff * Math.min(1, alpha);
       };
 
-      // Smooth patient walking interpolation + find actively moving clinical patient for Nurse Escort (respects Toilet privacy!)
-
-      let patientOnBed: THREE.Group | null = null;
+      // Care starts only for the assigned patient who reached the real station.
+      const workingPatients = new Map<string, THREE.Group>();
+      const nurseAssignments = new Map<number, VisualEncounter>();
       for (const [pid, entry] of refs.patientMeshMap.entries()) {
         const patient = entry.mesh;
-        const atBed = entry.bedside &&
-          Math.hypot(patient.position.x-BED_SIDE[0],patient.position.z-BED_SIDE[1]) < .075;
-        if (atBed && !patientOnBed) patientOnBed = patient;
-        const lying = poseOnBed(patient,dt,atBed && patientOnBed === patient);
-        if (lying > .001 || atBed) {
+        const encounter = entry.encounter;
+        const arrived = atEncounter(encounter,patient.position.x,patient.position.z,.048);
+        const room = encounter?.room;
+        if (encounter && (room === 'triage' || room === 'treat')) {
+          nurseAssignments.set(encounter.resource, encounter);
+        }
+        const lying = poseOnBed(patient,dt,arrived && (room==='treat' || room==='consult2') ? room : undefined);
+        if (arrived && room) {
+          updateGait(patient,dt,0);
+          const ready = room === 'treat' || room === 'consult2' ? lying > .93 : patient.userData.seatedAmount > .75;
+          if (ready) workingPatients.set(room,patient);
+          continue;
+        }
+        if (lying > .001) {
           updateGait(patient,dt,0);
           continue;
         }
@@ -1511,57 +1530,35 @@ export function ClinicViewport3D() {
         updateGait(actor,dt,Number.isFinite(advance) ? advance : 0);
       }
 
-      if (refs.escortNurseMesh) {
-        const nurse = refs.escortNurseMesh;
-        const atTriage = [...refs.patientMeshMap.values()].some(({mesh}) =>
-          Math.hypot(mesh.position.x-11.45,mesh.position.z-2.35)<.32);
-        const x = 11.98;
-        const z = atTriage ? 2.50 : 2.98;
-        const working = atTriage && Math.hypot(nurse.position.x-x,nurse.position.z-z)<.09;
-        nurse.userData.reach = working ? .47+.30*Math.sin(tSec*2.2) : 0;
-        if (working) nurse.rotation.y = lerpAngle(nurse.rotation.y,-Math.PI/2,dt*6);
-        moveOnClinicPath(nurse,x,z,.95);
-      }
-      const treatmentNurse = refs.staffGroup.getObjectByName('staff-nurse2');
-      if (treatmentNurse instanceof THREE.Group) {
-        const besidePatient = Boolean(patientOnBed);
-        const x = 8.50;
-        const z = besidePatient ? 8.34 : 7.23;
-        const there = Math.hypot(treatmentNurse.position.x-x,treatmentNurse.position.z-z)<.10;
-        const prop = treatmentNurse.getObjectByName('check-device');
-        const inspecting = besidePatient && there;
-        treatmentNurse.userData.reach = inspecting ? Math.max(0, .48 + .41*Math.sin(tSec*2.15)) : 0;
-        if (prop) prop.visible = inspecting;
-        if (inspecting) treatmentNurse.rotation.y = lerpAngle(treatmentNurse.rotation.y,Math.PI/2,dt*7);
-        moveOnClinicPath(treatmentNurse,x,z,.95);
-      }
-      // Dynamic Doctors Movement: Doctors step from Desk -> Examination Bed when examining a patient!
-      const updateDoctor = (docMesh: THREE.Group | null, roomMinX: number, roomMaxX: number, deskX: number, bedSideX: number, phaseOffset: number) => {
-        if (!docMesh) return;
-        let hasPatientInRoom = false;
-        for (const entry of refs.patientMeshMap.values()) {
-          if (entry.mesh.position.x >= roomMinX && entry.mesh.position.x < roomMaxX && entry.mesh.position.z >= 6.0) {
-            hasPatientInRoom = true;
-            break;
-          }
+      const workAt = (actor: THREE.Group, duty: keyof typeof STAFF_CARE_STOPS, assigned: boolean) => {
+        const stations = STAFF_CARE_STOPS[duty];
+        const destination = assigned ? stations.care : stations.rest;
+        const atStation = Math.hypot(actor.position.x-destination[0],actor.position.z-destination[1])<.085;
+        const room = duty === 'general' ? 'consult1' : duty === 'dental' ? 'consult2' : duty === 'treatment' ? 'treat' : 'triage';
+        const subject = workingPatients.get(room);
+        const working = Boolean(assigned && atStation && subject);
+        const previousReach = Number(actor.userData.reach)||0;
+        const desiredReach = working ? .40+.26*Math.sin(tSec*2.2) : 0;
+        actor.userData.reach = THREE.MathUtils.lerp(previousReach,desiredReach,1-Math.exp(-dt*10));
+        const prop = actor.getObjectByName('check-device');
+        if (prop) prop.visible = working;
+        if (working && subject) {
+          const poseCentre = room === 'treat' ? [9.1,8.45] : room === 'consult2' ? [6.06,8.12] :
+            [subject.position.x,subject.position.z];
+          actor.rotation.y = lerpAngle(actor.rotation.y,Math.atan2(poseCentre[0]-actor.position.x,
+            poseCentre[1]-actor.position.z),dt*7);
         }
-        // When examining a patient, alternate smoothly between consultation desk and examination bed!
-        const atBed = hasPatientInRoom && Math.floor((tSec + phaseOffset) / 5.5) % 2 === 1;
-        const dxTarget = atBed ? bedSideX : deskX;
-        const dzTarget = atBed ? 8.35 : 6.75;
-        // Keep the route on the free side of the desk, rather than a direct diagonal.
-        const aisleX = bedSideX;
-        const nearDeskRow = docMesh.position.z < 6.82;
-        const beside = Math.abs(docMesh.position.x-aisleX)<.13;
-        const stepX = atBed ? aisleX : nearDeskRow ? deskX : aisleX;
-        const stepZ = atBed ? beside || !nearDeskRow ? dzTarget : 6.73 : 6.73;
-        moveOnClinicPath(docMesh,stepX,stepZ,.90);
-        if (Math.hypot(docMesh.position.x-dxTarget,docMesh.position.z-dzTarget)<.13) {
-          docMesh.rotation.y = lerpAngle(docMesh.rotation.y,atBed ? Math.PI/2 : 0,dt*4.5);
-        }
+        moveOnClinicPath(actor,destination[0],destination[1],1.40,nextClinicStaffWaypoint);
       };
-      updateDoctor(refs.doctor1Mesh, 0.0, 3.5, 1.05, 2.10, 0);
-      updateDoctor(refs.doctor2Mesh, 3.5, 7.0, 4.55, 5.60, 2.7);
+      for (const index of [0,1]) {
+        const nurse = index===0 ? refs.escortNurseMesh : refs.staffGroup.getObjectByName('staff-nurse2');
+        if (!(nurse instanceof THREE.Group)) continue;
+        const assignment = nurseAssignments.get(index);
+        const work = assignment ? (assignment.room === 'treat' ? 'treatment' : 'triage') : (index===0 ? 'triage' : 'treatment');
+        workAt(nurse,work,!!assignment);
+      }
+      if (refs.doctor1Mesh) workAt(refs.doctor1Mesh,'general',workingPatients.has('consult1'));
+      if (refs.doctor2Mesh) workAt(refs.doctor2Mesh,'dental',workingPatients.has('consult2'));
 
       // CE visits modeled rooms only. All transfers funnel through real doors.
       if (refs.clinicalEngMesh) {
@@ -1890,7 +1887,7 @@ export function ClinicViewport3D() {
     // 3. Staff Medis: Dokter Umum 1 & 2
     if (simResult.activeConsultRooms >= 1) {
       const d1 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
-        roleTag: { label: 'Dokter 1', bg: '#0F172A', text: '#F8FAFC' },
+        roleTag: { label: 'Dokter Umum', bg: '#0F172A', text: '#F8FAFC' },
         inspectData: {
           kind: 'staff',
           id: 'doctor-1',
@@ -1898,35 +1895,35 @@ export function ClinicViewport3D() {
           metricValue: `${simParams.consultMinutes} mnt`,
           metricLabel: { id: 'Durasi konsultasi nominal', en: 'Nominal consultation duration' },
           summary: {
-            id: 'Melayani konsultasi klinis rawat jalan di Ruang Konsultasi 1 dengan produktivitas 80 persen',
+            id: 'Melayani konsultasi klinis rawat jalan di Poli Umum dengan produktivitas 80 persen',
             en: 'Conducts outpatient clinical consultations in Consultation Room 1 at 80 percent productivity',
           },
           details: [],
           evidence: 'planning_assumption',
         },
       });
-      d1.position.set(1.05, 0.28, 6.75); d1.name = 'staff-doctor1'; if (oldStaff.has(d1.name)) d1.position.copy(oldStaff.get(d1.name)!);
+      d1.position.set(STAFF_CARE_STOPS.general.rest[0],.28,STAFF_CARE_STOPS.general.rest[1]); d1.name = 'staff-doctor1'; if (oldStaff.has(d1.name)) d1.position.copy(oldStaff.get(d1.name)!);
       refs.staffGroup.add(d1);
       refs.doctor1Mesh = d1;
     }
     if (simResult.activeConsultRooms >= 2) {
       const d2 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
-        roleTag: { label: 'Dokter 2', bg: '#0F172A', text: '#F8FAFC' },
+        roleTag: { label: 'Dokter Gigi', bg: '#0F172A', text: '#F8FAFC' },
         inspectData: {
           kind: 'staff',
           id: 'doctor-2',
-          title: { id: 'Dokter Umum 2 (Staff Medis)', en: 'General Practitioner 2 (Medical Staff)' },
+          title: { id: 'Dokter Gigi', en: 'Dentist' },
           metricValue: `${simParams.consultMinutes} mnt`,
           metricLabel: { id: 'Durasi konsultasi nominal', en: 'Nominal consultation duration' },
           summary: {
-            id: 'Melayani konsultasi paralel di Ruang Konsultasi 2 untuk menjaga kapasitas harian',
-            en: 'Conducts parallel outpatient consultations in Consultation Room 2',
+            id: 'Memeriksa pasien dengan kunjungan gigi di Poli Gigi',
+            en: 'Provides dental consultations for patients assigned to the Dental Clinic',
           },
           details: [],
           evidence: 'planning_assumption',
         },
       });
-      d2.position.set(4.55, 0.28, 6.75); d2.name = 'staff-doctor2'; if (oldStaff.has(d2.name)) d2.position.copy(oldStaff.get(d2.name)!);
+      d2.position.set(STAFF_CARE_STOPS.dental.rest[0],.28,STAFF_CARE_STOPS.dental.rest[1]); d2.name = 'staff-doctor2'; if (oldStaff.has(d2.name)) d2.position.copy(oldStaff.get(d2.name)!);
       refs.staffGroup.add(d2);
       refs.doctor2Mesh = d2;
     }
@@ -1934,11 +1931,11 @@ export function ClinicViewport3D() {
     // 4. Staff Medis: Suster / Perawat 1 & 2
     if (simParams.nurses >= 1) {
       const n1 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {
-        roleTag: { label: 'Suster 1', bg: '#025aab' },
+        roleTag: { label: 'Perawat 1', bg: '#025aab' },
         inspectData: {
           kind: 'staff',
           id: 'nurse-1',
-          title: { id: 'Suster Perawat Triase (Staff Medis)', en: 'Triage Nurse (Medical Staff)' },
+          title: { id: 'Perawat 1', en: 'Nurse 1' },
           metricValue: `${simParams.triageMinutes} mnt`,
           metricLabel: { id: 'Durasi asesmen triase', en: 'Triage screening duration' },
           summary: {
@@ -1955,11 +1952,11 @@ export function ClinicViewport3D() {
     }
     if (simParams.nurses >= 2) {
       const n2 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {
-        roleTag: { label: 'Suster 2', bg: '#025aab' },
+        roleTag: { label: 'Perawat 2', bg: '#025aab' },
         inspectData: {
           kind: 'staff',
           id: 'nurse-2',
-          title: { id: 'Suster Perawat Tindakan (Staff Medis)', en: 'Treatment Nurse (Medical Staff)' },
+          title: { id: 'Perawat 2', en: 'Nurse 2' },
           metricValue: '12 mnt',
           metricLabel: { id: 'Asumsi durasi tindakan', en: 'Assumed treatment duration' },
           summary: {
@@ -1971,7 +1968,7 @@ export function ClinicViewport3D() {
         },
       });
       n2.name = 'staff-nurse2';
-      n2.position.set(8.50,.28,7.23);
+      n2.position.set(STAFF_CARE_STOPS.treatment.rest[0],.28,STAFF_CARE_STOPS.treatment.rest[1]);
       const oldN2 = oldStaff.get(n2.name);
       if (oldN2) n2.position.copy(oldN2);
       const device = new THREE.Mesh(new THREE.BoxGeometry(.13,.035,.17),
@@ -2154,7 +2151,7 @@ export function ClinicViewport3D() {
           // Let a patient already in the exit stage complete the walk before removing their mesh.
           entry.targetX = 3;
           entry.targetZ = -3.2;
-          entry.bedside = false;
+          entry.encounter = undefined;
           entry.mesh.userData.seat = undefined;
           return;
         }
@@ -2182,11 +2179,13 @@ export function ClinicViewport3D() {
       const needsIndoorWaiting = wildfireVisible && pt.isWaiting &&
         (pt.x < 0.15 || pt.x > 15.85 || pt.z < 0.15 || pt.z > 9.85);
       const fallbackSlot = pt.queueSlot ?? 0;
-      const targetX = needsIndoorWaiting ? 0.78 + (fallbackSlot % 3) * 0.73 : pt.x;
-      const targetZ = needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z;
+      const targetX = pt.encounter?.x ?? (needsIndoorWaiting ? 0.78 + (fallbackSlot % 3) * 0.73 : pt.x);
+      const targetZ = pt.encounter?.z ?? (needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z);
+      const seat = pt.encounter?.room === 'triage' ? ENCOUNTER_SEATS.triage :
+        pt.encounter?.room === 'consult1' ? ENCOUNTER_SEATS.consult1 : needsIndoorWaiting ? undefined : pt.seat;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
-        existing.mesh.userData.seat = needsIndoorWaiting ? undefined : pt.seat;
-        existing.bedside = pt.state === "treat" && !isToilet && Math.hypot(targetX-BED_SIDE[0],targetZ-BED_SIDE[1]) < .09;
+        existing.mesh.userData.seat = seat;
+        existing.encounter = pt.encounter;
         existing.exiting = pt.state === "completion" || pt.state === "referral";
         existing.targetX = targetX;
         existing.targetZ = targetZ;
@@ -2247,9 +2246,10 @@ export function ClinicViewport3D() {
       const arriving = !existing && continuous && pt.state === 'registration';
       actor.position.set(existing ? existing.mesh.position.x : arriving ? 3 : targetX, 0.28,
         existing ? existing.mesh.position.z : arriving ? -3.35 : targetZ);
-      actor.userData.seat = needsIndoorWaiting ? undefined : pt.seat;
+      actor.userData.seat = seat;
       if (existing) {
         actor.userData.recline = existing.mesh.userData.recline;
+        actor.userData.reclineKind = existing.mesh.userData.reclineKind;
         actor.rotation.y = existing.mesh.rotation.y;
       }
       if (pt.isWaiting) {
@@ -2268,7 +2268,7 @@ export function ClinicViewport3D() {
         isWaiting: pt.isWaiting,
         usingToilet: isToilet,
         exiting: pt.state === "completion" || pt.state === "referral",
-        bedside: pt.state === "treat" && !isToilet && Math.hypot(targetX-BED_SIDE[0],targetZ-BED_SIDE[1]) < .09,
+        encounter: pt.encounter,
       });
     });
   }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, viewingMode === 'floorplan']);
@@ -2279,7 +2279,8 @@ export function ClinicViewport3D() {
   );
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
-  const activeStaffCount = simResult.activeConsultRooms + simParams.nurses + 4; // Engineer, finance, security and cleaning in addition to clinical staff
+  const activeNurseCount = Math.min(2,simParams.nurses);
+  const activeStaffCount = simResult.activeConsultRooms + activeNurseCount + 4; // Engineer, finance, security and cleaning in addition to clinical staff
   const visitorsCount = 4; // Same visitor actors move indoors in haze; counted just once.
   const totalPeopleAround = activeStaffCount + activePatientsNow.length + visitorsCount;
 
@@ -2365,7 +2366,7 @@ export function ClinicViewport3D() {
             </div>
             <div className="hidden lg:grid grid-cols-2 gap-x-4 gap-y-1">
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Suster ({simParams.nurses})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Perawat ({activeNurseCount})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>

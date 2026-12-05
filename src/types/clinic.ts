@@ -176,6 +176,7 @@ export interface SimulatedPatient {
   id: number;
   arrivalMin: number;
   isRespiratory: boolean;
+  isDental?: boolean;
   steps: PatientStep[];
   totalWaitMin: number;
   finalOutcome: 'completion' | 'referral' | 'unserved';

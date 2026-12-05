@@ -139,11 +139,11 @@ export const CLINIC_ROOMS: RoomSpec[] = [
   },
   {
     id: 'consult1',
-    name: { id: 'Ruang Konsultasi 1', en: 'Consultation Room 1' },
-    shortName: { id: 'Konsultasi 1', en: 'Consult 1' },
+    name: { id: 'Poli Umum', en: 'General Practice' },
+    shortName: { id: 'Poli Umum', en: 'General' },
     functionSummary: {
-      id: 'Pemeriksaan rawat jalan oleh dokter umum untuk konsultasi klinis paralel pertama',
-      en: 'Outpatient consultation by general practitioner for first parallel clinical service',
+      id: 'Pemeriksaan rawat jalan dan konsultasi non gigi oleh dokter umum',
+      en: 'General practitioner consultations for non dental outpatient cases',
     },
     technicalDetails: {
       id: 'Luas kotor 14 m persegi dilengkapi meja dokter, tempat tidur periksa, kursi pasien, lampu pemeriksaan, stetoskop, lemari obat, dan wastafel klinis',
@@ -168,11 +168,11 @@ export const CLINIC_ROOMS: RoomSpec[] = [
   },
   {
     id: 'consult2',
-    name: { id: 'Konsultasi 2 dan Poli Gigi', en: 'Consultation 2 and Dental Bay' },
-    shortName: { id: 'Konsultasi 2', en: 'Consult 2' },
+    name: { id: 'Poli Gigi', en: 'Dental Clinic' },
+    shortName: { id: 'Poli Gigi', en: 'Dental' },
     functionSummary: {
-      id: 'Ruang rawat jalan kedua dengan konfigurasi 3D untuk layanan gigi. Jadwal dan dokter gigi belum dimodelkan terpisah.',
-      en: 'Second outpatient room shown with a dental workstation. Dental scheduling and staffing are not modeled separately.',
+      id: 'Pemeriksaan gigi oleh dokter gigi. Pasien poli umum tidak dialihkan ke ruangan ini.',
+      en: 'Dental care by the dentist. General practice patients are not sent to this room.',
     },
     technicalDetails: {
       id: 'Luas kotor 14 m persegi dengan meja konsultasi, kursi gigi, lampu tindakan, dan baki instrumen',
@@ -553,7 +553,7 @@ export const CLINIC_EQUIPMENT_INVENTORY: ClinicEquipmentInventoryGroup[] = [
       en: 'Basic Examination and Diagnostic Equipment',
     },
     roomLabel: {
-      id: 'Ruang Triase dan Ruang Konsultasi 1 serta 2',
+      id: 'Ruang Triase, Poli Umum, dan Poli Gigi',
       en: 'Triage Room and Consultation Rooms 1 and 2',
     },
     roomId: 'consult1',
