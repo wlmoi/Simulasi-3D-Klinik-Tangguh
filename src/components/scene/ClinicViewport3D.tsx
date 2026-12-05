@@ -130,10 +130,14 @@ function createMiniRoleTag(label: string, bgColor: string, textColor = '#FFFFFF'
   ctx.fillText(label, 128, 33);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  sp.scale.set(1.25, 0.31, 1);
-  sp.position.y = 1.82;
-  sp.renderOrder = 12;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthTest: true, depthWrite: false, alphaTest: 0.08,
+  }));
+  sp.scale.set(0.94, 0.235, 1);
+  sp.position.y = 1.76;
+  sp.visible = false;
+  sp.userData.labelWidth = Math.min(108, Math.max(50, ctx.measureText(label).width * 0.46 + 18));
+  sp.renderOrder = 2;
   return sp;
 }
 
@@ -145,7 +149,6 @@ function createArticulatedHuman(
     hasMask?: boolean;
     hasHelmet?: boolean;
     roleTag?: { label: string; bg: string; text?: string };
-    showRoleTag?: boolean;
     inspectData?: InspectableObject;
   }
 ) {
@@ -229,7 +232,6 @@ function createArticulatedHuman(
   if (options?.roleTag) {
     const tagSprite = createMiniRoleTag(options.roleTag.label, options.roleTag.bg, options.roleTag.text);
     tagSprite.userData.isRoleTag = true;
-    tagSprite.visible = Boolean(options.showRoleTag);
     group.add(tagSprite);
   }
 
@@ -256,6 +258,7 @@ export function ClinicViewport3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [showLabels, setShowLabels] = useState(false);
+  const npcLabelsEnabled = useRef(false);
 
   const language = useSimulatorStore((s) => s.language);
   const viewingMode = useSimulatorStore((s) => s.viewingMode);
@@ -1275,6 +1278,13 @@ export function ClinicViewport3D() {
     let lastTime = performance.now();
     let rafId = 0;
 
+    const labelWorld = new THREE.Vector3();
+    const labelView = new THREE.Vector3();
+    const labelScreen = new THREE.Vector3();
+    type LabelBounds = { sprite: THREE.Sprite; depth: number; x: number; y: number; w: number; h: number };
+    const nearbyLabels: LabelBounds[] = [];
+    const drawnLabels: LabelBounds[] = [];
+
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -1634,10 +1644,43 @@ export function ClinicViewport3D() {
       }
 
       controls.update();
-      // In eye-level mode, do not render a character through the camera.
+      camera.updateMatrixWorld();
+      nearbyLabels.length = 0;
+      drawnLabels.length = 0;
+      const viewportWidth = renderer.domElement.clientWidth;
+      const viewportHeight = renderer.domElement.clientHeight;
+      const metresToPixels = viewportHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      // Move with each NPC, then keep the nearest non-overlapping tags at a legible screen size.
       for (const actor of [...refs.staffGroup.children, ...refs.patientsGroup.children]) {
         const clearance = Math.hypot(camera.position.x - actor.position.x, camera.position.z - actor.position.z);
         actor.visible = state.viewingMode !== 'walkthrough' || clearance > 0.48;
+        const sprite = actor.children.find((obj) => obj.userData.isRoleTag) as THREE.Sprite | undefined;
+        if (!sprite) continue;
+        sprite.visible = false;
+        if (!actor.visible || !npcLabelsEnabled.current || metresToPixels <= 0 || viewportWidth <= 0) continue;
+        sprite.getWorldPosition(labelWorld);
+        labelView.copy(labelWorld).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -labelView.z;
+        if (depth < 0.72 || depth > 26) continue;
+        labelScreen.copy(labelWorld).project(camera);
+        if (labelScreen.z < -1 || labelScreen.z > 1) continue;
+        const factor = Math.min(1, metresToPixels * 0.92 / (depth * 80));
+        if (factor < 0.47) continue;
+        const w = sprite.userData.labelWidth * factor;
+        const h = Math.max(12, 22 * factor);
+        const x = (labelScreen.x + 1) * viewportWidth * 0.5;
+        const y = (1 - labelScreen.y) * viewportHeight * 0.5;
+        if (x - w / 2 < 4 || x + w / 2 > viewportWidth - 4 || y - h / 2 < 6 || y + h / 2 > viewportHeight - 6) continue;
+        nearbyLabels.push({ sprite, depth, x, y, w, h });
+      }
+      nearbyLabels.sort((a, b) => a.depth - b.depth);
+      for (const label of nearbyLabels) {
+        if (drawnLabels.some((other) => Math.abs(other.x - label.x) < (other.w + label.w) / 2 + 5 &&
+          Math.abs(other.y - label.y) < (other.h + label.h) / 2 + 4)) continue;
+        const unitsPerPixel = label.depth / metresToPixels;
+        label.sprite.scale.set(label.w * unitsPerPixel, label.h * unitsPerPixel, 1);
+        label.sprite.visible = true;
+        drawnLabels.push(label);
       }
       renderer.render(scene, camera);
     };
@@ -1683,21 +1726,12 @@ export function ClinicViewport3D() {
     refs.animatingCam = true;
   }, [viewingMode, cameraResetNonce]);
 
-  // Sync room labels AND all character role tags (Dokter, Suster, Teknisi CE, Keuangan, Pasien)
+  // The same toolbar switch controls every moving role; static room names keep their mode rules.
   useEffect(() => {
+    npcLabelsEnabled.current = showLabels;
     const refs = sceneRefs.current;
-    if (!refs) return;
-    refs.labelsGroup.visible = showLabels && viewingMode !== 'exterior' && viewingMode !== 'walkthrough';
-    const syncTags = (grp: THREE.Group) => {
-      grp.traverse((obj) => {
-        if (obj.userData?.isRoleTag) {
-          obj.visible = showLabels || (obj.userData.alwaysInHall && viewingMode === 'walkthrough');
-        }
-      });
-    };
-    syncTags(refs.staffGroup);
-    syncTags(refs.patientsGroup);
-  }, [showLabels, viewingMode]);
+    if (refs) refs.labelsGroup.visible = showLabels && viewingMode !== 'exterior' && viewingMode !== 'walkthrough';
+  }, [showLabels, viewingMode, graphicsQuality]);
 
   // Sync Haze, Room/Equipment Highlights, Conduits, Staff & Live Patients
   const simTimeMin = useSimulatorStore((s) => s.simTimeMin);
@@ -1970,7 +2004,6 @@ export function ClinicViewport3D() {
     head.position.y = 0.025;
     mop.add(handle, head);
     cleaner.add(mop);
-    cleaner.children.filter((c) => c.userData.isRoleTag).forEach((c) => { c.userData.alwaysInHall = true; });
     refs.cleanerMesh = cleaner;
     refs.staffGroup.add(cleaner);
 
@@ -2063,11 +2096,7 @@ export function ClinicViewport3D() {
       refs.staffGroup.add(person);
     });
 
-    // Ensure staff & outdoor visitor role tags obey current showLabels toggle (default hidden)
-    refs.staffGroup.traverse((obj) => {
-      if (obj.userData?.isRoleTag) obj.visible = showLabels || (obj.userData.alwaysInHall && useSimulatorStore.getState().viewingMode === 'walkthrough');
-    });
-  }, [simParams, simResult, activeEngineeringLayer, selectedObject, showLabels, wildfireVisible]);
+  }, [simParams, simResult, activeEngineeringLayer, selectedObject, wildfireVisible, graphicsQuality, viewingMode === 'floorplan']);
 
   // Lightweight per-tick Patient Position Update (ZERO staff rebuilds, ZERO GPU texture leaks!)
   useEffect(() => {
@@ -2116,7 +2145,6 @@ export function ClinicViewport3D() {
       const shirt = isToilet ? '#0D9488' : pt.isWaiting ? '#F59E0B' : pt.isRespiratory ? '#3d4ee8' : '#0EA5E9';
       const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
         hasMask: pt.isRespiratory,
-        showRoleTag: showLabels,
         roleTag: isToilet
           ? { label: 'Pasien Toilet', bg: '#0D9488' }
           : pt.isWaiting
@@ -2182,7 +2210,7 @@ export function ClinicViewport3D() {
         usingToilet: isToilet,
       });
     });
-  }, [simResult, simTimeMin, showLabels, wildfireVisible]);
+  }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, viewingMode === 'floorplan']);
 
   const activePatientsNow = useMemo(
     () => getPatientPositionsAtTime(simResult, simTimeMin),
