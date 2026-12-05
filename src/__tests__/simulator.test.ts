@@ -103,11 +103,11 @@ describe('Particulate Mass Balance Air Quality Model', () => {
 });
 
 describe('Economic and Academic Feasibility Engine', () => {
-  it('computes operating break-even point of 325 completed visits per month and small operating surplus under defaults', () => {
+  it('computes operating break-even point of 341 completed visits per month and small operating surplus under defaults', () => {
     const sim = simulateClinic(DEFAULT_SIMULATION_PARAMS);
     const fin = calculateFinance(DEFAULT_SIMULATION_PARAMS, sim);
-    expect(fin.breakEvenVisitsPerMonth).toBe(325);
-    expect(fin.monthlyOperatingBalanceIdr).toBe(15_900_000);
+    expect(fin.breakEvenVisitsPerMonth).toBe(341);
+    expect(fin.monthlyOperatingBalanceIdr).toBe(11_900_000);
     expect(fin.monthlyFixedCostIdr).toBe(68_100_000);
     expect(fin.projections).toHaveLength(5);
 

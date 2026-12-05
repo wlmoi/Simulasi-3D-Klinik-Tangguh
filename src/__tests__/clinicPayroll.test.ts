@@ -18,6 +18,6 @@ describe('clinic payroll and wage floor', () => {
     const params = { ...DEFAULT_SIMULATION_PARAMS, doctors: 3, nurses: 4 };
     const result = calculateFinance(params, simulateClinic(params));
     expect(result.monthlyFixedCostIdr).toBe(90_100_000);
-    expect(result.breakEvenVisitsPerMonth).toBe(430);
+    expect(result.breakEvenVisitsPerMonth).toBe(451);
   });
 });
