@@ -6,6 +6,7 @@ import type {
   PatientState,
 } from '@/types/clinic';
 import { CLINIC_ROOMS, getRoomById, getRoomCenter } from '@/data/clinicLayout';
+import { planClinicWalk } from './clinicWalkRoutes';
 
 export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
   arrivals: 25,
@@ -273,35 +274,9 @@ export interface PatientVisualSnapshot {
 /**
  * Light corner-fillet smoothing (keeps exact start, end, and doorway clearance while rounding sharp 90-deg turns)
  */
-function smoothCorners(points: Array<[number, number]>): Array<[number, number]> {
-  if (points.length <= 2) return points;
-  const out: Array<[number, number]> = [points[0]];
-  for (let i = 1; i < points.length - 1; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    const next = points[i + 1];
-    const d1 = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
-    const d2 = Math.hypot(next[0] - curr[0], next[1] - curr[1]);
-    const r = Math.min(0.32, d1 * 0.25, d2 * 0.25);
-    if (r > 0.04) {
-      out.push([
-        curr[0] - ((curr[0] - prev[0]) / d1) * r,
-        curr[1] - ((curr[1] - prev[1]) / d1) * r,
-      ]);
-      out.push([
-        curr[0] + ((next[0] - curr[0]) / d2) * r,
-        curr[1] + ((next[1] - curr[1]) / d2) * r,
-      ]);
-    } else {
-      out.push(curr);
-    }
-  }
-  out.push(points[points.length - 1]);
-  return out;
-}
 
 function interpolatePolyline(rawPoints: Array<[number, number]>, rawT: number): [number, number] {
-  const points = smoothCorners(rawPoints);
+  const points = rawPoints; // Preserve exact doorway waypoints.
   if (points.length === 0) return [3.0, 1.5];
   if (points.length === 1 || rawT <= 0) return points[0];
   if (rawT >= 1) return points[points.length - 1];
@@ -340,7 +315,7 @@ function getUnobstructedRoomSpot(
 ): [number, number] {
   if (roomId === 'entry') return [3.0, -3.4];
   if (roomId === 'exit') {
-    return state === 'referral' ? [9.0, 10.9] : [3.0, -3.2];
+    return [3.0, -3.2]; // The model has no opening through the rear wall.
   }
   if (roomId === 'wc') return [9.5, 1.65];
   if (state === 'registration') {
@@ -369,60 +344,6 @@ function getUnobstructedRoomSpot(
   return room ? getRoomCenter(room) : [3.0, 1.5];
 }
 
-function buildWalkablePath(
-  fromRoomId: string,
-  toRoomId: string,
-  fromPt: [number, number],
-  toPt: [number, number],
-  nextState: PatientState
-): Array<[number, number]> {
-  // Entering from outside through the front glass door (3.0, 0.0) into Reception
-  if (fromRoomId === 'entry' && toRoomId === 'wait') {
-    return [fromPt, [3.0, -0.8], [3.0, 0.65], [4.95, 1.15], toPt];
-  }
-  // Exiting cleanly back through the main corridor and real wait corridor door (4.25, 4.0) -> front glass door (3.0, 0.0)
-  if (toRoomId === 'exit') {
-    const fromRoom = getRoomById(fromRoomId);
-    const fromDoor: [number, number] = fromRoom ? fromRoom.door : [4.25, 4.0];
-    if (nextState === 'referral') {
-      return [fromPt, fromDoor, [fromDoor[0], 5.0], [9.0, 5.0], [9.0, 6.0], [9.0, 9.6], toPt];
-    }
-    if (fromRoomId === 'wait') {
-      return [fromPt, [3.15, 1.35], [3.0, 0.55], [3.0, -0.8], toPt];
-    }
-    return [
-      fromPt,
-      fromDoor,
-      [fromDoor[0], 5.0],
-      [4.25, 5.0],
-      [4.25, 4.0],
-      [3.35, 3.1],
-      [3.05, 1.2],
-      [3.0, -0.8],
-      toPt,
-    ];
-  }
-  // Moving within the same room (e.g., registration counter -> waiting bench) cleanly around furniture
-  if (fromRoomId === toRoomId) {
-    return [fromPt, [4.85, 1.35], [3.35, 1.65], toPt];
-  }
-  // Standard room-to-room movement strictly via doors and central corridor spine (z = 5.0)
-  const fromRoom = getRoomById(fromRoomId);
-  const toRoom = getRoomById(toRoomId);
-  const fromDoor: [number, number] = fromRoom ? fromRoom.door : [4.25, 4.0];
-  const toDoor: [number, number] = toRoom ? toRoom.door : [4.25, 4.0];
-  const pts: Array<[number, number]> = [fromPt];
-  // Avoid clipping the waiting lounge sofa when heading to the wait corridor door (4.25, 4.0)
-  if (fromRoomId === 'wait' && fromPt[0] > 5.4) {
-    pts.push([5.15, 1.35], [4.25, 3.25]);
-  }
-  pts.push(fromDoor, [fromDoor[0], 5.0], [toDoor[0], 5.0], toDoor);
-  if (toRoomId === 'wait' && toPt[0] > 5.4) {
-    pts.push([4.25, 3.25], [5.15, 1.35]);
-  }
-  pts.push(toPt);
-  return pts;
-}
 
 /**
  * Returns deterministic, corner-smoothed walkable positions for all active patients at simulation time t (minutes).
@@ -538,13 +459,7 @@ export function getPatientPositionsAtTime(
           p.isRespiratory,
           assignedWaitSlot
         );
-        const waypoints = buildWalkablePath(
-          prevStep.roomId,
-          step.roomId,
-          fromPt,
-          targetPt,
-          step.state
-        );
+        const waypoints = planClinicWalk(fromPt, targetPt);
         const pos = interpolatePolyline(waypoints, u);
         x = pos[0];
         z = pos[1];

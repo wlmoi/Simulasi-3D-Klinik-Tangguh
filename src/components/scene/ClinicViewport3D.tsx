@@ -9,6 +9,7 @@ import { simulateClinic, getPatientPositionsAtTime } from '@/engines/simulationE
 import { simulateAirQuality } from '@/engines/airQualityEngine';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { FIRE_EXTINGUISHERS, inspectExtinguisher } from '@/data/fireSafety';
+import { nextClinicWaypoint } from '@/engines/clinicWalkRoutes';
 import { createClinicTextures, createCalloutSprite } from './proceduralTextures';
 import {
   buildExaminationBed,
@@ -610,7 +611,7 @@ export function ClinicViewport3D() {
     addWall(0.16, 10.0, 0.08, 5.0);
     addWall(0.16, 10.0, 15.92, 5.0);
     // Double Glass Sliding Entrance Door Frame
-    addStyledBox(wallsGroup, 1.8, 2.35, 0.08, 3.0, 1.44, 0.08, '#93C5FD', {
+    const frontDoorPanel = addStyledBox(wallsGroup, 1.8, 2.35, 0.08, 3.0, 1.44, 0.08, '#93C5FD', {
       roughness: 0.1,
       metalness: 0.6,
       opacity: 0.52,
@@ -1334,14 +1335,15 @@ export function ClinicViewport3D() {
       let escortedX: number | null = null;
       let escortedZ: number | null = null;
       for (const [pid, entry] of refs.patientMeshMap.entries()) {
-        const dx = entry.targetX - entry.mesh.position.x;
-        const dz = entry.targetZ - entry.mesh.position.z;
+        const [nextX, nextZ] = nextClinicWaypoint([entry.mesh.position.x, entry.mesh.position.z], [entry.targetX, entry.targetZ]);
+        const dx = nextX - entry.mesh.position.x;
+        const dz = nextZ - entry.mesh.position.z;
         const dist = Math.hypot(dx, dz);
         // Responsive smooth glide so patients hug doorways & corridor turns cleanly without cutting corners
         const speed = dist < 0.025 ? 0 : Math.min(1.95, dist * 5.6);
         const followRate = dist > 0 ? Math.min(1, speed * dt / dist) : 0;
-        entry.mesh.position.x = THREE.MathUtils.lerp(entry.mesh.position.x, entry.targetX, followRate);
-        entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, entry.targetZ, followRate);
+        entry.mesh.position.x += dx * followRate;
+        entry.mesh.position.z += dz * followRate;
         updateGait(entry.mesh, dt, speed);
         if (dist > 0.04) {
           const desiredRot = Math.atan2(dx, dz);
@@ -1375,56 +1377,26 @@ export function ClinicViewport3D() {
         if (mop) mop.rotation.z = 0.12 + (speed < 0.06 ? 0.16 * Math.sin(elapsed * 4) : 0.04 * Math.sin(elapsed * 5));
       }
 
-      // Helper for routing staff cleanly through exact corridor doors (never cutting through partition walls!)
-      const doorXForRoom = (px: number, pz: number) => {
-        if (pz < 5.0) {
-          if (px < 8.5) return 4.25;
-          if (px < 10.5) return 9.5;
-          if (px < 13.5) return 12.0;
-          return 14.75;
+      function moveOnClinicPath(actor: THREE.Group, x: number, z: number, maxSpeed: number) {
+        const [nextX, nextZ] = nextClinicWaypoint([actor.position.x, actor.position.z], [x,z]);
+        const dx = nextX - actor.position.x;
+        const dz = nextZ - actor.position.z;
+        const dist = Math.hypot(dx,dz);
+        const speed = dist > .018 ? Math.min(maxSpeed, dist * 4) : 0;
+        if (speed > 0) {
+          const fraction = Math.min(1, speed * dt / dist);
+          actor.position.x += dx * fraction;
+          actor.position.z += dz * fraction;
+          actor.rotation.y = lerpAngle(actor.rotation.y, Math.atan2(dx,dz), dt * 7);
         }
-        if (px < 3.5) return 1.75;
-        if (px < 7.0) return 5.25;
-        if (px < 11.0) return 9.0;
-        if (px < 13.5) return 12.25;
-        return 14.75;
-      };
-
-      // Realistic Nurse Escort (Suster 1 walks cleanly via doors & corridor spine to escort moving patient!)
-      if (refs.escortNurseMesh) {
-        const nxTarget = escortedX !== null ? Math.min(13.2, escortedX + 0.55) : 12.0;
-        const nzTarget = escortedZ !== null ? escortedZ : 1.55;
-        const curNX = refs.escortNurseMesh.position.x;
-        const curNZ = refs.escortNurseMesh.position.z;
-        let stepNX = nxTarget;
-        let stepNZ = nzTarget;
-        const nCrossingWings = (curNZ < 4.2 && nzTarget > 5.8) || (curNZ > 5.8 && nzTarget < 4.2);
-        if (nCrossingWings) {
-          if (Math.abs(curNZ - 5.0) > 0.65) {
-            stepNX = doorXForRoom(curNX, curNZ);
-            stepNZ = 5.0;
-          } else {
-            stepNX = doorXForRoom(nxTarget, nzTarget);
-            stepNZ = 5.0;
-          }
-        } else if (Math.abs(curNX - nxTarget) > 1.8 && (curNZ < 4.2 || curNZ > 5.8)) {
-          stepNX = doorXForRoom(curNX, curNZ);
-          stepNZ = 5.0;
-        }
-        const ndx = stepNX - curNX;
-        const ndz = stepNZ - curNZ;
-        const ndist = Math.hypot(ndx, ndz);
-        updateGait(refs.escortNurseMesh, dt, Math.min(1.5, ndist * 2.8));
-        refs.escortNurseMesh.position.x = THREE.MathUtils.lerp(curNX, stepNX, Math.min(1, dt * 2.8));
-        refs.escortNurseMesh.position.z = THREE.MathUtils.lerp(curNZ, stepNZ, Math.min(1, dt * 2.8));
-        if (ndist > 0.06) {
-          refs.escortNurseMesh.rotation.y = lerpAngle(refs.escortNurseMesh.rotation.y, Math.atan2(ndx, ndz), dt * 6.0);
-          refs.escortNurseMesh.position.y = 0.28 + Math.abs(Math.sin(tSec * 5.0)) * 0.036;
-        } else {
-          refs.escortNurseMesh.position.y = THREE.MathUtils.lerp(refs.escortNurseMesh.position.y, 0.28, dt * 5.0);
-        }
+        updateGait(actor, dt, speed);
       }
 
+      if (refs.escortNurseMesh) {
+        const targetX = escortedX === null ? 12.0 : Math.max(.35, Math.min(15.6, escortedX));
+        const targetZ = escortedZ === null ? 1.55 : Math.max(.35, Math.min(9.45, escortedZ));
+        moveOnClinicPath(refs.escortNurseMesh, targetX, targetZ, 1.1);
+      }
       // Dynamic Doctors Movement: Doctors step from Desk -> Examination Bed when examining a patient!
       const updateDoctor = (docMesh: THREE.Group | null, roomMinX: number, roomMaxX: number, deskX: number, bedSideX: number, phaseOffset: number) => {
         if (!docMesh) return;
@@ -1457,121 +1429,22 @@ export function ClinicViewport3D() {
       updateDoctor(refs.doctor1Mesh, 0.0, 3.5, 1.05, 1.95, 0);
       updateDoctor(refs.doctor2Mesh, 3.5, 7.0, 4.55, 5.45, 2.7);
 
-      // Smart Clinical Engineer (Teknisi CE) Full 6-Stop Equipment & Exterior Utility Patrol:
-      // 0: CE Warehouse -> 1: Ruang Tindakan (O2/Crash Cart) -> 2: Backup Generator -> 3: Clean Water Tank -> 4: Referral pickup -> 5: Waiting HEPA
+      // CE visits modeled rooms only. All transfers funnel through real doors.
       if (refs.clinicalEngMesh) {
-        let treatOccupied = false;
-        let hepaCornerOccupied = false;
-        for (const entry of refs.patientMeshMap.values()) {
-          if (entry.mesh.position.x >= 7 && entry.mesh.position.x <= 11 && entry.mesh.position.z >= 6) {
-            treatOccupied = true;
-          }
-          if (entry.mesh.position.x >= 6.4 && entry.mesh.position.x <= 8.4 && entry.mesh.position.z <= 2.2) {
-            hepaCornerOccupied = true;
-          }
-        }
-        const cyclePhase = Math.floor((tSec / 7.5) % 6);
-        let ceTargetX = 14.75;
-        let ceTargetZ = 2.45;
-        if (cyclePhase === 1) {
-          // Inspect Ruang Tindakan: Oxygen regulator & Emergency Crash Cart
-          ceTargetX = treatOccupied ? 9.0 : 9.65;
-          ceTargetZ = treatOccupied ? 6.55 : 8.65;
-        } else if (cyclePhase === 2) {
-          // Inspect Exterior Backup Generator (East utility yard)
-          ceTargetX = 16.95;
-          ceTargetZ = 2.45;
-        } else if (cyclePhase === 3) {
-          // Inspect Exterior Clean Water Tank & Booster Pump (East utility yard)
-          ceTargetX = 16.95;
-          ceTargetZ = 5.85;
-        } else if (cyclePhase === 4) {
-          // Inspect partner referral pickup clearance (south-east transfer point)
-          ceTargetX = 11.75;
-          ceTargetZ = 12.65;
-        } else if (cyclePhase === 5 && !hepaCornerOccupied) {
-          // Inspect Waiting Lounge HEPA H13 & PM2.5 sensor
-          ceTargetX = 7.25;
-          ceTargetZ = 1.35;
-        }
-
-        // Route cleanly via central corridor spine (z = 5.0) indoors, or East exterior apron (x = 16.95) outdoors!
-        const curX = refs.clinicalEngMesh.position.x;
-        const curZ = refs.clinicalEngMesh.position.z;
-        const curOutside = curX > 16.05 || curZ > 10.1 || curZ < -0.1;
-        const targetOutside = ceTargetX > 16.05 || ceTargetZ > 10.1 || ceTargetZ < -0.1;
-        let stepX = ceTargetX;
-        let stepZ = ceTargetZ;
-
-        if (!curOutside && targetOutside) {
-          // Exit via front door (3.0, 0.0) or East service edge: route via corridor -> wait door (4.25, 4.0) -> front door -> East yard
-          if (curZ > 4.2 && curZ < 5.8 && Math.abs(curX - 4.25) > 0.8) {
-            stepX = 4.25;
-            stepZ = 5.0;
-          } else if (curZ >= 5.8) {
-            stepX = doorXForRoom(curX, curZ);
-            stepZ = 5.0;
-          } else if (curX > 13.5 && curZ < 4.2) {
-            // Direct East utility service exit right beside Workshop CE to Genset/Water Tank!
-            stepX = 16.95;
-            stepZ = 2.45;
-          } else {
-            stepX = 14.75;
-            stepZ = 5.0;
-          }
-        } else if (curOutside && !targetOutside) {
-          // Return from exterior yard cleanly into Workshop CE (x = 16.95, z = 2.45 -> 14.75, 2.45)
-          if (curX < 16.5 && curZ > 10.2) {
-            stepX = 16.95;
-            stepZ = 11.2;
-          } else if (curZ > 3.2) {
-            stepX = 16.95;
-            stepZ = 2.45;
-          } else {
-            stepX = 14.75;
-            stepZ = 2.45;
-          }
-        } else if (curOutside && targetOutside) {
-          // Exterior perimeter walk: Genset (16.95, 2.45) -> Water Tank (16.95, 5.85) -> Referral pickup (11.75, 12.65)
-          if (ceTargetZ > 10.2 && curZ < 10.6) {
-            stepX = 16.95;
-            stepZ = 11.2;
-          } else {
-            stepX = ceTargetX;
-            stepZ = ceTargetZ;
-          }
-        } else {
-          // Standard indoor routing strictly via exact corridor doors
-          const crossingWings = (curZ < 4.2 && ceTargetZ > 5.8) || (curZ > 5.8 && ceTargetZ < 4.2);
-          if (crossingWings) {
-            if (Math.abs(curZ - 5.0) > 0.65) {
-              stepX = doorXForRoom(curX, curZ);
-              stepZ = 5.0;
-            } else {
-              stepX = doorXForRoom(ceTargetX, ceTargetZ);
-              stepZ = 5.0;
-            }
-          } else if (Math.abs(curX - ceTargetX) > 1.8 && (curZ < 4.2 || curZ > 5.8)) {
-            stepX = doorXForRoom(curX, curZ);
-            stepZ = 5.0;
-          }
-        }
-
-        const cdx = stepX - curX;
-        const cdz = stepZ - curZ;
-        const cdist = Math.hypot(cdx, cdz);
-        updateGait(refs.clinicalEngMesh, dt, Math.min(1.55, cdist * 2.1));
-        refs.clinicalEngMesh.position.x = THREE.MathUtils.lerp(curX, stepX, Math.min(1, dt * 2.1));
-        refs.clinicalEngMesh.position.z = THREE.MathUtils.lerp(curZ, stepZ, Math.min(1, dt * 2.1));
-        const baseY = curOutside ? 0.06 : 0.28;
-        if (cdist > 0.08) {
-          refs.clinicalEngMesh.rotation.y = lerpAngle(refs.clinicalEngMesh.rotation.y, Math.atan2(cdx, cdz), dt * 5.5);
-          refs.clinicalEngMesh.position.y = baseY + Math.abs(Math.sin(tSec * 4.8)) * 0.038;
-        } else {
-          refs.clinicalEngMesh.position.y = THREE.MathUtils.lerp(refs.clinicalEngMesh.position.y, baseY, dt * 5.0);
+        const round = Math.floor(tSec / 20) % 3;
+        const [x,z] = ([[14.75,2.45],[9.0,7.1],[7.25,1.35]] as const)[round];
+        moveOnClinicPath(refs.clinicalEngMesh, x, z, 1.02);
+      }
+      for (const actor of refs.staffGroup.children) {
+        if (actor.userData.shelterTarget) {
+          const [x,z] = actor.userData.shelterTarget as [number,number];
+          moveOnClinicPath(actor as THREE.Group, x, z, 1.16);
         }
       }
 
+      const frontNear = [...refs.patientsGroup.children, ...refs.staffGroup.children].some(
+        (actor) => Math.abs(actor.position.x - 3) < .72 && Math.abs(actor.position.z) < 1.15);
+      frontDoorPanel.position.x = THREE.MathUtils.lerp(frontDoorPanel.position.x, frontNear ? 4.8 : 3, Math.min(1, dt * 7));
       // Smooth Hinged Door Auto-Open (when Patient, Nurse, or Clinical Engineer approaches) + Manual Toggle
       refs.doors.forEach((door) => {
         let nearPerson = door.manualOpen;
@@ -1799,6 +1672,7 @@ export function ClinicViewport3D() {
 
     // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), 1 Maintenance / Clinical Engineer, and 1 Satpam
     const cleanerPatrolTime = refs.cleanerMesh?.userData.patrolTime ?? 0;
+    const oldStaff = new Map(refs.staffGroup.children.filter(actor => actor.name).map(actor => [actor.name, actor.position.clone()]));
     refs.staffGroup.clear();
     refs.escortNurseMesh = null;
     refs.clinicalEngMesh = null;
@@ -1862,7 +1736,7 @@ export function ClinicViewport3D() {
     );
     ceToolCase.position.set(0.28, 0.52, 0.08);
     clinicalEng.add(ceToolCase);
-    clinicalEng.position.set(14.75, 0.28, 2.45);
+    clinicalEng.position.set(14.75, 0.28, 2.45); clinicalEng.name = 'staff-engineer'; if (oldStaff.has(clinicalEng.name)) clinicalEng.position.copy(oldStaff.get(clinicalEng.name)!);
     refs.staffGroup.add(clinicalEng);
     refs.clinicalEngMesh = clinicalEng;
 
@@ -1884,7 +1758,7 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      d1.position.set(1.05, 0.28, 6.75);
+      d1.position.set(1.05, 0.28, 6.75); d1.name = 'staff-doctor1'; if (oldStaff.has(d1.name)) d1.position.copy(oldStaff.get(d1.name)!);
       refs.staffGroup.add(d1);
       refs.doctor1Mesh = d1;
     }
@@ -1905,7 +1779,7 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      d2.position.set(4.55, 0.28, 6.75);
+      d2.position.set(4.55, 0.28, 6.75); d2.name = 'staff-doctor2'; if (oldStaff.has(d2.name)) d2.position.copy(oldStaff.get(d2.name)!);
       refs.staffGroup.add(d2);
       refs.doctor2Mesh = d2;
     }
@@ -1928,7 +1802,7 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      n1.position.set(12.0, 0.28, 1.55);
+      n1.position.set(12.0, 0.28, 1.55); n1.name = 'staff-nurse1'; if (oldStaff.has(n1.name)) n1.position.copy(oldStaff.get(n1.name)!);
       refs.staffGroup.add(n1);
       refs.escortNurseMesh = n1;
     }
@@ -1975,7 +1849,12 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
       },
     });
-    securityGuard.position.set(wildfireVisible ? 3.95 : 0.65, 0.28, wildfireVisible ? 0.74 : -1.75);
+    securityGuard.name = 'staff-security';
+    const guardTarget = wildfireVisible ? [3.95, .74] : [.65, -1.75];
+    const oldGuard = oldStaff.get(securityGuard.name);
+    if (oldGuard) securityGuard.position.copy(oldGuard);
+    else securityGuard.position.set(guardTarget[0], .28, guardTarget[1]);
+    securityGuard.userData.shelterTarget = guardTarget;
     securityGuard.rotation.y = Math.PI; // Faces arriving patients in either location
     refs.staffGroup.add(securityGuard);
 
@@ -2091,7 +1970,12 @@ export function ClinicViewport3D() {
           evidence: 'planning_assumption',
         },
       });
-      person.position.set(wildfireVisible ? indoor[0] : vis.x, wildfireVisible ? 0.28 : vis.y, wildfireVisible ? indoor[1] : vis.z);
+      person.name = vis.id;
+      const destination = wildfireVisible ? indoor : [vis.x, vis.z];
+      const oldVisitor = oldStaff.get(vis.id);
+      if (oldVisitor) person.position.copy(oldVisitor);
+      else person.position.set(destination[0], wildfireVisible ? .28 : vis.y, destination[1]);
+      person.userData.shelterTarget = destination;
       person.rotation.y = wildfireVisible ? 0 : vis.rotY;
       refs.staffGroup.add(person);
     });
@@ -2134,7 +2018,6 @@ export function ClinicViewport3D() {
       const targetX = needsIndoorWaiting ? 0.78 + (fallbackSlot % 3) * 0.73 : pt.x;
       const targetZ = needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z;
       if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
-        if (needsIndoorWaiting) existing.mesh.position.set(targetX, 0.28, targetZ);
         existing.targetX = targetX;
         existing.targetZ = targetZ;
         return;
@@ -2191,8 +2074,8 @@ export function ClinicViewport3D() {
           evidence: 'simulation_result',
         },
       });
-      actor.position.set(existing && !needsIndoorWaiting ? existing.mesh.position.x : targetX, 0.28,
-        existing && !needsIndoorWaiting ? existing.mesh.position.z : targetZ);
+      actor.position.set(existing ? existing.mesh.position.x : targetX, 0.28,
+        existing ? existing.mesh.position.z : targetZ);
       if (pt.isWaiting) {
         const halo = new THREE.Mesh(
           new THREE.SphereGeometry(0.08, 10, 10),
