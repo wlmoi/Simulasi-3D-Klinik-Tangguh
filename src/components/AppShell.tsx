@@ -15,15 +15,21 @@ import { FeasibilityPanel } from '@/components/ui/FeasibilityPanel';
 import { UI_TEXT, AUTHOR_CREDIT, PORTFOLIO_URL, ANTIGRAVITY_URL } from '@/data/translations';
 import { WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
 
+const MAP_SOURCE_NAMES = 'OpenStreetMap, Natural Earth, Kominfo Pelalawan 2025, Dinkes Pelalawan, BPS 2024';
+
+function LoadingScene({ kind }: { kind: 'map' | 'clinic' }) {
+  const language = useSimulatorStore((state) => state.language);
+  const copy = kind === 'map'
+    ? (language === 'id' ? 'Memuat peta Indonesia dan Riau' : 'Loading the map of Indonesia and Riau')
+    : (language === 'id' ? 'Memuat model 3D klinik' : 'Loading the 3D clinic model');
+  return <div role="status" className="flex h-full w-full items-center justify-center bg-[#0B1724] text-sm text-slate-300">{copy}</div>;
+}
+
 const GeographicViewport = dynamic(
   () => import('@/components/geo/GeographicViewport').then((m) => m.GeographicViewport),
   {
     ssr: false,
-    loading: () => (
-      <div className="w-full h-full flex items-center justify-center bg-[#0B1724] text-slate-300 text-sm">
-        Memuat konteks geografis Indonesia dan Riau
-      </div>
-    ),
+    loading: () => <LoadingScene kind="map" />,
   }
 );
 
@@ -31,11 +37,7 @@ const ClinicViewport3D = dynamic(
   () => import('@/components/scene/ClinicViewport3D').then((m) => m.ClinicViewport3D),
   {
     ssr: false,
-    loading: () => (
-      <div className="w-full h-full flex items-center justify-center bg-[#0B1724] text-slate-300 text-sm">
-        Memuat model arsitektur 3D klinik
-      </div>
-    ),
+    loading: () => <LoadingScene kind="clinic" />,
   }
 );
 
@@ -47,8 +49,11 @@ export function AppShell() {
   const setPanelOpen = useSimulatorStore((s) => s.setPanelOpen);
   const language = useSimulatorStore((s) => s.language);
 
+  React.useEffect(() => { document.documentElement.lang = language; }, [language]);
+
   const isGeoScene = activeModule === 'lokasi';
   const t = UI_TEXT[language];
+  const mapSourceCredit = `${t.geo.attributionLabel}: ${MAP_SOURCE_NAMES}`;
   const showPanel = hasStarted && !tourActive && panelOpen && ['simulasi', 'alur', 'teknologi', 'kelayakan'].includes(activeModule);
 
   return (
@@ -57,11 +62,11 @@ export function AppShell() {
 
       <div className="sim-scene h-full w-full pt-14">
         <ErrorBoundary>
-          {isGeoScene ? <GeographicViewport /> : <ClinicViewport3D />}
+          {isGeoScene ? <GeographicViewport mapSourceCredit={mapSourceCredit} /> : <ClinicViewport3D />}
         </ErrorBoundary>
       </div>
 
-      {!hasStarted && <OpeningOverlay />}
+      {!hasStarted && <OpeningOverlay mapSourceCredit={mapSourceCredit} />}
 
       {showPanel && (
         <div className="sim-mobile-panel">

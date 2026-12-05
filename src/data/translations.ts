@@ -125,7 +125,7 @@ export const UI_TEXT: Record<Language, {
     heroTagline: 'Konsep klinik untuk diuji sebelum dibangun.',
     playGuidedTour: 'Mulai Tur 3D',
     exploreFreely: 'Jelajahi Mandiri',
-    conceptualNotice: 'Model perencanaan konseptual akademik bukan fasilitas eksisting atau persetujuan lahan',
+    conceptualNotice: 'Konsep akademik untuk klinik yang diusulkan.',
     nav: {
       lokasi: 'Lokasi',
       model3d: 'Model 3D',
@@ -264,11 +264,11 @@ export const UI_TEXT: Record<Language, {
   },
   en: {
     heroTitle: 'Wildfire Resilient Clinic',
-    heroSubtitle: 'Year round healthcare service.',
+    heroSubtitle: 'Primary care throughout the year.',
     heroTagline: 'Understand the clinic before it is built.',
     playGuidedTour: 'Play Guided Tour',
     exploreFreely: 'Explore Freely',
-    conceptualNotice: 'Academic conceptual planning model not an existing facility or approved land parcel',
+    conceptualNotice: 'Academic design concept for a proposed clinic.',
     nav: {
       lokasi: 'Location',
       model3d: '3D Model',
@@ -281,7 +281,7 @@ export const UI_TEXT: Record<Language, {
       exterior: 'Exterior',
       cutaway: 'Interior Cutaway',
       floorplan: 'Orthographic Plan',
-      walkthrough: 'Eye Level Walkthrough',
+      walkthrough: 'Eye-Level Walkthrough',
       exploded: 'Exploded View',
       engineering: 'Engineering View',
     },
@@ -292,7 +292,7 @@ export const UI_TEXT: Record<Language, {
       backup: 'Backup Power',
       water: 'Clean Water Supply',
       sanitation: 'Sanitation',
-      waste: 'Medical Waste B3',
+      waste: 'Hazardous Medical Waste (B3)',
       zoning: 'Functional Zoning',
     },
     evidence: {
@@ -327,10 +327,10 @@ export const UI_TEXT: Record<Language, {
       pausedHint: 'Tour paused. You may freely orbit and inspect the 3D model.',
     },
     sim: {
-      title: 'Scenario Laboratory',
+      title: 'Scenario Lab',
       presets: {
         normal: 'Normal',
-        karhutla: 'Karhutla',
+        karhutla: 'Wildfire Haze',
         filter_loss: 'Filter Degraded',
         power_outage: 'Power Outage',
       },

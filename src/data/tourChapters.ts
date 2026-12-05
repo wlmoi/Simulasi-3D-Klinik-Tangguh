@@ -1,4 +1,5 @@
 import type { TourChapter } from '@/types/clinic';
+import { formatVillagePopulation, PANGKALAN_PANDUK_POPULATION } from './clinicPopulation';
 
 export const TOTAL_TOUR_DURATION_SEC = 276;
 
@@ -13,16 +14,16 @@ export const TOUR_CHAPTERS: TourChapter[] = [
     title: { id: 'Di Mana Klinik Dibutuhkan', en: 'Where the Clinic Is Needed' },
     headline: { id: 'Pangkalan Panduk, Riau', en: 'Pangkalan Panduk, Riau' },
     subtitle: {
-      id: 'Sekitar 3.400 jiwa penduduk desa (dari sekitar 26.000 jiwa di Kecamatan Kerumutan) membutuhkan layanan primer dekat rumah.',
-      en: 'Roughly 3,400 village residents (within about 26,000 across Kerumutan Subdistrict) need reliable primary care close to home.',
+      id: `Desa Pangkalan Panduk tercatat memiliki ${formatVillagePopulation('id')} penduduk pada ${PANGKALAN_PANDUK_POPULATION.year}.`,
+      en: `Pangkalan Panduk Village recorded ${formatVillagePopulation('en')} residents in ${PANGKALAN_PANDUK_POPULATION.year}.`,
     },
     narration: {
-      id: 'Di tengah bentang gambut Provinsi Riau, tepatnya di Desa Pangkalan Panduk, tinggal sekitar 3.400 jiwa penduduk desa. Dari total sekitar 26.000 jiwa di Kecamatan Kerumutan, warga di sini hidup berdampingan dengan risiko asap karhutla setiap musim kemarau. Kehadiran Klinik Pratama Tangguh di tengah permukiman Dusun I hingga IV, menjadi langkah strategis agar warga segera mendapat layanan medis yang cepat, bersih, dan andal.',
-      en: 'Deep within the peatland landscape of Riau Province, roughly 3,400 residents live in Pangkalan Panduk Village. Out of about 26,000 people across Kerumutan Subdistrict, local families face seasonal wildfire haze every dry season. Placing a resilient primary clinic at the center of Dusun I to IV brings clean, fast, and reliable healthcare right beside their homes.',
+      id: `Desa Pangkalan Panduk berada di Kecamatan Kerumutan, Kabupaten Pelalawan. Data tahun ${PANGKALAN_PANDUK_POPULATION.year} mencatat ${formatVillagePopulation('id')} penduduk desa. Klinik usulan bertujuan mendekatkan layanan primer dan menyiapkan ruang tunggu berfiltrasi ketika kabut asap karhutla terjadi.`,
+      en: `Pangkalan Panduk Village is in Kerumutan Subdistrict, Pelalawan Regency. It recorded ${formatVillagePopulation('en')} residents in ${PANGKALAN_PANDUK_POPULATION.year}. The proposed clinic would bring primary care closer to home and provide a filtered waiting room during wildfire haze.`,
     },
-    metricValue: '±3.400 jiwa',
-    metricLabel: { id: 'Perkiraan penduduk desa (luas 75,72 km²)', en: 'Estimated village population (75.72 sq km)' },
-    assumptionBadge: { id: 'Estimasi demografi BPS Kerumutan 2024', en: 'BPS Kerumutan 2024 demographic estimate' },
+    metricValue: String(PANGKALAN_PANDUK_POPULATION.residents),
+    metricLabel: { id: 'Penduduk desa, 2023', en: 'Village residents, 2023' },
+    assumptionBadge: { id: 'BPS Pelalawan 2024, Tabel 3.1', en: 'BPS Pelalawan 2024, Table 3.1' },
   },
   {
     index: 1,

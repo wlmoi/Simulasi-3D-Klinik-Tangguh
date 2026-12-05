@@ -46,6 +46,37 @@ export function FeasibilityPanel() {
         ))}
       </div>
       {tab === 'cost' && <>
+        <section aria-label={l('Mandiri Tanpa Sponsor', 'Without Sponsorship')} className="space-y-3 rounded-xl border-2 border-emerald-400/70 bg-emerald-950/35 p-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-bold text-emerald-100"><Target aria-hidden className="size-4 shrink-0" />{l('Mandiri Tanpa Sponsor','Without Sponsorship')}</h3>
+            <p className="mt-1 text-xs text-slate-300">{l('Estimasi waktu balik modal. Skenario dasar dan gaji tetap.','Estimated payback. Baseline and wages stay unchanged.')}</p>
+          </div>
+          <div className="text-xs text-slate-200">{INDEPENDENT_CASE.operatingHours} {l('jam sehari','hours a day')}, {INDEPENDENT_CASE.operatingDaysPerMonth} {l('hari buka per bulan','open days per month')}, {INDEPENDENT_CASE.arrivals} {l('kedatangan per hari reguler','daily arrivals in regular conditions')}.</div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded border border-slate-700 bg-slate-900 p-2">
+              <p className="text-xs text-slate-300">{l('Jika semua bulan reguler','All months regular')}</p>
+              <strong className="block text-lg font-extrabold tabular-nums text-emerald-200">{paybackText(independent.steadyPayback)}</strong>
+              <p className="text-xs text-slate-300">{compact(independent.steady.monthlyOperatingBalanceIdr)} {l('surplus per bulan','monthly surplus')}</p>
+              <p className="text-xs text-slate-300">{independent.steady.monthlyVisits} {l('kunjungan selesai per bulan','completed visits per month')}</p>
+            </div>
+            <div className="rounded border border-slate-700 bg-slate-900 p-2">
+              <p className="text-xs text-slate-300">{HAZE_MONTHS} {l('bulan karhutla per tahun','haze months per year')}</p>
+              <strong className="block text-lg font-extrabold tabular-nums text-amber-200">{paybackText(independent.seasonalPayback)}</strong>
+              <p className="text-xs text-slate-300">{compact(independent.averageMonthlyCash)} {l('rata-rata surplus per bulan','average monthly surplus')}</p>
+              <p className="text-xs text-slate-300">{independent.haze.monthlyVisits} {l('kunjungan selesai per bulan asap','completed visits in a haze month')}</p>
+            </div>
+          </div>
+          <details className="rounded border border-emerald-900 px-2 py-1.5">
+            <summary className="min-h-7 cursor-pointer text-xs font-semibold">{l('Rincian asumsi dan risiko','Assumptions and risks')}</summary>
+            <ul className="space-y-1.5 pb-1 text-xs text-slate-300">
+              <li>{l('Investasi awal','Initial investment')}: {compact(INDEPENDENT_CASE.initialCapexIdr)}. {l('Biaya tetap per bulan','Monthly fixed cost')}: {compact(independent.steady.monthlyFixedCostIdr)}.</li>
+              <li>{l('Margin kunjungan dalam model','Modeled contribution per completed visit')}: {money(INDEPENDENT_CASE.revenuePerVisitIdr-INDEPENDENT_CASE.variableCostPerVisitIdr)}. {l('Dihitung dari penerimaan dikurangi biaya variabel.','Revenue less variable cost.')}</li>
+              <li>{l('Saat asap berat, simulasi menyisakan','During severe haze, the simulation leaves')} {independent.haze.simulation.remaining} {l('pasien per hari belum terlayani.','patients unserved per day.')}</li>
+              <li>{l('Balik modal sederhana memakai surplus saat stabil. Belum mencakup modal kerja awal, pembiayaan, atau biaya tambahan roster yang belum terverifikasi.','Simple payback uses steady operating surplus. It excludes startup working capital, financing, and unverified additional staffing costs.')}</li>
+            </ul>
+          </details>
+        </section>
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-300">{l('Skenario Aktif', 'Active Scenario')}</h3>
         <div className="flex gap-2">
           <button type="button" onClick={() => { preset('normal'); update('doctors', 2); update('nurses', 2); }} className="min-h-11 flex-1 rounded-lg border border-slate-700 text-xs flex items-center justify-center gap-2"><Sun aria-hidden className="size-4 text-amber-300" />{l('Reguler', 'Regular')}</button>
           <button type="button" onClick={() => { preset('karhutla'); update('doctors', 3); update('nurses', 4); }} className="min-h-11 flex-1 rounded-lg border border-slate-700 text-xs flex items-center justify-center gap-2"><Flame aria-hidden className="size-4 text-orange-300" />{l('Siaga', 'Alert')}</button>
@@ -57,38 +88,7 @@ export function FeasibilityPanel() {
         <div className="rounded-lg border border-slate-700 p-3">
           <div className="flex flex-wrap justify-between gap-1 text-xs"><span>{fin.monthlyVisits} {l('kunjungan selesai per bulan', 'completed visits per month')}</span><b className={fin.monthlyOperatingBalanceIdr < 0 ? 'text-rose-300' : 'text-emerald-300'}>{compact(fin.monthlyOperatingBalanceIdr)}</b></div>
           <div className="mt-2 h-2 overflow-hidden rounded bg-slate-800"><div style={{ width: progress + '%' }} className="h-full rounded bg-indigo-400" /></div>
-          <p className="mt-2 text-xs text-slate-400">{l('Tarif ilustrasi, bukan tarif atau pendapatan BPJS.', 'Illustrative price, not BPJS tariffs or revenue.')}</p>
         </div>
-        <section aria-label={l('Mandiri Tanpa Sponsor', 'Without Sponsorship')} className="space-y-3 rounded-lg border border-emerald-500/50 bg-emerald-950/25 p-3">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-bold text-emerald-200"><Target aria-hidden className="size-4 shrink-0" />{l('Mandiri Tanpa Sponsor','Without Sponsorship')}</h3>
-            <p className="mt-1 text-xs text-slate-300">{l('Simulasi pembanding. Skenario aktif dan gaji tidak diubah.','Comparison case. It does not change the active scenario or wages.')}</p>
-          </div>
-          <div className="text-xs text-slate-200">{INDEPENDENT_CASE.operatingHours} {l('jam sehari','hours a day')}, {INDEPENDENT_CASE.operatingDaysPerMonth} {l('hari buka per bulan','open days per month')}, {INDEPENDENT_CASE.arrivals} {l('kedatangan per hari reguler','daily arrivals in regular conditions')}.</div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded border border-slate-700 bg-slate-900 p-2">
-              <p className="text-xs text-slate-300">{l('Jika semua bulan reguler','All months regular')}</p>
-              <strong className="block text-sm text-emerald-200">{paybackText(independent.steadyPayback)}</strong>
-              <p className="text-xs text-slate-300">{compact(independent.steady.monthlyOperatingBalanceIdr)} {l('surplus per bulan','monthly surplus')}</p>
-              <p className="text-xs text-slate-300">{independent.steady.monthlyVisits} {l('kunjungan selesai per bulan','completed visits per month')}</p>
-            </div>
-            <div className="rounded border border-slate-700 bg-slate-900 p-2">
-              <p className="text-xs text-slate-300">{HAZE_MONTHS} {l('bulan karhutla per tahun','haze months per year')}</p>
-              <strong className="block text-sm text-amber-200">{paybackText(independent.seasonalPayback)}</strong>
-              <p className="text-xs text-slate-300">{compact(independent.averageMonthlyCash)} {l('rata-rata surplus per bulan','average monthly surplus')}</p>
-              <p className="text-xs text-slate-300">{independent.haze.monthlyVisits} {l('kunjungan selesai per bulan asap','completed visits in a haze month')}</p>
-            </div>
-          </div>
-          <details className="rounded border border-emerald-900 px-2 py-1.5">
-            <summary className="min-h-7 cursor-pointer text-xs font-semibold">{l('Rincian asumsi dan risiko','Assumptions and risks')}</summary>
-            <ul className="space-y-1.5 pb-1 text-xs text-slate-300">
-              <li>{l('Investasi awal','Initial investment')}: {compact(INDEPENDENT_CASE.initialCapexIdr)}. {l('Biaya tetap per bulan','Monthly fixed cost')}: {compact(independent.steady.monthlyFixedCostIdr)}.</li>
-              <li>{l('Margin kunjungan dalam model','Modeled contribution per completed visit')}: {money(INDEPENDENT_CASE.revenuePerVisitIdr-INDEPENDENT_CASE.variableCostPerVisitIdr)}. {l('Ini bukan tarif BPJS.','This is not a BPJS tariff.')}</li>
-              <li>{l('Saat asap berat, simulasi menyisakan','During severe haze, the simulation leaves')} {independent.haze.simulation.remaining} {l('pasien per hari belum terlayani.','patients unserved per day.')}</li>
-              <li>{l('Balik modal sederhana memakai surplus saat stabil. Belum mencakup modal kerja awal, pembiayaan, atau biaya tambahan roster yang belum terverifikasi.','Simple payback uses steady operating surplus. It excludes startup working capital, financing, and unverified additional staffing costs.')}</li>
-            </ul>
-          </details>
-        </section>
         <details className="rounded-lg border border-slate-700 p-3">
           <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-bold"><Users aria-hidden className="size-4 text-indigo-300" />{l('Tim dan gaji', 'Staff and wages')}<span className="ml-auto text-indigo-200">{compact(payroll.payrollIdr)}</span><ChevronDown aria-hidden className="size-4" /></summary>
           <p className="mb-2 text-xs text-slate-400">{payroll.count} {l('posisi. Satpam juga menyambut pasien. Tidak ada greeter terpisah.', 'positions. Security also greets patients.')}</p>

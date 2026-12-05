@@ -1207,25 +1207,28 @@ export function ClinicViewport3D() {
 
     // === 3D FLOATING ROOM & PARKING CALLOUT LABELS ===
     const labelsGroup = new THREE.Group();
-    const roomLabelSpecs: Array<[string, string, number, number, number, string]> = [
-      ['Parkir Mobil Pasien', '4 Slot Depan', -3.8, 2.2, -5.6, '#025aab'],
-      ['Parkir Motor Pasien', '6 Slot Depan', 14.2, 2.2, -5.6, '#025aab'],
-      ['Parkir Staf (Belakang)', 'Mobil & Motor Staf', 0.6, 2.2, 13.2, '#1E3A5F'],
-      ['Tunggu & HEPA', '34 m2 Udara Bersih', 4.25, 2.95, 2.0, '#3d4ee8'],
-      ['Toilet Aksesibel', 'Akses Koridor', 9.5, 2.95, 2.0, '#475569'],
-      ['Ruang Triase', 'Vital & Antropometri', 12.0, 2.95, 2.0, '#025aab'],
-      ['Workshop & Gudang CE', 'Spare Parts & Scrap', 14.75, 2.95, 2.0, '#D97706'],
-      ['Konsultasi 1', 'Dokter & Snellen', 1.75, 2.95, 8.0, '#025aab'],
-      ['Konsultasi 2', 'Dokter & Snellen', 5.25, 2.95, 8.0, '#025aab'],
-      ['Ruang Tindakan', 'Oksigen & IGD', 9.0, 2.95, 8.0, '#DC2626'],
-      ['Sterilisasi', 'Autoklaf & BHP', 12.25, 2.95, 8.0, '#475569'],
-      ['Genset & Tangki Air', 'Daya Cadangan', 17.8, 3.65, 4.1, '#D97706'],
+    const roomLabelSpecs: Array<[string, string, string, string, number, number, number, string]> = [
+      ['Parkir Mobil Pasien', '4 Petak Depan', 'Patient car parking', '4 bays at the front', -3.8, 2.2, -5.6, '#025aab'],
+      ['Parkir Motor Pasien', 'Parkir Depan', 'Patient motorcycle parking', 'Front parking', 14.2, 2.2, -5.6, '#025aab'],
+      ['Parkir Staf', 'Area Belakang', 'Staff parking', 'Rear parking', 0.6, 2.2, 13.2, '#1E293B'],
+      ['Ruang Tunggu', 'Filtrasi HEPA', 'Waiting room', 'HEPA filtration', 4.25, 2.95, 2.0, '#3d4ee8'],
+      ['Toilet Aksesibel', 'Akses Koridor', 'Accessible toilet', 'Corridor access', 9.5, 2.95, 2.0, '#475569'],
+      ['Ruang Triase', 'Tanda Vital', 'Triage room', 'Vital signs', 12.0, 2.95, 2.0, '#025aab'],
+      ['Bengkel Teknisi CE', 'Suku Cadang', 'Clinical engineering workshop', 'Spare parts', 14.75, 2.95, 2.0, '#D97706'],
+      ['Poli Umum', 'Pemeriksaan Umum', 'General practice', 'General consultation', 1.75, 2.95, 8.0, '#025aab'],
+      ['Poli Gigi', 'Pemeriksaan Gigi', 'Dental clinic', 'Dental consultation', 5.25, 2.95, 8.0, '#0F766E'],
+      ['Ruang Tindakan', 'Penanganan Awal', 'Treatment room', 'Initial care', 9.0, 2.95, 8.0, '#DC2626'],
+      ['Sterilisasi', 'Autoklaf dan Bahan Medis', 'Sterilization', 'Autoclave and supplies', 12.25, 2.95, 8.0, '#475569'],
+      ['Genset dan Tangki Air', 'Daya Cadangan', 'Generator and water tank', 'Backup power', 17.8, 3.65, 4.1, '#D97706'],
     ];
-    roomLabelSpecs.forEach(([title, sub, lx, ly, lz, accent]) => {
-      const sp = createCalloutSprite(title, sub, accent);
-      sp.position.set(lx, ly, lz);
-      labelsGroup.add(sp);
-    });
+    for (const [id,subId,en,subEn,x,y,z,accent] of roomLabelSpecs) {
+      for (const [lang,title,sub] of [['id',id,subId],['en',en,subEn]]) {
+        const sprite = createCalloutSprite(title,sub,accent);
+        sprite.position.set(x,y,z);
+        sprite.userData.labelLanguage = lang;
+        labelsGroup.add(sprite);
+      }
+    }
     scene.add(labelsGroup);
 
     // === ENGINEERING CONDUIT LINES ===
@@ -1410,6 +1413,10 @@ export function ClinicViewport3D() {
       const state = useSimulatorStore.getState();
       const refs = sceneRefs.current;
       if (!refs) return;
+      if (refs.labelsGroup.visible) for (const label of refs.labelsGroup.children) {
+        label.visible = label.userData.labelLanguage === state.language;
+      }
+
 
       // Calm, realistic simulation speed (.84 sim minutes per real second)
       if (!state.tourActive && state.simPlaying) {
@@ -1820,7 +1827,7 @@ export function ClinicViewport3D() {
 
     // 1. Manajemen Keuangan & Administrasi (at Reception / Billing Desk)
     const financeOfficer = createArticulatedHuman('#4F46E5', '#0F172A', '#E0E7FF', {
-      roleTag: { label: 'Keuangan', bg: '#4F46E5' },
+      roleTag: { label: language === 'id' ? 'Keuangan' : 'Billing', bg: '#4F46E5' },
       inspectData: {
         kind: 'staff',
         id: 'staff-finance',
@@ -1848,7 +1855,7 @@ export function ClinicViewport3D() {
     // 2. Maintenance / Teknisi & Clinical Engineer (1 orang inspecting Utility & HEPA)
     const clinicalEng = createArticulatedHuman('#F59E0B', '#334155', '#0F172A', {
       hasHelmet: true,
-      roleTag: { label: 'Teknisi CE', bg: '#D97706' },
+      roleTag: { label: language === 'id' ? 'Teknisi CE' : 'CE technician', bg: '#D97706' },
       inspectData: {
         kind: 'staff',
         id: 'staff-engineer',
@@ -1887,7 +1894,7 @@ export function ClinicViewport3D() {
     // 3. Staff Medis: Dokter Umum 1 & 2
     if (simResult.activeConsultRooms >= 1) {
       const d1 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
-        roleTag: { label: 'Dokter Umum', bg: '#0F172A', text: '#F8FAFC' },
+        roleTag: { label: language === 'id' ? 'Dokter Umum' : 'General doctor', bg: '#0F172A', text: '#F8FAFC' },
         inspectData: {
           kind: 'staff',
           id: 'doctor-1',
@@ -1908,7 +1915,7 @@ export function ClinicViewport3D() {
     }
     if (simResult.activeConsultRooms >= 2) {
       const d2 = createArticulatedHuman('#F8FAFC', '#1E293B', '#025aab', {
-        roleTag: { label: 'Dokter Gigi', bg: '#0F172A', text: '#F8FAFC' },
+        roleTag: { label: language === 'id' ? 'Dokter Gigi' : 'Dentist', bg: '#0F172A', text: '#F8FAFC' },
         inspectData: {
           kind: 'staff',
           id: 'doctor-2',
@@ -1931,7 +1938,7 @@ export function ClinicViewport3D() {
     // 4. Staff Medis: Suster / Perawat 1 & 2
     if (simParams.nurses >= 1) {
       const n1 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {
-        roleTag: { label: 'Perawat 1', bg: '#025aab' },
+        roleTag: { label: language === 'id' ? 'Perawat 1' : 'Nurse 1', bg: '#025aab' },
         inspectData: {
           kind: 'staff',
           id: 'nurse-1',
@@ -1952,7 +1959,7 @@ export function ClinicViewport3D() {
     }
     if (simParams.nurses >= 2) {
       const n2 = createArticulatedHuman('#025aab', '#0F172A', '#DBEAFE', {
-        roleTag: { label: 'Perawat 2', bg: '#025aab' },
+        roleTag: { label: language === 'id' ? 'Perawat 2' : 'Nurse 2', bg: '#025aab' },
         inspectData: {
           kind: 'staff',
           id: 'nurse-2',
@@ -1982,7 +1989,7 @@ export function ClinicViewport3D() {
 
     // 5. Keamanan / Satpam (1 orang stationed on widened front veranda overseeing drop-off, parking & outdoor waiting)
     const securityGuard = createArticulatedHuman('#1E3A5F', '#0F172A', '#F59E0B', {
-      roleTag: { label: 'Satpam', bg: '#1E3A5F' },
+      roleTag: { label: language === 'id' ? 'Satpam' : 'Security', bg: '#1E3A5F' },
       inspectData: {
         kind: 'staff',
         id: 'staff-security',
@@ -2012,7 +2019,7 @@ export function ClinicViewport3D() {
     refs.staffGroup.add(securityGuard);
 
     const cleaner = createArticulatedHuman('#16A34A', '#14532D', '#E2E8F0', {
-      roleTag: { label: 'Cleaning Service', bg: '#166534' },
+      roleTag: { label: language === 'id' ? 'Petugas Kebersihan' : 'Cleaning staff', bg: '#166534' },
       inspectData: {
         kind: 'staff',
         id: 'staff-cleaning',
@@ -2106,7 +2113,7 @@ export function ClinicViewport3D() {
       const seat = wildfireVisible ? INDOOR_SEATS[index] : VERANDA_SEATS[index];
       const person = createArticulatedHuman(vis.shirt, vis.pants, '#E2E8F0', {
         hasMask: simParams.outdoorPm25 > 80,
-        roleTag: { label: vis.label, bg: '#475569' },
+        roleTag: { label: language === 'id' ? vis.label : (vis.label === 'Pengantar' ? 'Companion' : 'Visitor'), bg: '#475569' },
         inspectData: {
           kind: 'patient',
           id: vis.id,
@@ -2133,7 +2140,7 @@ export function ClinicViewport3D() {
       refs.staffGroup.add(person);
     });
 
-  }, [simParams, simResult, activeEngineeringLayer, selectedObject, wildfireVisible, graphicsQuality, viewingMode === 'floorplan']);
+  }, [simParams, simResult, activeEngineeringLayer, selectedObject, wildfireVisible, graphicsQuality, language, viewingMode === 'floorplan']);
 
   // Lightweight per-tick Patient Position Update (ZERO staff rebuilds, ZERO GPU texture leaks!)
   useEffect(() => {
@@ -2183,7 +2190,7 @@ export function ClinicViewport3D() {
       const targetZ = pt.encounter?.z ?? (needsIndoorWaiting ? 1.58 + (Math.floor(fallbackSlot / 3) % 2) * 1.22 : pt.z);
       const seat = pt.encounter?.room === 'triage' ? ENCOUNTER_SEATS.triage :
         pt.encounter?.room === 'consult1' ? ENCOUNTER_SEATS.consult1 : needsIndoorWaiting ? undefined : pt.seat;
-      if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet) {
+      if (existing && existing.isWaiting === pt.isWaiting && existing.usingToilet === isToilet && existing.mesh.userData.labelLanguage === language) {
         existing.mesh.userData.seat = seat;
         existing.encounter = pt.encounter;
         existing.exiting = pt.state === "completion" || pt.state === "referral";
@@ -2198,10 +2205,10 @@ export function ClinicViewport3D() {
       const actor = createArticulatedHuman(shirt, '#334155', '#F8FAFC', {
         hasMask: pt.isRespiratory,
         roleTag: isToilet
-          ? { label: 'Pasien Toilet', bg: '#0D9488' }
+          ? { label: language === 'id' ? 'Pasien Toilet' : 'Patient using restroom', bg: '#0D9488' }
           : pt.isWaiting
-            ? { label: 'Pasien Antre', bg: '#D97706' }
-            : { label: 'Pasien', bg: pt.isRespiratory ? '#3d4ee8' : '#0284C7' },
+            ? { label: language === 'id' ? 'Pasien Antre' : 'Patients waiting', bg: '#D97706' }
+            : { label: language === 'id' ? 'Pasien' : 'Patient', bg: pt.isRespiratory ? '#3d4ee8' : '#0284C7' },
         inspectData: {
           kind: 'patient',
           id: `patient-${pt.patientId}`,
@@ -2246,6 +2253,7 @@ export function ClinicViewport3D() {
       const arriving = !existing && continuous && pt.state === 'registration';
       actor.position.set(existing ? existing.mesh.position.x : arriving ? 3 : targetX, 0.28,
         existing ? existing.mesh.position.z : arriving ? -3.35 : targetZ);
+      actor.userData.labelLanguage = language;
       actor.userData.seat = seat;
       if (existing) {
         actor.userData.recline = existing.mesh.userData.recline;
@@ -2271,7 +2279,7 @@ export function ClinicViewport3D() {
         encounter: pt.encounter,
       });
     });
-  }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, viewingMode === 'floorplan']);
+  }, [simResult, simTimeMin, wildfireVisible, graphicsQuality, language, viewingMode === 'floorplan']);
 
   const activePatientsNow = useMemo(
     () => getPatientPositionsAtTime(simResult, simTimeMin),
@@ -2306,7 +2314,7 @@ export function ClinicViewport3D() {
     <div className="relative w-full h-full bg-[#0B1724]">
       {webglError ? (
         <div className="w-full h-full flex flex-col items-center justify-center p-8 text-slate-200">
-          <p className="text-lg font-semibold mb-2">WebGL tidak tersedia pada peramban ini</p>
+          <p className="text-lg font-semibold mb-2">{language === 'id' ? 'WebGL tidak tersedia pada peramban ini' : 'WebGL is not available in this browser'}</p>
           <p className="text-sm text-slate-400 mb-4">{webglError}</p>
           <button
             type="button"
@@ -2347,7 +2355,7 @@ export function ClinicViewport3D() {
               refs.animatingCam = false;
               refs.controls.update();
             }}>
-            Cleaning Service
+            {language === 'id' ? 'Petugas Kebersihan' : 'Cleaning staff'}
           </button>
         </div>
       )}
@@ -2358,21 +2366,21 @@ export function ClinicViewport3D() {
           <div className="pointer-events-none rounded-lg bg-[#0B1724] border border-[#025aab] px-2.5 sm:px-3 py-1.5 sm:py-2.5 text-[11px] text-slate-200 shadow-xl space-y-1.5 sm:space-y-2">
             <div className="flex items-center justify-between gap-2.5 sm:gap-4 sm:border-b sm:border-slate-800 sm:pb-1.5">
               <span className="text-[10px] uppercase tracking-wider font-bold text-[#6d7bf0]">
-                {language === 'id' ? 'Total di Area Klinik' : 'Total Around Clinic'}
+                {language === 'id' ? 'Total di Area Klinik' : 'People at the clinic'}
               </span>
               <span className="rounded bg-[#3d4ee8] px-2 py-0.5 text-[11px] sm:text-xs font-bold text-white">
                 {totalPeopleAround} {language === 'id' ? 'orang' : 'people'}
               </span>
             </div>
             <div className="hidden lg:grid grid-cols-2 gap-x-4 gap-y-1">
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />Dokter ({simResult.activeConsultRooms})</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />Perawat ({activeNurseCount})</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Teknisi CE (1)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />Keuangan (1)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />Satpam (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />{language === 'id' ? 'Dokter' : 'Doctors'} ({simResult.activeConsultRooms})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />{language === 'id' ? 'Perawat' : 'Nurses'} ({activeNurseCount})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />{language === 'id' ? 'Teknisi CE' : 'CE technician'} (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />{language === 'id' ? 'Keuangan' : 'Billing'} (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />{language === 'id' ? 'Satpam' : 'Security'} (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500" />{language === 'id' ? 'Kebersihan (1)' : 'Cleaning (1)'}</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />Pasien Layanan ({activeCareCount})</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />Pasien Antre ({waitingNowCount})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />{language === 'id' ? 'Pasien Layanan' : 'Patients in care'} ({activeCareCount})</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-300/60" />{language === 'id' ? 'Pasien Antre' : 'Patients waiting'} ({waitingNowCount})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" />{wildfireVisible ? (language === 'id' ? 'Pengantar Dalam' : 'Indoor companions') : (language === 'id' ? 'Pengantar Luar' : 'Outdoor companions')} ({visitorsCount})</span>
             </div>
           </div>
@@ -2422,8 +2430,8 @@ export function ClinicViewport3D() {
                 </div>
                 <div className={`text-[9.5px] font-bold ${airResult.sixHourIndoorPm25 <= 55 ? 'text-sky-300' : 'text-red-300'}`}>
                   {airResult.sixHourIndoorPm25 <= 55
-                    ? language === 'id' ? 'Aman Terproteksi' : 'Safe Protected'
-                    : language === 'id' ? 'Waspada HEPA Mati' : 'Alert HEPA Off'}
+                    ? language === 'id' ? 'Di bawah ambang model' : 'Below model threshold'
+                    : language === 'id' ? 'Di atas ambang model' : 'Above model threshold'}
                 </div>
               </div>
             </div>
@@ -2460,6 +2468,7 @@ function ViewingModeToolbar({
   onToggleLabels: () => void;
   labels: Record<ViewingMode, string>;
 }) {
+  const language = useSimulatorStore((state) => state.language);
   const modes: ViewingMode[] = [
     'exterior',
     'cutaway',
@@ -2470,7 +2479,7 @@ function ViewingModeToolbar({
   ];
 
   return (
-    <div aria-label="3D views" role="group" className="clinic-view-toolbar no-print absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-8 items-center gap-0.5 rounded-lg bg-[#0B1724] border border-[#025aab] px-1.5 py-1.5 shadow-2xl lg:inset-x-auto lg:left-1/2 lg:-translate-x-1/2 lg:bottom-5 lg:flex lg:gap-1 lg:px-2">
+    <div aria-label={language === 'id' ? 'Tampilan 3D' : '3D views'} role="group" className="clinic-view-toolbar no-print absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-8 items-center gap-0.5 rounded-lg bg-[#0B1724] border border-[#025aab] px-1.5 py-1.5 shadow-2xl lg:inset-x-auto lg:left-1/2 lg:-translate-x-1/2 lg:bottom-5 lg:flex lg:gap-1 lg:px-2">
       {modes.map((m, index) => {
         const Icon = [Box, DoorOpen, MapIcon, Footprints, Layers, Settings][index];
         return (
@@ -2495,21 +2504,21 @@ function ViewingModeToolbar({
       <button
         type="button"
         onClick={onToggleLabels}
-        title="Tampilkan atau Sembunyikan Label 3D"
-        aria-label="Toggle 3D labels"
+        title={language === 'id' ? 'Tampilkan atau sembunyikan label 3D' : 'Show or hide 3D labels'}
+        aria-label={language === 'id' ? 'Tampilkan atau sembunyikan label 3D' : 'Toggle 3D labels'}
         aria-pressed={showLabels}
         className={`flex min-h-10 items-center justify-center gap-1 rounded text-xs font-medium transition-colors lg:px-2 ${
           showLabels ? 'bg-[#025aab] text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
         }`}
       >
         <Tag className="w-3.5 h-3.5" />
-        <span className="hidden xl:inline">Label</span>
+        <span className="hidden xl:inline">{language === 'id' ? 'Label' : 'Labels'}</span>
       </button>
       <button
         type="button"
         onClick={onReset}
-        title="Reset Camera"
-        aria-label="Reset Camera"
+        title={language === 'id' ? 'Atur ulang kamera' : 'Reset camera'}
+        aria-label={language === 'id' ? 'Atur ulang kamera' : 'Reset camera'}
         className="flex min-h-10 items-center justify-center rounded text-slate-300 transition-colors hover:bg-slate-800 hover:text-white lg:px-2"
       >
         <RotateCcw className="w-3.5 h-3.5" />

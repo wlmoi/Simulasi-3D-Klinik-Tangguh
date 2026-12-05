@@ -96,7 +96,7 @@ export function HeaderNav() {
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
-            aria-label="Menu Modul"
+            aria-label={language === 'id' ? 'Menu Modul' : 'Module Menu'}
             className="flex items-center gap-1.5 sm:gap-2 rounded-md bg-slate-900 hover:bg-[#025aab]/40 border border-[#3d4ee8]/80 min-h-11 max-w-full px-2 sm:px-3.5 lg:min-h-0 lg:py-1.5 text-xs font-semibold text-slate-100 transition-colors"
           >
             <CurrentIcon className="w-3.5 h-3.5 text-[#6d7bf0] shrink-0" />

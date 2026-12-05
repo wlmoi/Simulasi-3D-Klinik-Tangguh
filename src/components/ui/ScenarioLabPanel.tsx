@@ -122,12 +122,12 @@ export function ScenarioLabPanel() {
           tone="slate"
         />
         <MetricBox
-          value={`${simResult.meanWaitMin.toFixed(0)} m`}
+          value={`${simResult.meanWaitMin.toFixed(0)} ${t.sim.minutesUnit}`}
           label={t.sim.meanWaitLabel}
           tone={simResult.meanWaitMin > 15 ? 'amber' : 'slate'}
         />
         <MetricBox
-          value={`${airResult.sixHourIndoorPm25.toFixed(1)}`}
+          value={`${airResult.sixHourIndoorPm25.toFixed(1)} µg/m³`}
           label={t.sim.indoorPm25Label}
           tone={airResult.sixHourIndoorPm25 > 35 ? 'red' : 'teal'}
         />
@@ -228,7 +228,7 @@ export function ScenarioLabPanel() {
           min={10}
           max={300}
           step={5}
-          display={`${simParams.outdoorPm25} µg`}
+          display={`${simParams.outdoorPm25} µg/m³`}
           onChange={(v) => updateSimParam('outdoorPm25', v)}
         />
         <SliderControl

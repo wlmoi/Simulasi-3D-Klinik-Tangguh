@@ -1,5 +1,6 @@
 'use client';
 
+import { formatVillagePopulation } from '@/data/clinicPopulation';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { TOUR_CHAPTERS, TOTAL_TOUR_DURATION_SEC, getChapterAtTime } from '@/data/tourChapters';
@@ -250,7 +251,7 @@ export function TourPlaybackBar() {
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[10px] sm:text-xs uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#6d7bf0] font-semibold">
             <span>
-              {t.tour.chapterPrefix} {chapter.index + 1} dari {TOUR_CHAPTERS.length}
+              {t.tour.chapterPrefix} {chapter.index + 1} {language === 'id' ? 'dari' : 'of'} {TOUR_CHAPTERS.length}
             </span>
             <span className="text-slate-300">{chapter.title[language]}</span>
           </div>
@@ -272,7 +273,7 @@ export function TourPlaybackBar() {
         {chapter.metricValue && chapter.metricLabel && (
           <div className="hidden md:block text-right rounded-lg bg-[#0B1724] border border-[#025aab] px-5 py-3.5 shadow-xl">
             <div className="text-[46px] leading-none font-bold text-[#6d7bf0] tracking-tight">
-              {chapter.metricValue}
+              {chapter.id === 'ch1-location' ? formatVillagePopulation(language) : chapter.metricValue}
             </div>
             <div className="mt-1.5 text-xs font-medium text-slate-200">
               {chapter.metricLabel[language]}
@@ -395,7 +396,7 @@ export function TourPlaybackBar() {
             </button>
 
             <span className="hidden text-xs font-mono tabular-nums text-slate-300 sm:ml-2 sm:inline">
-              {formatTime(tourElapsedSec)} dari {formatTime(TOTAL_TOUR_DURATION_SEC)}
+              {formatTime(tourElapsedSec)} {language === 'id' ? 'dari' : 'of'} {formatTime(TOTAL_TOUR_DURATION_SEC)}
             </span>
           </div>
 
@@ -406,7 +407,7 @@ export function TourPlaybackBar() {
             step={0.5}
             value={tourElapsedSec}
             onChange={(e) => seekTour(Number(e.target.value))}
-            aria-label="Tour Timeline"
+            aria-label={language === 'id' ? 'Linimasa tur' : 'Tour Timeline'}
             className="order-last min-w-0 basis-full cursor-pointer accent-[#3d4ee8] sm:order-none sm:min-w-[140px] sm:flex-1 sm:basis-auto"
           />
 

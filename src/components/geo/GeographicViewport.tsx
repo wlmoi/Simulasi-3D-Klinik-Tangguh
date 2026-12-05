@@ -103,7 +103,7 @@ function createCirclePolygon(
   };
 }
 
-export function GeographicViewport() {
+export function GeographicViewport({ mapSourceCredit }: { mapSourceCredit: string }) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
@@ -111,6 +111,8 @@ export function GeographicViewport() {
   const distanceMarkerRef = useRef<maplibregl.Marker | null>(null);
   const animTimersRef = useRef<number[]>([]);
   const [mapReady, setMapReady] = useState(false);
+  const markerCopy = useRef(new Map<HTMLElement, { id: string; en: string }>());
+
   const [mapError, setMapError] = useState<string | null>(null);
   const [introAnimStep, setIntroAnimStep] = useState<number | null>(null);
 
@@ -127,6 +129,10 @@ export function GeographicViewport() {
   const panelOpen = useSimulatorStore((s) => s.panelOpen);
 
   const t = UI_TEXT[language];
+  useEffect(() => {
+    for (const [element,copy] of markerCopy.current) element.textContent = copy[language];
+  }, [language,mapReady]);
+
   const currentStop = GEO_STOPS.find((s) => s.id === activeGeoStopId) ?? GEO_STOPS[0];
 
   useEffect(() => {
@@ -284,6 +290,14 @@ export function GeographicViewport() {
       map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
 
       map.on('load', () => {
+        markerCopy.current.clear();
+        const localize = (root: HTMLElement, copy: { id: string; en: string }) => {
+          const label = root.querySelector<HTMLElement>('[data-map-copy]');
+          if (!label) return;
+          markerCopy.current.set(label,copy);
+          label.textContent = copy[useSimulatorStore.getState().language];
+        };
+
         setMapReady(true);
 
         // Candidate village anchor marker (clean pin with hover label!)
@@ -293,10 +307,10 @@ export function GeographicViewport() {
         anchorEl.innerHTML = `
           <span class="absolute w-9 h-9 rounded-full bg-[#3d4ee8]/35 animate-ping"></span>
           <span class="relative w-4 h-4 rounded-full bg-[#3d4ee8] border-2 border-white shadow-[0_0_14px_rgba(61,78,232,0.9)]"></span>
-          <span class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-[#3d4ee8] px-2.5 py-1 text-[11px] font-bold text-white shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150">
-            Lokasi Kandidat Klinik Pratama Tangguh
+          <span data-map-copy class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-[#3d4ee8] px-2.5 py-1 text-[11px] font-bold text-white shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150">
           </span>
         `;
+        localize(anchorEl,{id:'Lokasi usulan Klinik Pratama Tangguh',en:'Proposed clinic location'});
         anchorEl.onclick = () => {
           setSelectedObject({
             kind: 'facility',
@@ -348,7 +362,7 @@ export function GeographicViewport() {
               kind: 'facility',
               id: fac.id,
               title: { id: fac.name, en: fac.name },
-              metricValue: fac.coordinateVerified ? 'Terverifikasi' : 'Perkiraan',
+              metricValue: useSimulatorStore.getState().language === 'id' ? (fac.coordinateVerified ? 'Terverifikasi' : 'Perkiraan') : (fac.coordinateVerified ? 'Verified' : 'Approximate'),
               metricLabel: fac.type,
               summary: fac.distanceNote,
               details: [
@@ -374,16 +388,16 @@ export function GeographicViewport() {
           el.innerHTML = `
             <span class="absolute w-6 h-6 rounded-full bg-sky-400/25 animate-pulse"></span>
             <span class="relative w-3 h-3 rounded-full bg-sky-400 border-2 border-white shadow-[0_0_10px_rgba(56,189,248,0.85)] transition-transform group-hover:scale-125"></span>
-            <span class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-sky-400/80 px-2.5 py-1 text-[10.5px] font-semibold text-sky-100 shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150">
-              ${cluster.name.id}
+            <span class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B1724] border border-sky-400/80 px-2.5 py-1 text-[10.5px] font-semibold text-sky-100 shadow-xl opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-150" data-map-copy>
             </span>
           `;
+          localize(el,cluster.name);
           el.onclick = () => {
             setSelectedObject({
               kind: 'facility',
               id: cluster.id,
               title: cluster.name,
-              metricValue: 'Permukiman Warga',
+              metricValue: useSimulatorStore.getState().language === 'id' ? 'Permukiman Warga' : 'Residential area',
               metricLabel: { id: 'Kawasan penduduk sekitar klinik', en: 'Nearby residential community' },
               summary: cluster.note,
               details: [
@@ -409,10 +423,10 @@ export function GeographicViewport() {
           <span class="text-[11px] font-extrabold tracking-wide text-amber-300 whitespace-nowrap">
             &lsaquo; - - - 37 km - - - &rsaquo;
           </span>
-          <span class="text-[9px] font-medium text-slate-300 whitespace-nowrap">
-            Jarak ke Puskesmas Kerumutan
+          <span class="text-[9px] font-medium text-slate-300 whitespace-nowrap" data-map-copy>
           </span>
         `;
+        localize(distEl,{id:'Jarak ke Puskesmas Kerumutan',en:'Distance to Kerumutan Health Centre'});
         const distMarker = new maplibregl.Marker({ element: distEl, anchor: 'center' })
           .setLngLat([midLng, midLat])
           .addTo(map);
@@ -530,7 +544,7 @@ export function GeographicViewport() {
 
   return (
     <div className="relative w-full h-full bg-[#091522] overflow-hidden">
-      <div ref={mapContainerRef} className="w-full h-full" />
+      <div ref={mapContainerRef} aria-hidden={!hasStarted || undefined} className={`w-full h-full ${hasStarted ? '' : 'pointer-events-none [&_.maplibregl-ctrl]:hidden'}`} />
 
       {mapError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#0B1724] text-slate-200 p-8">
@@ -559,7 +573,7 @@ export function GeographicViewport() {
 
       {/* Geographic camera sequence rail + layers panel when exploring freely */}
       {hasStarted && !tourActive && panelOpen && (
-        <aside className="absolute inset-x-2 bottom-10 max-h-[52vh] sm:inset-x-auto sm:top-20 sm:right-5 sm:bottom-auto sm:w-80 sm:max-h-[calc(100vh-140px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
+        <aside className="absolute inset-x-2 bottom-14 max-h-[52vh] sm:inset-x-auto sm:top-20 sm:right-5 sm:bottom-auto sm:w-80 sm:max-h-[calc(100vh-140px)] z-20 overflow-y-auto rounded-lg bg-[#0B1724] border border-[#025aab] p-3.5 sm:p-4 text-slate-100 shadow-2xl space-y-4">
           {/* Administrative sequence selector */}
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
@@ -677,7 +691,7 @@ export function GeographicViewport() {
                       kind: 'facility',
                       id: fac.id,
                       title: { id: fac.name, en: fac.name },
-                      metricValue: fac.coordinateVerified ? 'Terverifikasi' : 'Perkiraan',
+                      metricValue: useSimulatorStore.getState().language === 'id' ? (fac.coordinateVerified ? 'Terverifikasi' : 'Perkiraan') : (fac.coordinateVerified ? 'Verified' : 'Approximate'),
                       metricLabel: fac.type,
                       summary: fac.distanceNote,
                       details: [
@@ -754,10 +768,12 @@ export function GeographicViewport() {
         </div>
       )}
 
-      {/* Compact attribution bottom-left */}
-      <div className="pointer-events-none absolute bottom-3 left-4 z-10 text-[10px] text-slate-400 bg-[#0B1724]/80 px-2 py-0.5 rounded">
-        {t.geo.attributionLabel}: OpenStreetMap, Natural Earth, Kominfo Pelalawan 2025, Dinkes Pelalawan, BPS 2024
-      </div>
+      {/* Map source remains separate from the zoom controls and the landing footer. */}
+      {hasStarted && (
+        <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-4.25rem)] rounded bg-[#0B1724]/90 px-2 py-1 text-[10px] leading-tight text-slate-300 sm:max-w-none">
+          {mapSourceCredit}
+        </p>
+      )}
     </div>
   );
 }

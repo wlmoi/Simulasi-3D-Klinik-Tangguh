@@ -105,7 +105,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
           {(['routine', 'alert', 'kia'] as const).map((key, i) => <button type="button" key={key} aria-pressed={path === key}
             onClick={() => { setPath(path === key ? null : key); setPathStep(0); setSelectedObject(null); }}
             className={`rounded border px-2 py-1 text-xs ${path === key ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-slate-300 hover:bg-slate-100'}`}>
-            {(language === 'id' ? ['Reguler', 'Siaga karhutla', 'KIA sehat'] : ['Routine', 'Wildfire alert', 'Well visits'])[i]}
+            {(language === 'id' ? ['Reguler', 'Siaga karhutla', 'KIA sehat'] : ['Routine', 'Wildfire alert', 'Maternal and child health'])[i]}
           </button>)}
         </div>
         {path && guideStep && (
@@ -575,7 +575,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-3.5 rounded-sm border border-slate-500 bg-[#F8FAFC]" />
-              {language === 'id' ? 'Penunjang & Aksesibel' : 'Support & Accessible'}
+              {language === 'id' ? 'Penunjang & Aksesibel' : 'Support and Accessibility'}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-3.5 rounded-sm border border-[#D97706] bg-[#FEFCE8]" />

@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
+import { formatVillagePopulation, PANGKALAN_PANDUK_POPULATION } from '@/data/clinicPopulation';
 import {
   UI_TEXT,
   OFFICIAL_PROJECT_TITLE,
@@ -12,9 +13,9 @@ import {
   ANTIGRAVITY_URL,
 } from '@/data/translations';
 import { ClinicLogo, WAMonogram, AntigravityLogo } from '@/components/branding/Logos';
-import { Play, Compass, ShieldCheck, Activity, Building2, Box, ArrowRight, MapPin } from 'lucide-react';
+import { Play, Compass, ShieldCheck, Activity, Building2, Box, ArrowRight, MapPin, Users } from 'lucide-react';
 
-export function OpeningOverlay() {
+export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string }) {
   const language = useSimulatorStore((s) => s.language);
   const startGuidedTour = useSimulatorStore((s) => s.startGuidedTour);
   const exploreFreely = useSimulatorStore((s) => s.exploreFreely);
@@ -36,7 +37,7 @@ export function OpeningOverlay() {
     },
     {
       icon: Activity,
-      value: '3D Live',
+      value: language === 'id' ? 'Simulasi 3D' : 'Live 3D',
       label: language === 'id' ? 'Alur Pasien & CE' : 'Patient Flow & CE',
     },
   ];
@@ -47,7 +48,7 @@ export function OpeningOverlay() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.55 }}
-      className="fixed inset-0 z-20 overflow-y-auto flex flex-col justify-between pt-16 sm:pt-20 pb-5 sm:pb-8 px-4 sm:px-8 md:px-14 bg-gradient-to-br from-[#07111D]/96 via-[#0B1724]/88 to-[#0B1724]/55 sm:to-[#091522]/45"
+      className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain pt-16 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pt-20 sm:pb-8 px-4 sm:px-8 md:px-14 bg-gradient-to-br from-[#07111D]/96 via-[#0B1724]/88 to-[#0B1724]/55 sm:to-[#091522]/45"
     >
       {/* Animated Ambient Medical-Tech Glow Orbs (Crisp & Mobile-Optimized) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
@@ -140,6 +141,19 @@ export function OpeningOverlay() {
           </span>
         </motion.div>
 
+        <a href={PANGKALAN_PANDUK_POPULATION.source} target="_blank" rel="noreferrer"
+          className="flex w-fit max-w-full items-center gap-2.5 rounded-lg border border-emerald-400/55 bg-[#0B1724]/95 px-3 py-2 text-emerald-100 hover:border-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+          <Users aria-hidden className="size-5 shrink-0 text-emerald-300" />
+          <div>
+            <strong className="block text-base font-extrabold tabular-nums">
+              {formatVillagePopulation(language)} {language === 'id' ? 'penduduk desa' : 'village residents'}
+            </strong>
+            <span className="block text-[10px] leading-tight text-slate-300">
+              Pangkalan Panduk, {PANGKALAN_PANDUK_POPULATION.year} · {language === 'id' ? 'BPS, Tabel 3.1' : 'BPS, Table 3.1'}
+            </span>
+          </div>
+        </a>
+
         {/* Three Glowing Quality Pillars (Responsive Grid) */}
         <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-xl pt-0.5">
           {highlights.map((item, idx) => {
@@ -200,7 +214,7 @@ export function OpeningOverlay() {
         </div>
       </motion.div>
 
-      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-slate-400">
+      <footer className="pointer-events-auto grid shrink-0 gap-2 border-t border-slate-700/80 pt-3 text-xs text-slate-300 sm:grid-cols-[1fr_auto] sm:gap-x-4">
         <span className="text-[11px]">{t.conceptualNotice}</span>
         <div className="flex flex-wrap items-center gap-2 text-slate-200">
           <a
@@ -224,7 +238,8 @@ export function OpeningOverlay() {
             <span>Antigravity</span>
           </a>
         </div>
-      </div>
+        <p className="text-[10px] leading-snug text-slate-300 sm:col-span-full">{mapSourceCredit}</p>
+      </footer>
     </motion.div>
   );
 }
