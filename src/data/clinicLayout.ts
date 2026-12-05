@@ -432,8 +432,8 @@ export const CLINIC_EQUIPMENT: EquipmentSpec[] = [
     position: [17.4, 0.7, 3.0],
     backupSupported: true,
     procurementNote: {
-      id: 'Generator kedap suara atau sistem baterai inverter kapasitas 10 kVA konseptual dengan panel transfer otomatis',
-      en: 'Conceptual 10 kVA acoustic generator or battery inverter system with automatic transfer switch',
+      id: 'Genset cadangan 20 kVA dengan panel transfer otomatis sebagai asumsi rancangan Canva. Verifikasi beban saat mulai dan kondisi siaga',
+      en: 'Conceptual 20 kVA backup generator with automatic transfer switch under the Canva design assumptions. Verify start-up and alert loads',
     },
     maintenanceNote: {
       id: 'Uji nyala mingguan, servis berkala 250 jam operasi, dan manajemen bahan bakar aman',
@@ -680,8 +680,8 @@ export const CLINIC_EQUIPMENT_INVENTORY: ClinicEquipmentInventoryGroup[] = [
       {
         title: { id: 'Ketangguhan karhutla dan utilitas', en: 'Wildfire resilience and utilities' },
         items: {
-          id: 'Unit filtrasi udara HEPA, sensor PM2.5 dalam dan luar ruang, genset cadangan 10 kVA, serta tangki air bersih 3000 liter',
-          en: 'HEPA air filtration unit, indoor and outdoor PM2.5 monitor, 10 kVA backup generator, and 3000 liter clean water tower',
+          id: 'Unit filtrasi udara HEPA, sensor PM2.5 dalam dan luar ruang, genset cadangan 20 kVA sebagai asumsi rancangan, serta tangki air bersih 3000 liter',
+          en: 'HEPA air filtration unit, indoor and outdoor PM2.5 monitor, 20 kVA backup generator as a design assumption, and 3000 liter clean water tower',
         },
       },
       {

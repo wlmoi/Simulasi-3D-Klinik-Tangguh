@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { CANVA_PATIENT_PATHS } from '@/data/canvaPatientPaths';
 import { Printer, Download } from 'lucide-react';
 import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clinicLayout';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
@@ -14,6 +15,9 @@ const PAD_BOTTOM = 88;
 
 export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [path, setPath] = useState<keyof typeof CANVA_PATIENT_PATHS | null>(null);
+  const [pathStep, setPathStep] = useState(0);
+  const guideStep = path ? CANVA_PATIENT_PATHS[path][pathStep] : undefined;
   const language = useSimulatorStore((s) => s.language);
   const selectedObject = useSimulatorStore((s) => s.selectedObject);
   const setSelectedObject = useSimulatorStore((s) => s.setSelectedObject);
@@ -93,6 +97,29 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
           </button>
         </div>
       </div>
+
+      <section className="no-print mb-3 w-full max-w-5xl rounded-lg border border-slate-300 bg-white p-3 text-sm" aria-label={language === 'id' ? 'Panduan alur Canva' : 'Canva flow guide'}>
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="mr-1">{language === 'id' ? 'Panduan alur pasien' : 'Patient flow guide'}</strong>
+          {(['routine', 'alert', 'kia'] as const).map((key, i) => <button type="button" key={key} aria-pressed={path === key}
+            onClick={() => { setPath(path === key ? null : key); setPathStep(0); setSelectedObject(null); }}
+            className={`rounded border px-2 py-1 text-xs ${path === key ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-slate-300 hover:bg-slate-100'}`}>
+            {(language === 'id' ? ['Reguler', 'Siaga karhutla', 'KIA sehat'] : ['Routine', 'Wildfire alert', 'Well visits'])[i]}
+          </button>)}
+        </div>
+        {path && guideStep && (
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap gap-2">{CANVA_PATIENT_PATHS[path].map((step, i) => (
+              <button key={i} type="button" aria-current={pathStep === i ? 'step' : undefined} onClick={() => setPathStep(i)}
+                className={`rounded-md px-2 py-1 text-xs ${pathStep === i ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-800'}`}>
+                {i + 1}. {step.title[language]}
+              </button>
+            ))}</div>
+            <p aria-live="polite">{guideStep.detail[language]}</p>
+            <p className="text-xs text-slate-500">{language === 'id' ? 'Sorotan ruang bersifat konseptual. Panduan ini bukan SOP dan terpisah dari angka simulasi antrean.' : 'Room highlights are conceptual. This guide is not a clinical protocol and is separate from the queue simulation.'}</p>
+          </div>
+        )}
+      </section>
 
       {/* Printable Crisp White Architectural Sheet */}
       <div className="printable-floorplan-sheet w-full max-w-5xl rounded-xl border border-slate-300 bg-white shadow-xl p-4 sm:p-6">
@@ -266,7 +293,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             const ry = PAD_TOP + room.z * SCALE;
             const rw = room.w * SCALE;
             const rd = room.d * SCALE;
-            const isSelected = selectedObject?.id === room.id;
+            const isSelected = selectedObject?.id === room.id || guideStep?.rooms.some((id) => id === room.id);
             const doorCenterX = PAD_LEFT + room.door[0] * SCALE;
             const doorY = PAD_TOP + room.door[1] * SCALE;
             const doorW = Math.min(1.05, room.doorWidth) * SCALE;

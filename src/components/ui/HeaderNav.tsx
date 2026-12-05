@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
+import { AboutPanel } from '@/components/ui/AboutPanel';
 import {
   UI_TEXT,
   OFFICIAL_PROJECT_TITLE,
@@ -23,6 +24,7 @@ import {
   Cpu,
   Activity,
   Briefcase,
+  Info,
 } from 'lucide-react';
 
 const NAV_ITEMS: Array<{
@@ -53,6 +55,7 @@ export function HeaderNav() {
   const setGraphicsQuality = useSimulatorStore((s) => s.setGraphicsQuality);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const t = UI_TEXT[language];
 
@@ -131,6 +134,10 @@ export function HeaderNav() {
                   </button>
                 );
               })}
+              <button type="button" onClick={() => { setMenuOpen(false); setAboutOpen(true); }}
+                className="mt-1 flex w-full items-center gap-2.5 border-t border-slate-700 px-3 py-2 text-left text-xs font-semibold text-slate-100 hover:bg-slate-800">
+                <Info className="h-4 w-4 text-indigo-300" />{language === 'id' ? 'About · Tentang Proyek' : 'About the Project'}
+              </button>
             </div>
           )}
         </div>
@@ -221,6 +228,7 @@ export function HeaderNav() {
           </a>
         </div>
       </div>
+      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}
     </header>
   );
 }
