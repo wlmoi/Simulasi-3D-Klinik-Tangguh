@@ -29,7 +29,15 @@ export function FeasibilityPanel() {
   const paybackText = (n: number | null) => n === null ? l('Belum tercapai','Not reached') :
     n.toLocaleString(locale,{minimumFractionDigits:1,maximumFractionDigits:1}) + l(' bulan',' months');
   const months = fin.monthlyOperatingBalanceIdr > 0 ? params.initialCapexIdr / fin.monthlyOperatingBalanceIdr : null;
-  const progress = Number.isFinite(fin.breakEvenVisitsPerMonth) ? Math.min(100, 100 * fin.monthlyVisits / Math.max(1, fin.breakEvenVisitsPerMonth)) : 0;
+  const isSurplus = fin.monthlyOperatingBalanceIdr > 0;
+  const bepFinite = Number.isFinite(fin.breakEvenVisitsPerMonth);
+  const visitsDeltaBep = bepFinite ? fin.monthlyVisits - fin.breakEvenVisitsPerMonth : null;
+  const bepDaily = bepFinite ? Math.ceil(fin.breakEvenVisitsPerMonth / Math.max(1, params.operatingDaysPerMonth)) : null;
+  const actualDaily = Math.round(fin.monthlyVisits / Math.max(1, params.operatingDaysPerMonth));
+  const bepRatioPct = bepFinite ? Math.round((fin.monthlyVisits / Math.max(1, fin.breakEvenVisitsPerMonth)) * 100) : 0;
+  const progress = bepFinite ? Math.min(100, (100 * fin.monthlyVisits) / Math.max(1, fin.breakEvenVisitsPerMonth)) : 0;
+  const monthlyRevenue = fin.monthlyVisits * params.revenuePerVisitIdr;
+  const monthlyTotalCost = fin.monthlyFixedCostIdr + fin.monthlyVisits * params.variableCostPerVisitIdr;
   const visitsForFiveYears = params.revenuePerVisitIdr > params.variableCostPerVisitIdr
     ? Math.ceil((fin.monthlyFixedCostIdr+params.initialCapexIdr/60) /
       (params.revenuePerVisitIdr-params.variableCostPerVisitIdr)) : null;
@@ -55,7 +63,90 @@ export function FeasibilityPanel() {
         ))}
       </div>
       {tab === 'cost' && <>
-        <section aria-label={l('Mandiri Tanpa Sponsor', 'Without Sponsorship')} className="space-y-3 rounded-xl border-2 border-emerald-400/70 bg-emerald-950/35 p-3">
+        <section
+          aria-label={l('Ringkasan Surplus dan BEP', 'Surplus and Break-Even Summary')}
+          className={`space-y-3 rounded-xl border-2 p-3 ${
+            isSurplus
+              ? 'border-emerald-400/80 bg-gradient-to-br from-emerald-950/60 via-[#0B1724] to-[#0B1724]'
+              : 'border-rose-400/70 bg-gradient-to-br from-rose-950/50 via-[#0B1724] to-[#0B1724]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                {l('Status Keuangan Skenario Aktif', 'Active Scenario Financial Status')}
+              </p>
+              <strong className={`text-xl font-extrabold tabular-nums ${isSurplus ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {isSurplus ? '+' : ''}{compact(fin.monthlyOperatingBalanceIdr)}
+                <span className="ml-1 text-xs font-semibold text-slate-300">{l('per bulan', 'per month')}</span>
+              </strong>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide ${
+                isSurplus
+                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/60'
+                  : 'bg-rose-500/20 text-rose-200 border border-rose-400/60'
+              }`}
+            >
+              {isSurplus ? l('Surplus', 'Surplus') : l('Defisit', 'Deficit')}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            <div className="rounded-lg border border-slate-700/80 bg-slate-900/90 p-2">
+              <span className="block text-[10px] text-slate-400">{l('BEP Bulanan', 'Monthly BEP')}</span>
+              <strong className="block text-sm font-extrabold tabular-nums text-white">
+                {bepFinite ? fin.breakEvenVisitsPerMonth : '—'}
+              </strong>
+              <span className="block text-[10px] text-slate-400">
+                {bepDaily !== null ? `${bepDaily} ${l('pasien/hari', 'visits/day')}` : '—'}
+              </span>
+            </div>
+            <div className="rounded-lg border border-slate-700/80 bg-slate-900/90 p-2">
+              <span className="block text-[10px] text-slate-400">{l('Kunjungan Aktif', 'Active Visits')}</span>
+              <strong className="block text-sm font-extrabold tabular-nums text-sky-200">
+                {fin.monthlyVisits}
+              </strong>
+              <span className="block text-[10px] text-slate-400">
+                {actualDaily} {l('pasien/hari', 'visits/day')}
+              </span>
+            </div>
+            <div className="rounded-lg border border-slate-700/80 bg-slate-900/90 p-2">
+              <span className="block text-[10px] text-slate-400">{l('Selisih BEP', 'Vs BEP')}</span>
+              <strong className={`block text-sm font-extrabold tabular-nums ${visitsDeltaBep !== null && visitsDeltaBep >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {visitsDeltaBep === null ? '—' : `${visitsDeltaBep >= 0 ? '+' : ''}${visitsDeltaBep}`}
+              </strong>
+              <span className="block text-[10px] text-slate-400">
+                {bepFinite ? `${bepRatioPct}% BEP` : '—'}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-300">
+              <span>{l('Pemasukan', 'Revenue')}: <b className="text-white">{compact(monthlyRevenue)}</b></span>
+              <span>{l('Total Biaya', 'Total Cost')}: <b className="text-white">{compact(monthlyTotalCost)}</b></span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${progress}%` }}
+                className={`h-full rounded-full transition-all ${isSurplus ? 'bg-gradient-to-r from-emerald-500 to-teal-300' : 'bg-rose-400'}`}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className={isSurplus ? 'font-semibold text-emerald-200' : 'font-semibold text-rose-200'}>
+                {isSurplus
+                  ? l('BEP terlampaui (operasional menghasilkan surplus bersih)', 'BEP exceeded (operations generate net surplus)')
+                  : l('Di bawah BEP (perlu tambahan kunjungan atau efisiensi biaya)', 'Below BEP (needs more visits or lower cost)')}
+              </span>
+              <span className="text-slate-300 tabular-nums">
+                {l('Kas Th-5:', 'Yr-5 Cash:')} <b className={graph[5].active >= 0 ? 'text-emerald-300' : 'text-amber-200'}>{graph[5].active >= 0 ? '+' : ''}{compact(graph[5].active * 1e6)}</b>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label={l('Mandiri Tanpa Sponsor', 'Without Sponsorship')} className="space-y-3 rounded-xl border border-emerald-400/50 bg-emerald-950/25 p-3">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-emerald-100"><Target aria-hidden className="size-4 shrink-0" />{l('Mandiri Tanpa Sponsor','Without Sponsorship')}</h3>
             <p className="mt-1 text-xs text-slate-300">{l('Estimasi balik modal setelah operasi stabil.','Estimated payback once operations stabilize.')}</p>

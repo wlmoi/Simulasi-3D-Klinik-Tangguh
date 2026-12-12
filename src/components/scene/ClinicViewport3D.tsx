@@ -264,24 +264,36 @@ function createArticulatedHuman(
 }
 
 function updateGait(actor: THREE.Group, dt: number, metresPerSecond: number) {
-  const amplitude = THREE.MathUtils.clamp(metresPerSecond * 0.28, 0, 0.42);
-  const phase = (Number(actor.userData.stepPhase) || 0) + dt * metresPerSecond * 8.5;
+  const amplitude = THREE.MathUtils.clamp(metresPerSecond * 0.3, 0, 0.46);
+  const phase = (Number(actor.userData.stepPhase) || 0) + dt * metresPerSecond * 8.2;
+  const idleTime = (Number(actor.userData.idleTime) || 0) + dt;
   actor.userData.stepPhase = phase;
+  actor.userData.idleTime = idleTime;
   const seat = actor.userData.seat as WaitSeat | undefined;
   const parked = Boolean(seat && Math.hypot(actor.position.x-seat.x,actor.position.z-seat.z)<.07 && metresPerSecond<.12);
   const seated = THREE.MathUtils.lerp(Number(actor.userData.seatedAmount)||0,parked?1:0,1-Math.exp(-dt*9));
   actor.userData.seatedAmount = seated;
   if (seat && parked) {
     const delta = Math.atan2(Math.sin(seat.facing-actor.rotation.y),Math.cos(seat.facing-actor.rotation.y));
-    actor.rotation.y += delta * Math.min(1,dt*9);
+    actor.rotation.y += delta * (1 - Math.exp(-dt * 9));
   }
-  (actor.getObjectByName("body-rig") ?? actor).children.forEach((limb) => {
+  const rig = actor.getObjectByName("body-rig") ?? actor;
+  // Natural subtle forward walk lean + gentle idle breathing motion
+  const targetLean = (1 - seated) * amplitude * 0.14;
+  rig.rotation.x = THREE.MathUtils.lerp(rig.rotation.x, targetLean, 1 - Math.exp(-dt * 10));
+  const breathe = (1 - Math.min(1, amplitude * 2.5)) * Math.sin(idleTime * 2.1 + (actor.id % 7)) * 0.012;
+  rig.scale.y = 1 + breathe;
+  rig.children.forEach((limb) => {
     if (typeof limb.userData.gait !== 'number') return;
     const reach = limb.name === 'right-shoulder' ? Number(actor.userData.reach) || 0 : 0;
     const swing = (1-seated)*(1-reach)*Math.sin(phase)*amplitude*limb.userData.gait
       - (limb.userData.seatHip ? seated*Math.PI/2 : 0) - 1.33 * reach;
     const knee = limb.getObjectByName('knee');
-    if (knee) knee.rotation.x = seated*Math.PI/2;
+    if (knee) {
+      // Natural knee flexion during walking stride blended smoothly with seated bend
+      const strideBend = (1 - seated) * Math.max(0, -Math.sin(phase) * limb.userData.gait) * amplitude * 1.25;
+      knee.rotation.x = THREE.MathUtils.lerp(knee.rotation.x, seated * Math.PI / 2 + strideBend, 1 - Math.exp(-dt * 14));
+    }
     limb.rotation.x = THREE.MathUtils.lerp(limb.rotation.x, swing, 1 - Math.exp(-dt * 14));
   });
 }
@@ -361,6 +373,7 @@ export function ClinicViewport3D() {
     staffGroup: THREE.Group;
     escortNurseMesh: THREE.Group | null;
     clinicalEngMesh: THREE.Group | null;
+    pharmacistMesh: THREE.Group | null;
     doctor1Mesh: THREE.Group | null;
     doctor2Mesh: THREE.Group | null;
     doors: Array<{ id: string; pivot: THREE.Group; x: number; z: number; openDir: number; manualOpen: boolean; held: number }>;
@@ -642,12 +655,40 @@ export function ClinicViewport3D() {
       addStyledBox(scene, 0.38, 0.65, 0.38, cx, 0.45, -2.85, '#64748B', { roughness: 0.8 });
       addStyledBox(scene, 0.26, 2.6, 0.26, cx, 2.0, -2.85, '#F8FAFC', { roughness: 0.5 });
     });
-    // Widened Entrance Canopy Fascia & Crisp Clinic Signboard ("KLINIK PRATAMA TANGGUH KARHUTLA")
+    // Widened Entrance Canopy Fascia, Recessed Soffit Lights & Crisp Clinic Signboard ("KLINIK PRATAMA TANGGUH KARHUTLA")
     addStyledBox(scene, 10.2, 0.24, 3.4, 4.8, 3.22, -1.6, '#025aab', { roughness: 0.4 });
+    [2.5, 7.1].forEach((lx) =>
+      addStyledBox(scene, 2.2, 0.04, 0.22, lx, 3.08, -1.6, '#F8FAFC', { emissive: '#E0F2FE', emissiveIntensity: 0.65, castShadow: false })
+    );
     addStyledBox(scene, 6.4, 0.96, 0.12, 4.8, 3.74, -3.22, '#FFFFFF', {
       map: textures.facadeSign,
       roughness: 0.3,
       metalness: 0.1,
+    });
+    // Architectural Outdoor Planter Boxes & Glowing Bollard Lights framing both North & South Entrances
+    [
+      [0.2, -3.45],
+      [9.55, -3.45],
+      [8.35, 12.15],
+      [11.85, 12.15],
+    ].forEach(([px, pz]) => {
+      addStyledBox(scene, 0.68, 0.44, 0.68, px, 0.24, pz, '#475569', { roughness: 0.7 });
+      const shrub = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.36, 1),
+        new THREE.MeshStandardMaterial({ color: '#2F6F4E', roughness: 0.85 })
+      );
+      shrub.position.set(px, 0.66, pz);
+      shrub.castShadow = true;
+      scene.add(shrub);
+    });
+    [
+      [-0.45, -3.45],
+      [10.2, -3.45],
+      [7.7, 12.15],
+      [12.5, 12.15],
+    ].forEach(([bx, bz]) => {
+      addStyledBox(scene, 0.14, 0.78, 0.14, bx, 0.41, bz, '#1E293B', { metalness: 0.6, roughness: 0.35 });
+      addStyledBox(scene, 0.15, 0.14, 0.15, bx, 0.78, bz, '#FEF3C7', { emissive: '#FDE68A', emissiveIntensity: 0.85, castShadow: false });
     });
 
     // Central Circulation Corridor Floor (Textured Porcelain with Guide Strip)
@@ -952,12 +993,62 @@ export function ClinicViewport3D() {
       castShadow: false,
     });
     // Dual Registration & RME / SIM Klinik PC Monitors facing Keuangan staff
-    [6.15, 7.15].forEach((mx) => {
-      addStyledBox(furnGroup, 0.48, 0.32, 0.04, mx, yFloor + 1.24, 2.32, '#0F172A');
-      addStyledBox(furnGroup, 0.44, 0.28, 0.01, mx, yFloor + 1.24, 2.35, '#3d4ee8', {
+    [6.08, 6.82].forEach((mx) => {
+      addStyledBox(furnGroup, 0.44, 0.3, 0.04, mx, yFloor + 1.23, 2.32, '#0F172A');
+      addStyledBox(furnGroup, 0.4, 0.26, 0.01, mx, yFloor + 1.23, 2.35, '#3d4ee8', {
         emissive: '#3d4ee8',
         emissiveIntensity: 0.5,
       });
+    });
+    // Pharmacy Dispensing Tray & Medicine Bottles right on East side of Reception Counter (beside Administrasi)
+    const pharmacyInspect: InspectableObject = {
+      kind: 'equipment',
+      id: 'eq-pharmacy-shelf',
+      title: { id: 'Rak Obat dan Area Farmasi Klinik', en: 'Medicine Shelf and Clinic Pharmacy Counter' },
+      metricValue: 'Obat Esensial',
+      metricLabel: { id: 'Penyerahan obat rawat jalan terintegrasi', en: 'Integrated outpatient medicine dispensing' },
+      summary: {
+        id: 'Menyimpan obat esensial rawat jalan, obat inhalasi dan bronkodilator karhutla, serta stok harian tepat di belakang meja Administrasi agar penyerahan obat cepat dan terawasi Apoteker',
+        en: 'Stores essential outpatient medicines, respiratory inhalers for haze response, and daily dispensing stock right behind Administration under Pharmacist supervision',
+      },
+      details: [
+        {
+          id: 'Apoteker secara berkala mengambil penambahan stok obat dari Ruang Sterilisasi dan Penyimpanan melalui koridor utama',
+          en: 'The Pharmacist periodically restocks medicine from the Sterilization and Storage Room via the main corridor',
+        },
+      ],
+      evidence: 'planning_assumption',
+    };
+    // Countertop dispensing tray with colorful medicine boxes & syrup bottles
+    addStyledBox(furnGroup, 0.48, 0.03, 0.34, 7.42, yFloor + 1.095, 2.24, '#E2E8F0', { roughness: 0.35, inspectData: pharmacyInspect });
+    addStyledBox(furnGroup, 0.12, 0.07, 0.08, 7.3, yFloor + 1.145, 2.22, '#10B981', { roughness: 0.45, inspectData: pharmacyInspect });
+    addStyledBox(furnGroup, 0.11, 0.06, 0.07, 7.46, yFloor + 1.14, 2.26, '#38BDF8', { roughness: 0.45, inspectData: pharmacyInspect });
+    addStyledBox(furnGroup, 0.08, 0.09, 0.08, 7.58, yFloor + 1.155, 2.18, '#F59E0B', { roughness: 0.4, inspectData: pharmacyInspect });
+    // Wall-mounted / Back-counter Pharmacy Medicine Cabinet (z = 3.68, x = 6.2..7.85, strictly inside staff zone)
+    addStyledBox(furnGroup, 1.62, 1.82, 0.34, 7.05, yFloor + 0.91, 3.7, '#F8FAFC', { roughness: 0.35, inspectData: pharmacyInspect });
+    addStyledBox(furnGroup, 1.66, 0.06, 0.38, 7.05, yFloor + 1.84, 3.7, '#059669', { roughness: 0.35, inspectData: pharmacyInspect });
+    // Green pharmacy cross header sign on cabinet top
+    addStyledBox(furnGroup, 0.18, 0.05, 0.02, 7.05, yFloor + 1.72, 3.52, '#10B981', { emissive: '#10B981', emissiveIntensity: 0.35, inspectData: pharmacyInspect });
+    addStyledBox(furnGroup, 0.05, 0.18, 0.02, 7.05, yFloor + 1.72, 3.52, '#10B981', { emissive: '#10B981', emissiveIntensity: 0.35, inspectData: pharmacyInspect });
+    // Three stocked medicine shelves visible from cutaway camera
+    [0.65, 1.05, 1.42].forEach((sy, rowIdx) => {
+      addStyledBox(furnGroup, 1.5, 0.03, 0.28, 7.05, yFloor + sy, 3.66, '#CBD5E1', { roughness: 0.4, inspectData: pharmacyInspect });
+      const medColors = ['#10B981', '#0EA5E9', '#F59E0B', '#EF4444', '#6366F1', '#14B8A6'];
+      for (let i = 0; i < 6; i++) {
+        const bx = 6.42 + i * 0.25;
+        const bh = 0.14 + ((i + rowIdx) % 3) * 0.04;
+        addStyledBox(furnGroup, 0.14, bh, 0.16, bx, yFloor + sy + bh / 2 + 0.015, 3.63, medColors[(i + rowIdx) % medColors.length], {
+          roughness: 0.45,
+          inspectData: pharmacyInspect,
+        });
+      }
+    });
+    // Translucent glass front panel on upper pharmacy cabinet
+    addStyledBox(furnGroup, 1.52, 1.05, 0.02, 7.05, yFloor + 1.18, 3.52, '#ECFEFF', {
+      opacity: 0.28,
+      transparent: true,
+      castShadow: false,
+      inspectData: pharmacyInspect,
     });
     // Wall-mounted Queue Display Screen ("ANTRIAN A 04")
     addStyledBox(furnGroup, 0.95, 0.48, 0.06, 8.38, yFloor + 1.85, 1.25, '#FFFFFF', {
@@ -1459,6 +1550,7 @@ export function ClinicViewport3D() {
       staffGroup,
       escortNurseMesh: null,
       clinicalEngMesh: null,
+      pharmacistMesh: null,
       doctor1Mesh: null,
       doctor2Mesh: null,
       doors,
@@ -1819,6 +1911,73 @@ export function ClinicViewport3D() {
         }
         moveOnClinicPath(ce,x,z,1.08,nextClinicalEngineerWaypoint);
       }
+
+      // Pharmacist stays beside Administration dispensing medicine and periodically walks to Storage Room to restock
+      if (refs.pharmacistMesh) {
+        const pharma = refs.pharmacistMesh;
+        const route: Array<[number, number]> = [
+          [7.35, 2.95], // 0: Pharmacy counter beside Administration
+          [5.35, 3.05], // 1: Clear west end of counter
+          [4.25, 3.64], // 2: Waiting room corridor door (north)
+          [4.25, 5.0],  // 3: Main corridor west
+          [12.25, 5.0], // 4: Main corridor outside Storage
+          [12.25, 6.36],// 5: Storage room door (south)
+          [12.15, 7.85],// 6: Beside Storage supply shelves
+          [12.25, 6.36],// 7: Return out of Storage door
+          [12.25, 5.0], // 8: Return corridor east
+          [4.25, 5.0],  // 9: Return corridor west
+          [4.25, 3.64], // 10: Return into Waiting room
+          [5.35, 3.05], // 11: Return behind counter
+        ];
+        const stepIdx = Number(pharma.userData.stepIdx) || 0;
+        const [tx, tz] = route[stepIdx];
+        const dx = tx - pharma.position.x;
+        const dz = tz - pharma.position.z;
+        const dist = Math.hypot(dx, dz);
+        const arrived = dist < 0.09;
+        const dwell = arrived ? (Number(pharma.userData.dwell) || 0) + dt : 0;
+        pharma.userData.dwell = dwell;
+        const medBox = pharma.getObjectByName('pharma-med-box');
+        if (arrived && stepIdx === 0) {
+          // Dispensing at counter: mostly faces North toward patients, occasionally checks back medicine cabinet
+          const lookAtShelf = (dwell % 7.5) > 5.2;
+          pharma.rotation.y = lerpAngle(pharma.rotation.y, lookAtShelf ? 0 : Math.PI, dt * 4.5);
+          pharma.userData.reach = lookAtShelf ? 0.35 : 0;
+          pharma.userData.carrying = false;
+          updateGait(pharma, dt, 0);
+          if (dwell > 14.0) {
+            pharma.userData.stepIdx = 1;
+            pharma.userData.dwell = 0;
+          }
+        } else if (arrived && stepIdx === 6) {
+          // Picking up medicine stock from Storage Room shelves
+          pharma.rotation.y = lerpAngle(pharma.rotation.y, -Math.PI / 2, dt * 6.5);
+          const pickup = dwell > 0.35 && dwell < 2.1;
+          pharma.userData.reach = pickup ? Math.sin(Math.PI * Math.min(1, (dwell - 0.35) / 1.75)) * 0.72 : 0;
+          if (dwell > 1.2) pharma.userData.carrying = true;
+          updateGait(pharma, dt, 0);
+          if (dwell > 2.8) {
+            pharma.userData.stepIdx = 7;
+            pharma.userData.dwell = 0;
+          }
+        } else if (arrived) {
+          pharma.userData.stepIdx = (stepIdx + 1) % route.length;
+          pharma.userData.dwell = 0;
+          updateGait(pharma, dt, 0);
+        } else {
+          pharma.userData.reach = pharma.userData.carrying ? 0.28 : 0;
+          const speed = Math.min(1.18, dist * 4.2);
+          const maxFraction = doorTravelLimit(pharma.position.x, pharma.position.z, tx, tz, now);
+          const followRate = dist > 0 ? Math.min(maxFraction, (speed * dt) / dist) : 0;
+          pharma.position.x += dx * followRate;
+          pharma.position.z += dz * followRate;
+          if (followRate > 0.0001) {
+            pharma.rotation.y = lerpAngle(pharma.rotation.y, Math.atan2(dx, dz), dt * 7);
+          }
+          updateGait(pharma, dt, dt > 0 ? (dist * followRate) / dt : 0);
+        }
+        if (medBox) medBox.visible = Boolean(pharma.userData.carrying);
+      }
       for (const actor of refs.staffGroup.children) {
         if (actor.userData.shelterTarget) {
           let [x,z] = actor.userData.shelterTarget as [number,number];
@@ -2054,13 +2213,15 @@ export function ClinicViewport3D() {
       mat.emissiveIntensity = simParams.powerAvailable ? 0.85 : 0;
     });
 
-    // Articulated Staff: Finance Manager, 2 Doctors, 2 Nurses (with Suster 1 Escort), 1 Maintenance / Clinical Engineer, and 1 Satpam
+    // Articulated Staff: Finance Manager, Pharmacist, 2 Doctors, 2 Nurses (with Suster 1 Escort), 1 Maintenance / Clinical Engineer, and 1 Satpam
     const cleanerPatrolTime = refs.cleanerMesh?.userData.patrolTime ?? 0;
     const ceMotion = refs.clinicalEngMesh?.userData;
+    const pharmaMotion = refs.pharmacistMesh?.userData;
     const oldStaff = new Map(refs.staffGroup.children.filter(actor => actor.name).map(actor => [actor.name, actor.position.clone()]));
     refs.staffGroup.clear();
     refs.escortNurseMesh = null;
     refs.clinicalEngMesh = null;
+    refs.pharmacistMesh = null;
     refs.doctor1Mesh = null;
     refs.doctor2Mesh = null;
 
@@ -2086,10 +2247,48 @@ export function ClinicViewport3D() {
         evidence: 'planning_assumption',
       },
     });
-    financeOfficer.position.set(6.65, 0.28, 2.95);
+    financeOfficer.position.set(6.25, 0.28, 2.95);
     // Face directly toward the front entrance door (3.0, 0.0) so Finance clearly sees arriving patients!
-    financeOfficer.rotation.y = Math.atan2(3.0 - 6.65, 0.0 - 2.95);
+    financeOfficer.rotation.y = Math.atan2(3.0 - 6.25, 0.0 - 2.95);
     refs.staffGroup.add(financeOfficer);
+
+    // 1b. Apoteker / Farmasi Klinik (1 orang stationed beside Administrasi & Keuangan with periodic stock rounds to Storage Room)
+    const pharmacist = createArticulatedHuman('#ECFDF5', '#0F172A', '#10B981', {
+      roleTag: { label: language === 'id' ? 'Apoteker' : 'Pharmacist', bg: '#059669' },
+      inspectData: {
+        kind: 'staff',
+        id: 'staff-pharmacist',
+        title: { id: 'Apoteker dan Layanan Farmasi', en: 'Pharmacist and Dispensing' },
+        metricValue: '1 orang',
+        metricLabel: { id: 'Penyerahan obat dan pengelolaan stok', en: 'Medicine dispensing and stock control' },
+        summary: {
+          id: 'Bertugas tepat di samping meja Administrasi untuk penyerahan obat rawat jalan, konseling dosis, serta secara berkala mengambil stok obat dari Ruang Sterilisasi dan Penyimpanan',
+          en: 'Stationed right beside Administration for outpatient medicine dispensing, dosage counseling, and periodic medicine restocking from the Sterilization and Storage Room',
+        },
+        details: [
+          {
+            id: 'Sudah dianggarkan penuh dalam struktur gaji klinik bersama tim medis dan operasional',
+            en: 'Fully budgeted in the clinic payroll structure alongside clinical and operations staff',
+          },
+        ],
+        evidence: 'planning_assumption',
+      },
+    });
+    const pharmaMedBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.11, 0.22),
+      new THREE.MeshStandardMaterial({ color: '#10B981', roughness: 0.42 })
+    );
+    pharmaMedBox.name = 'pharma-med-box';
+    pharmaMedBox.position.set(0, -0.02, 0.08);
+    pharmaMedBox.visible = false;
+    pharmacist.getObjectByName('right-hand')?.add(pharmaMedBox);
+    if (pharmaMotion) Object.assign(pharmacist.userData, pharmaMotion);
+    pharmacist.position.set(7.35, 0.28, 2.95);
+    pharmacist.rotation.y = Math.PI;
+    pharmacist.name = 'staff-pharmacist';
+    if (oldStaff.has(pharmacist.name)) pharmacist.position.copy(oldStaff.get(pharmacist.name)!);
+    refs.staffGroup.add(pharmacist);
+    refs.pharmacistMesh = pharmacist;
 
     // 2. Maintenance / Teknisi & Clinical Engineer (1 orang inspecting Utility & HEPA)
     const clinicalEng = createArticulatedHuman('#F59E0B', '#334155', '#0F172A', {
@@ -2527,7 +2726,7 @@ export function ClinicViewport3D() {
   const waitingNowCount = activePatientsNow.filter((p) => p.isWaiting).length;
   const activeCareCount = activePatientsNow.length - waitingNowCount;
   const activeNurseCount = Math.min(2,simParams.nurses);
-  const activeStaffCount = simResult.activeConsultRooms + activeNurseCount + 4; // Engineer, finance, security and cleaning in addition to clinical staff
+  const activeStaffCount = simResult.activeConsultRooms + activeNurseCount + 5; // Pharmacist, engineer, finance, security and cleaning in addition to clinical staff
   const visitorsCount = 4; // Same visitor actors move indoors in haze; counted just once.
   const totalPeopleAround = activeStaffCount + activePatientsNow.length + visitorsCount;
 
@@ -2616,6 +2815,7 @@ export function ClinicViewport3D() {
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#025aab]" />{language === 'id' ? 'Perawat' : 'Nurses'} ({activeNurseCount})</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />{language === 'id' ? 'Teknisi CE' : 'CE technician'} (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />{language === 'id' ? 'Keuangan' : 'Billing'} (1)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />{language === 'id' ? 'Apoteker' : 'Pharmacist'} (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] border border-amber-400" />{language === 'id' ? 'Satpam' : 'Security'} (1)</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500" />{language === 'id' ? 'Kebersihan (1)' : 'Cleaning (1)'}</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-500" />{language === 'id' ? 'Pasien Layanan' : 'Patients in care'} ({activeCareCount})</span>

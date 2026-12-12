@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import { formatVillagePopulation, PANGKALAN_PANDUK_POPULATION, KERUMUTAN_STUDY_ROWS, KERUMUTAN_STUDY_TOTALS } from '@/data/clinicPopulation';
 import {
@@ -21,6 +21,12 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
   const exploreFreely = useSimulatorStore((s) => s.exploreFreely);
   const setActiveModule = useSimulatorStore((s) => s.setActiveModule);
   const setViewingMode = useSimulatorStore((s) => s.setViewingMode);
+  const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 1650);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const t = UI_TEXT[language];
 
@@ -50,19 +56,88 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
       transition={{ duration: 0.55 }}
       className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto overscroll-contain pt-16 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pt-20 sm:pb-8 px-4 sm:px-8 md:px-14 bg-gradient-to-br from-[#07111D]/96 via-[#0B1724]/88 to-[#0B1724]/55 sm:to-[#091522]/45"
     >
-      {/* Animated Ambient Medical-Tech Glow Orbs (Crisp & Mobile-Optimized) */}
+      {/* Animated Ambient Medical-Tech Glow Orbs & Blueprint Grid */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
-        <motion.div
-          animate={{ scale: [1, 1.18, 1], opacity: [0.32, 0.55, 0.32] }}
-          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-24 -left-24 w-72 h-72 sm:w-[440px] sm:h-[440px] rounded-full bg-[#3d4ee8]/30 blur-[90px]"
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #60A5FA 1px, transparent 1px), linear-gradient(to bottom, #60A5FA 1px, transparent 1px)',
+            backgroundSize: '42px 42px',
+          }}
         />
         <motion.div
-          animate={{ scale: [1.1, 0.95, 1.1], opacity: [0.24, 0.45, 0.24] }}
+          animate={{ scale: [1, 1.18, 1], opacity: [0.34, 0.58, 0.34] }}
+          transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-24 -left-24 w-72 h-72 sm:w-[440px] sm:h-[440px] rounded-full bg-[#3d4ee8]/35 blur-[90px]"
+        />
+        <motion.div
+          animate={{ scale: [1.1, 0.95, 1.1], opacity: [0.26, 0.48, 0.26] }}
           transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut', delay: 1.2 }}
-          className="absolute bottom-8 -right-20 w-64 h-64 sm:w-[380px] sm:h-[380px] rounded-full bg-[#025aab]/35 blur-[95px]"
+          className="absolute bottom-8 -right-20 w-64 h-64 sm:w-[380px] sm:h-[380px] rounded-full bg-[#025aab]/40 blur-[95px]"
         />
       </div>
+
+      {/* Brief Cinematic Web Intro Splash (auto-clears in 1.65s or click to skip) */}
+      <AnimatePresence>
+        {showSplash && (
+          <motion.div
+            key="web-intro-splash"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 1.04 }}
+            transition={{ duration: 0.55, ease: 'easeOut' }}
+            onClick={() => setShowSplash(false)}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07111D] px-6 text-center cursor-pointer"
+          >
+            <div className="relative flex items-center justify-center mb-5">
+              <motion.span
+                initial={{ scale: 0.7, opacity: 0.8 }}
+                animate={{ scale: [0.85, 1.65], opacity: [0.65, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
+                className="absolute w-24 h-24 rounded-full border-2 border-[#3d4ee8]/70"
+              />
+              <motion.span
+                initial={{ scale: 0.7, opacity: 0.6 }}
+                animate={{ scale: [0.85, 2.1], opacity: [0.45, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut', delay: 0.35 }}
+                className="absolute w-24 h-24 rounded-full border border-sky-400/50"
+              />
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.55, ease: 'easeOut' }}
+                className="relative flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-[#0F2342] to-[#0B1724] border border-[#3d4ee8] shadow-[0_0_40px_rgba(61,78,232,0.6)]"
+              >
+                <ClinicLogo className="w-12 h-12" />
+              </motion.div>
+            </div>
+            <motion.h1
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.25 }}
+              className="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-blue-100 to-[#8b98ff] bg-clip-text text-transparent"
+            >
+              {OFFICIAL_PROJECT_TITLE}
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.45, delay: 0.48 }}
+              className="mt-2 text-xs sm:text-sm uppercase tracking-[0.22em] text-blue-200/80 font-semibold"
+            >
+              Pangkalan Panduk  Pelalawan  Riau
+            </motion.p>
+            <div className="mt-5 w-48 h-1 rounded-full bg-slate-800 overflow-hidden">
+              <motion.div
+                initial={{ x: '-100%' }}
+                animate={{ x: '0%' }}
+                transition={{ duration: 1.45, ease: 'easeInOut' }}
+                className="h-full w-full bg-gradient-to-r from-[#025aab] via-[#3d4ee8] to-sky-400"
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="hidden sm:block" />
 
@@ -106,14 +181,21 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
           </motion.p>
         </div>
 
-        {/* Glowing Animated Clinical ECG Heartbeat Line */}
-        <div className="hidden w-60 overflow-hidden sm:block sm:h-7 sm:w-80">
+        {/* Continuous Glowing Animated Clinical ECG Heartbeat Line */}
+        <div className="w-52 sm:w-80 h-6 sm:h-7 overflow-hidden">
           <svg
             viewBox="0 0 320 32"
             fill="none"
             className="w-full h-full drop-shadow-[0_0_8px_rgba(61,78,232,0.9)]"
             aria-hidden="true"
           >
+            <path
+              d="M0 16 H78 L90 16 L98 5 L108 27 L117 11 L126 16 H204 L214 16 L221 7 L230 25 L238 13 L246 16 H320"
+              stroke="#1E3A5F"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
             <motion.path
               d="M0 16 H78 L90 16 L98 5 L108 27 L117 11 L126 16 H204 L214 16 L221 7 L230 25 L238 13 L246 16 H320"
               stroke="#6d7bf0"
@@ -121,9 +203,9 @@ export function OpeningOverlay({ mapSourceCredit }: { mapSourceCredit: string })
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray="420"
-              initial={{ strokeDashoffset: 420, opacity: 0.35 }}
-              animate={{ strokeDashoffset: 0, opacity: 1 }}
-              transition={{ duration: 1.5, ease: 'easeInOut' }}
+              initial={{ strokeDashoffset: 420, opacity: 0.4 }}
+              animate={{ strokeDashoffset: [420, 0, 0], opacity: [0.4, 1, 0.7] }}
+              transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 0.6, ease: 'easeInOut' }}
             />
           </svg>
         </div>
