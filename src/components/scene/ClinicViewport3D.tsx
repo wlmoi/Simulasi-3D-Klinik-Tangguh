@@ -618,14 +618,13 @@ export function ClinicViewport3D() {
     // Perimeter Stormwater Drainage Grate Channels
     addStyledBox(scene, 17.4, 0.04, 0.34, 8, 0.025, -0.45, '#334155', { castShadow: false });
     addStyledBox(scene, 17.4, 0.04, 0.34, 8, 0.025, 10.45, '#334155', { castShadow: false });
-    // Low Manicured Garden Hedges flanking the porch
-    addStyledBox(scene, 3.8, 0.55, 0.65, 8.2, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
-    addStyledBox(scene, 3.6, 0.55, 0.65, 13.4, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
+    // Low Manicured Garden Hedge cleanly outside the front veranda (x: 10.2..15.6, zero veranda overlap)
+    addStyledBox(scene, 5.4, 0.55, 0.65, 12.9, 0.28, -0.65, '#2E6142', { roughness: 0.9 });
 
     // === MAIN CONCRETE PLINTH, WIDENED COVERED VERANDA, OUTDOOR WAITING BENCHES & ACCESSIBLE RAMP ===
     addStyledBox(scene, 16.4, 0.26, 10.4, 8, 0.13, 5, '#CBD5E1', { roughness: 0.78 });
-    // Widened shaded front veranda (x: -0.2..9.8, width 10.0 m, depth 3.2 m) for drop-off, security post, and outdoor waiting
-    addStyledBox(scene, 10.0, 0.26, 3.2, 4.8, 0.13, -1.55, '#E2E8F0', { roughness: 0.72 });
+    // Widened shaded front veranda (x: -0.2..9.8, z: -3.15..-0.20) cleanly abutting main plinth with zero z-fighting
+    addStyledBox(scene, 10.0, 0.26, 2.95, 4.8, 0.13, -1.675, '#E2E8F0', { roughness: 0.72 });
 
     // Outdoor Shaded Waiting Benches on Widened Veranda (for accompanying family & overflow waiting)
     [6.65, 8.65].forEach((bx) => {
@@ -665,27 +664,27 @@ export function ClinicViewport3D() {
       roughness: 0.3,
       metalness: 0.1,
     });
-    // Architectural Outdoor Planter Boxes & Glowing Bollard Lights framing both North & South Entrances
+    // Architectural Outdoor Planter Boxes & Glowing Bollard Lights cleanly clear of parking stoppers & canopy columns
     [
-      [0.2, -3.45],
-      [9.55, -3.45],
-      [8.35, 12.15],
-      [11.85, 12.15],
+      [1.55, -3.55],
+      [8.25, -3.55],
+      [8.05, 12.05],
+      [12.15, 12.05],
     ].forEach(([px, pz]) => {
-      addStyledBox(scene, 0.68, 0.44, 0.68, px, 0.24, pz, '#475569', { roughness: 0.7 });
+      addStyledBox(scene, 0.64, 0.44, 0.64, px, 0.24, pz, '#475569', { roughness: 0.7 });
       const shrub = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.36, 1),
+        new THREE.DodecahedronGeometry(0.34, 1),
         new THREE.MeshStandardMaterial({ color: '#2F6F4E', roughness: 0.85 })
       );
-      shrub.position.set(px, 0.66, pz);
+      shrub.position.set(px, 0.65, pz);
       shrub.castShadow = true;
       scene.add(shrub);
     });
     [
-      [-0.45, -3.45],
-      [10.2, -3.45],
-      [7.7, 12.15],
-      [12.5, 12.15],
+      [2.15, -3.55],
+      [7.65, -3.55],
+      [7.35, 12.05],
+      [12.85, 12.05],
     ].forEach(([bx, bz]) => {
       addStyledBox(scene, 0.14, 0.78, 0.14, bx, 0.41, bz, '#1E293B', { metalness: 0.6, roughness: 0.35 });
       addStyledBox(scene, 0.15, 0.14, 0.15, bx, 0.78, bz, '#FEF3C7', { emissive: '#FDE68A', emissiveIntensity: 0.85, castShadow: false });
@@ -798,11 +797,24 @@ export function ClinicViewport3D() {
     [1.1, 6.2, 12.0].forEach((wx) => addWindow(wx, 0.08, -1));
     [1.75, 5.25, 8.15, 12.25, 14.75].forEach((wx) => addWindow(wx, 9.92, 1));
 
-    // External Split AC Condenser Units mounted on East/South wall
-    [7.2, 11.5].forEach((ax) => {
-      addStyledBox(wallsGroup, 0.78, 0.55, 0.32, ax, 0.95, 10.18, '#E2E8F0', { roughness: 0.45 });
-      addStyledBox(wallsGroup, 0.36, 0.36, 0.04, ax - 0.14, 0.95, 10.35, '#1E293B');
-    });
+    // External Split AC Condenser / Exhaust Fan Units mounted strictly on solid window-free wall piers (ZERO window overlap!)
+    const addOutdoorAcUnit = (x: number, y: number, z: number, rotY: number) => {
+      const unit = new THREE.Group();
+      unit.position.set(x, y, z);
+      unit.rotation.y = rotY;
+      addStyledBox(unit, 0.78, 0.54, 0.3, 0, 0, 0, '#E2E8F0', { roughness: 0.45 });
+      addStyledBox(unit, 0.36, 0.36, 0.03, -0.14, 0, 0.165, '#1E293B', { roughness: 0.5 });
+      // Mounting wall brackets cleanly tucked under condenser
+      [-0.28, 0.28].forEach((bx) => {
+        addStyledBox(unit, 0.05, 0.05, 0.32, bx, -0.29, -0.01, '#475569', { metalness: 0.65 });
+      });
+      wallsGroup.add(unit);
+    };
+    // 1 unit on solid South pier between Poli Umum (1.75) & Poli Gigi (5.25) windows (>0.53 m clear on both sides)
+    addOutdoorAcUnit(3.5, 0.92, 10.17, 0);
+    // 2 units on solid window-free East utility wall facing generator & water pad
+    addOutdoorAcUnit(16.17, 0.92, 3.45, Math.PI / 2);
+    addOutdoorAcUnit(16.17, 0.92, 7.45, Math.PI / 2);
 
     // Interior Partition Walls with Timber Door Frames
     const addPartition = (w: number, d: number, x: number, z: number) =>
@@ -929,14 +941,14 @@ export function ClinicViewport3D() {
       doors.push({ id: 'treat-ext', pivot, x: 10.1, z: 9.92, openDir: 1, manualOpen: false, held: 0 });
     }
 
-    // === INDOOR SPLIT AIR CONDITIONING (AC) UNITS IN CLINICAL ROOMS ===
+    // === INDOOR SPLIT AIR CONDITIONING (AC) UNITS ON SOLID WINDOW-FREE WALLS ===
     const acLedMaterials: THREE.MeshStandardMaterial[] = [];
     const acPlacements: Array<{ id: string; roomName: string; x: number; z: number; rotY: number }> = [
-      { id: 'ac-wait', roomName: 'Pendaftaran dan Ruang Tunggu Udara Bersih', x: 4.5, z: 0.24, rotY: 0 },
-      { id: 'ac-triage', roomName: 'Ruang Triase', x: 12.0, z: 0.24, rotY: 0 },
-      { id: 'ac-c1', roomName: 'Poli Umum', x: 1.75, z: 9.76, rotY: Math.PI },
-      { id: 'ac-c2', roomName: 'Poli Gigi', x: 5.25, z: 9.76, rotY: Math.PI },
-      { id: 'ac-treat', roomName: 'Ruang Tindakan', x: 9.0, z: 9.76, rotY: Math.PI },
+      { id: 'ac-wait', roomName: 'Pendaftaran dan Ruang Tunggu Udara Bersih', x: 4.5, z: 0.28, rotY: 0 },
+      { id: 'ac-triage', roomName: 'Ruang Triase', x: 13.31, z: 2.0, rotY: -Math.PI / 2 },
+      { id: 'ac-c1', roomName: 'Poli Umum', x: 0.28, z: 8.0, rotY: Math.PI / 2 },
+      { id: 'ac-c2', roomName: 'Poli Gigi', x: 3.69, z: 8.0, rotY: Math.PI / 2 },
+      { id: 'ac-treat', roomName: 'Ruang Tindakan', x: 7.19, z: 7.15, rotY: Math.PI / 2 },
     ];
     acPlacements.forEach((ac) => {
       const acGroup = new THREE.Group();
@@ -1027,9 +1039,9 @@ export function ClinicViewport3D() {
     // Wall-mounted / Back-counter Pharmacy Medicine Cabinet (z = 3.68, x = 6.2..7.85, strictly inside staff zone)
     addStyledBox(furnGroup, 1.62, 1.82, 0.34, 7.05, yFloor + 0.91, 3.7, '#F8FAFC', { roughness: 0.35, inspectData: pharmacyInspect });
     addStyledBox(furnGroup, 1.66, 0.06, 0.38, 7.05, yFloor + 1.84, 3.7, '#059669', { roughness: 0.35, inspectData: pharmacyInspect });
-    // Green pharmacy cross header sign on cabinet top
-    addStyledBox(furnGroup, 0.18, 0.05, 0.02, 7.05, yFloor + 1.72, 3.52, '#10B981', { emissive: '#10B981', emissiveIntensity: 0.35, inspectData: pharmacyInspect });
-    addStyledBox(furnGroup, 0.05, 0.18, 0.02, 7.05, yFloor + 1.72, 3.52, '#10B981', { emissive: '#10B981', emissiveIntensity: 0.35, inspectData: pharmacyInspect });
+    // Green pharmacy cross header sign on cabinet top (cleanly above glass panel)
+    addStyledBox(furnGroup, 0.18, 0.05, 0.02, 7.05, yFloor + 1.7, 3.515, '#10B981', { emissive: '#10B981', emissiveIntensity: 0.35, inspectData: pharmacyInspect });
+    addStyledBox(furnGroup, 0.05, 0.18, 0.02, 7.05, yFloor + 1.7, 3.515, '#10B981', { emissive: '#10B981', emissiveIntensity: 0.35, inspectData: pharmacyInspect });
     // Three stocked medicine shelves visible from cutaway camera
     [0.65, 1.05, 1.42].forEach((sy, rowIdx) => {
       addStyledBox(furnGroup, 1.5, 0.03, 0.28, 7.05, yFloor + sy, 3.66, '#CBD5E1', { roughness: 0.4, inspectData: pharmacyInspect });
@@ -1043,8 +1055,8 @@ export function ClinicViewport3D() {
         });
       }
     });
-    // Translucent glass front panel on upper pharmacy cabinet
-    addStyledBox(furnGroup, 1.52, 1.05, 0.02, 7.05, yFloor + 1.18, 3.52, '#ECFEFF', {
+    // Translucent glass front panel on upper pharmacy cabinet (below cross sign, zero z-fighting)
+    addStyledBox(furnGroup, 1.52, 0.94, 0.018, 7.05, yFloor + 1.09, 3.525, '#ECFEFF', {
       opacity: 0.28,
       transparent: true,
       castShadow: false,
@@ -1166,8 +1178,8 @@ export function ClinicViewport3D() {
       sink.position.set(ox + 0.6, yFloor, 9.45);
       furnGroup.add(sink);
 
-      // Wall-mounted Snellen Eye Chart in Consultation Rooms
-      addStyledBox(furnGroup, 0.42, 0.66, 0.03, ox + 1.65, yFloor + 1.55, 9.8, '#FFFFFF', {
+      // Wall-mounted Snellen Eye Chart on solid East partition wall (zero window overlap!)
+      addStyledBox(furnGroup, 0.03, 0.66, 0.42, ox + 3.41, yFloor + 1.55, 7.25, '#FFFFFF', {
         map: textures.snellenChart,
         roughness: 0.4,
       });
