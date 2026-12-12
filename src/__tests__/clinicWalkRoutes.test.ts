@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLINIC_ROOMS } from '@/data/clinicLayout';
 import { INDOOR_STANDING } from '@/data/waitingSeats';
 import { DEFAULT_SIMULATION_PARAMS, SCENARIO_PRESETS, getPatientPositionsAtTime, simulateClinic } from '@/engines/simulationEngine';
-import { CLINICAL_ENGINEER_STOPS, allowsClinicalEngineerSegment, allowsPatientWalkSegment, allowsPublicCashierSegment, nextClinicalEngineerWaypoint, allowsWalkSegment, nextClinicWaypoint, planClinicWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
+import { CLINICAL_ENGINEER_STOPS, TREATMENT_ACCESS_DOOR, TREATMENT_DROPOFF_POINT, allowsClinicalEngineerSegment, allowsPatientWalkSegment, allowsPublicCashierSegment, nextClinicalEngineerWaypoint, allowsWalkSegment, nextClinicWaypoint, planClinicWalk, planDirectTreatmentWalk, type WalkPoint } from '@/engines/clinicWalkRoutes';
 
 const rooms: WalkPoint[] = CLINIC_ROOMS.map(room => room.id === 'treat' ? [9.73,8.27]
   : room.id === 'consult1' ? [1.45,7.97] : room.id === 'consult2' ? [5.43,8.10]
@@ -15,6 +15,19 @@ describe('NPC door routing', () => {
     expect(allowsWalkSegment([2,3],[2,5])).toBe(false);
     expect(allowsWalkSegment([4.25,3.64],[4.25,5])).toBe(true);
     expect(allowsWalkSegment([3,-.48],[3,.52])).toBe(true);
+    expect(allowsWalkSegment([TREATMENT_ACCESS_DOOR[0], 9.48], [TREATMENT_ACCESS_DOOR[0], 10.48])).toBe(true);
+  });
+  it('routes direct treatment patients from drop-off to Ruang Tindakan without touching the general waiting room', () => {
+    const bedside: WalkPoint = [9.73, 8.27];
+    for (const [start, end] of [[TREATMENT_DROPOFF_POINT, bedside], [bedside, TREATMENT_DROPOFF_POINT]] as [WalkPoint, WalkPoint][]) {
+      const route = planDirectTreatmentWalk(start, end);
+      expect(route.at(-1)).toEqual(end);
+      route.slice(1).forEach((step, i) => {
+        expect(allowsPatientWalkSegment(route[i], step)).toBe(true);
+        // Must never enter the general reception/waiting room (x: 0..8.5, z: 0..4)
+        expect(step[0] < 8.5 && step[1] < 4.0).toBe(false);
+      });
+    }
   });
   it('checks every segment between representative room and exterior stops in both directions', () => {
     for (const a of points) for (const b of points) {

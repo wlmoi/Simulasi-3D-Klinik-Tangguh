@@ -3,11 +3,13 @@ import { CLINIC_ROOMS } from '@/data/clinicLayout';
 export type WalkPoint = [number, number];
 const FRONT = 3;
 const HALL = 5;
+export const TREATMENT_ACCESS_DOOR: WalkPoint = [10.1, 10.0];
+export const TREATMENT_DROPOFF_POINT: WalkPoint = [10.1, 12.6];
 const worldWalls = [
   { axis: 0, at: 0, min: 0, max: 10, doors: [] },
   { axis: 0, at: 16, min: 0, max: 10, doors: [] },
   { axis: 1, at: 0, min: 0, max: 16, doors: [[FRONT, .64]] },
-  { axis: 1, at: 10, min: 0, max: 16, doors: [] },
+  { axis: 1, at: 10, min: 0, max: 16, doors: [[TREATMENT_ACCESS_DOOR[0], .50]] },
   ...[4, 6].map(z => ({ axis: 1, at: z, min: 0, max: 16,
     doors: CLINIC_ROOMS.filter(room => room.door[1] === z).map(room => [room.door[0], Math.min(1.05, room.doorWidth) / 2 - .16]) })),
   ...[8.5, 10.5, 13.5].map(x => ({ axis: 0, at: x, min: 0, max: 4, doors: [] })),
@@ -66,6 +68,7 @@ export function allowsPublicCashierSegment(a: WalkPoint, b: WalkPoint) {
 
 const PUBLIC_WAIT_NODES: WalkPoint[] = [
   [3.15,1.35], [3.35,1.54], [3.35,3.12], [4.25,3.64], [4.25,HALL], [5.14,1.50],
+  [TREATMENT_ACCESS_DOOR[0], 10.48], [TREATMENT_ACCESS_DOOR[0], 9.48], [9.95, 8.85],
 ];
 
 export function allowsPatientWalkSegment(a: WalkPoint,b: WalkPoint) {
@@ -98,9 +101,20 @@ function candidateClinicWalk(a: WalkPoint, b: WalkPoint): WalkPoint[] {
   const za = zone(a);
   const zb = zone(b);
   if (za === zb && allowsPatientWalkSegment(a,b)) return [a,b];
+  // Direct Treatment & Referral Access (Jalur Tindakan): South drop-off <-> Ruang Tindakan via [10.1, 10.0] without touching Waiting Room!
+  if (za === 'outside' && a[1] > 10 && zb === 'treat') {
+    return [a, [TREATMENT_ACCESS_DOOR[0], 10.48], [TREATMENT_ACCESS_DOOR[0], 9.48], [9.85, 8.85], b];
+  }
+  if (za === 'treat' && zb === 'outside' && b[1] > 10) {
+    return [a, [9.85, 8.85], [TREATMENT_ACCESS_DOOR[0], 9.48], [TREATMENT_ACCESS_DOOR[0], 10.48], b];
+  }
   if (za === 'outside' && zb === 'wait') return [...perimeter(a), [FRONT,.52], [3.15,1.35], b];
   if (za === 'wait' && zb === 'outside') return candidateClinicWalk(b,a).reverse();
   return [...toHall(a,za), ...toHall(b,zb).reverse()];
+}
+
+export function planDirectTreatmentWalk(start: WalkPoint, end: WalkPoint): WalkPoint[] {
+  return planClinicWalk(start, end);
 }
 
 export function planClinicWalk(a: WalkPoint, b: WalkPoint): WalkPoint[] {

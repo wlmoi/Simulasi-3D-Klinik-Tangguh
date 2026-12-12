@@ -43,8 +43,10 @@ const CAMERA_PRESETS: Record<
   ViewingMode,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  exterior: { pos: [-6.4, 9.2, -9.6], target: [7.6, 1.8, 3.8] },
-  cutaway: { pos: [8.0, 14.8, -7.8], target: [8.0, 0.7, 5.0] },
+  // Elevated South-East 3/4 exterior view framing BOTH North Main Entrance AND South Akses Tindakan dan Rujukan cleanly clear of left HUD
+  exterior: { pos: [25.5, 14.5, 10.5], target: [6.5, 1.2, 4.4] },
+  // Steep overhead cutaway framing full building + both Blue & Orange 3D path arrows cleanly to the right of left HUD
+  cutaway: { pos: [6.5, 22.8, -1.6], target: [6.5, 0.5, 5.2] },
   floorplan: { pos: [8.0, 24.0, 5.01], target: [8.0, 0.0, 5.0] },
   walkthrough: { pos: [2.8, 1.65, 5.0], target: [9.5, 1.55, 5.0] },
   exploded: { pos: [-6.2, 12.8, -9.5], target: [8.0, 2.3, 5.0] },
@@ -561,10 +563,38 @@ export function ClinicViewport3D() {
     signStaff.rotation.y = Math.PI;
     scene.add(signStaff);
 
-    // Ambulance Transfer Bay (Clearly Marked South-East) & Utility Apron
-    addStyledBox(scene, 6.2, 0.065, 3.6, 9.2, 0.016, 13.0, '#334155', { roughness: 0.9, castShadow: false });
-    addStyledBox(scene, 6.3, 0.012, 0.14, 9.2, 0.052, 11.2, '#F59E0B', { castShadow: false });
-    addStyledBox(scene, 6.3, 0.012, 0.14, 9.2, 0.052, 14.8, '#F59E0B', { castShadow: false });
+    // Drop-Off Bay for Accompanying & Partner Referral Vehicles (Titik Turun Pasien - South-East) + East Perimeter Access Drive
+    addStyledBox(scene, 7.2, 0.065, 3.8, 10.1, 0.016, 13.1, '#334155', { roughness: 0.9, castShadow: false });
+    addStyledBox(scene, 7.3, 0.012, 0.16, 10.1, 0.052, 11.2, '#F97316', { castShadow: false });
+    addStyledBox(scene, 7.3, 0.012, 0.16, 10.1, 0.052, 15.0, '#F97316', { castShadow: false });
+    // Continuous East one-way vehicle access lane connecting Front Village Road (-10.4) -> South Drop-Off Bay (13.1)
+    addStyledBox(scene, 3.2, 0.052, 24.6, 20.4, 0.014, 1.8, '#334155', { roughness: 0.92, castShadow: false });
+    addStyledBox(scene, 7.4, 0.052, 3.4, 17.4, 0.014, 13.1, '#334155', { roughness: 0.92, castShadow: false });
+    // Zebra cross & speed-calming strip at the East vehicle-pedestrian crossing (x = 18.8..21.8, z = -4.2)
+    [-5.0, -4.5, -4.0, -3.5].forEach((zz) =>
+      addStyledBox(scene, 2.8, 0.014, 0.22, 20.4, 0.046, zz, '#F8FAFC', { castShadow: false })
+    );
+    // Step-Free Wheelchair & Stretcher Ramp connecting Drop-Off Bay (z = 12.2) -> Akses Tindakan dan Rujukan (10.1, 10.0)
+    addStyledBox(scene, 2.1, 0.14, 2.25, 10.1, 0.13, 11.08, '#E2E8F0', { rotX: -0.075, roughness: 0.72 });
+    addStyledBox(scene, 2.1, 0.02, 0.24, 10.1, 0.058, 12.18, '#F97316', { castShadow: false });
+    // Orange-accented side curbs & stainless handrails along the step-free treatment ramp
+    [9.12, 11.08].forEach((rx) => {
+      addStyledBox(scene, 0.05, 0.05, 2.1, rx, 0.82, 11.05, '#EA580C', { metalness: 0.55, roughness: 0.3 });
+      [10.2, 11.1, 11.95].forEach((rz) =>
+        addStyledBox(scene, 0.05, 0.78, 0.05, rx, 0.42, rz, '#475569', { metalness: 0.7 })
+      );
+    });
+    // Protective Drop-Off Canopy & Signboard ("AKSES TINDAKAN DAN RUJUKAN") on South Facade
+    [8.75, 11.45].forEach((cx) => {
+      addStyledBox(scene, 0.22, 2.85, 0.22, cx, 1.55, 12.05, '#F8FAFC', { roughness: 0.5 });
+      addStyledBox(scene, 0.32, 0.5, 0.32, cx, 0.3, 12.05, '#EA580C', { roughness: 0.7 });
+    });
+    addStyledBox(scene, 3.2, 0.22, 2.35, 10.1, 3.06, 11.12, '#EA580C', { roughness: 0.4 });
+    addStyledBox(scene, 3.05, 0.68, 0.1, 10.1, 3.46, 12.28, '#FFFFFF', {
+      map: textures.treatmentAccessSign,
+      roughness: 0.3,
+      metalness: 0.1,
+    });
 
     addStyledBox(scene, 3.8, 0.06, 11.2, 17.8, 0.01, 5.2, '#94A3B8', { roughness: 0.88, castShadow: false });
     // Perimeter Stormwater Drainage Grate Channels
@@ -671,14 +701,15 @@ export function ClinicViewport3D() {
       });
       wallMaterials.push(cap.material as THREE.MeshStandardMaterial);
     };
-    // Exterior Perimeter Walls
+    // Exterior Perimeter Walls (South Wall splits cleanly at x = 9.50..10.70 for "Akses Tindakan dan Rujukan"!)
     addWall(2.1, 0.16, 1.05, 0.08);
     addWall(2.1, 0.16, 4.95, 0.08);
     addWall(10.0, 0.16, 11.0, 0.08);
-    addWall(16.0, 0.16, 8.0, 9.92);
+    addWall(9.5, 0.16, 4.75, 9.92);
+    addWall(5.3, 0.16, 13.35, 9.92);
     addWall(0.16, 10.0, 0.08, 5.0);
     addWall(0.16, 10.0, 15.92, 5.0);
-    // Double Glass Sliding Entrance Door Frame
+    // Double Glass Sliding Entrance Door Frame (Main General Entrance - Blue Jalur Umum)
     const frontDoorPanel = addStyledBox(wallsGroup, 1.8, 2.35, 0.08, 3.0, 1.44, 0.08, '#93C5FD', {
       roughness: 0.1,
       metalness: 0.6,
@@ -687,9 +718,12 @@ export function ClinicViewport3D() {
       castShadow: false,
     });
     addStyledBox(wallsGroup, 1.9, 0.1, 0.18, 3.0, 2.62, 0.08, '#334155');
+    // Exterior Frame Header for "Akses Tindakan dan Rujukan" (x = 10.1, z = 9.92 — Orange Jalur Tindakan)
+    addStyledBox(wallsGroup, 1.32, 0.12, 0.2, 10.1, 2.52, 9.92, '#EA580C', { roughness: 0.4 });
     // Architectural #025aab & #3d4ee8 Exterior Accent Bands
     addStyledBox(wallsGroup, 16.16, 0.28, 0.04, 8, 0.52, -0.02, '#025aab', { castShadow: false });
-    addStyledBox(wallsGroup, 16.16, 0.28, 0.04, 8, 0.52, 10.02, '#025aab', { castShadow: false });
+    addStyledBox(wallsGroup, 9.48, 0.28, 0.04, 4.74, 0.52, 10.02, '#025aab', { castShadow: false });
+    addStyledBox(wallsGroup, 5.3, 0.28, 0.04, 13.35, 0.52, 10.02, '#025aab', { castShadow: false });
     addStyledBox(wallsGroup, 0.04, 0.28, 10.16, -0.02, 0.52, 5.0, '#025aab', { castShadow: false });
     addStyledBox(wallsGroup, 0.04, 0.28, 10.16, 16.02, 0.52, 5.0, '#025aab', { castShadow: false });
 
@@ -708,7 +742,7 @@ export function ClinicViewport3D() {
       addStyledBox(wallsGroup, 1.85, 0.08, 0.45, wx, 2.32, wz + dirZ * 0.22, '#025aab');
     };
     [1.1, 6.2, 12.0].forEach((wx) => addWindow(wx, 0.08, -1));
-    [1.75, 5.25, 9.0, 12.25, 14.75].forEach((wx) => addWindow(wx, 9.92, 1));
+    [1.75, 5.25, 8.15, 12.25, 14.75].forEach((wx) => addWindow(wx, 9.92, 1));
 
     // External Split AC Condenser Units mounted on East/South wall
     [7.2, 11.5].forEach((ax) => {
@@ -797,6 +831,49 @@ export function ClinicViewport3D() {
       wallsGroup.add(pivot);
       doors.push({ id: room.id, pivot, x: dx, z: dz, openDir, manualOpen: false, held: 0 });
     });
+
+    // Dedicated Exterior Hinged Door: "Akses Tindakan dan Rujukan" (x = 10.10, z = 9.92, opens on demand; closed in smoke-alert mode!)
+    {
+      const dw = 1.18;
+      const pivot = new THREE.Group();
+      pivot.position.set(10.1 - dw / 2, 0.28, 9.92);
+      const extDoorInspect: InspectableObject = {
+        kind: 'equipment',
+        id: 'door-treat-ext',
+        title: { id: 'Pintu Akses Tindakan dan Rujukan', en: 'Treatment and Referral Access Door' },
+        metricValue: '120 cm (verifikasi)',
+        metricLabel: { id: 'Pintu luar khusus jalur tindakan, dibuka saat diperlukan', en: 'Dedicated exterior treatment door, opened on demand' },
+        summary: {
+          id: 'Akses langsung dari titik turun pasien kendaraan pengantar dan rujukan mitra ke Ruang Tindakan tanpa melewati antrean umum. Pada mode siaga asap pintu tetap tertutup dan hanya dibuka saat pasien melintas',
+          en: 'Direct step free access from partner vehicle drop off to Treatment Room bypassing general queue. Stays closed during smoke alert and opens only on demand',
+        },
+        details: [
+          {
+            id: 'Lebar bukaan pintu, ruang belok brankar, dan kemiringan jalur perlu diverifikasi pada gambar kerja',
+            en: 'Door clear width, stretcher turning space, and ramp slope require verification on working drawings',
+          },
+        ],
+        evidence: 'planning_assumption',
+        focusPosition: [10.1, 1.2, 10.0],
+      };
+      const extLeaf = addStyledBox(pivot, dw - 0.04, 2.2, 0.07, dw / 2, 1.1, 0, '#EA580C', {
+        roughness: 0.4,
+        metalness: 0.2,
+        inspectData: extDoorInspect,
+      });
+      extLeaf.userData.doorId = 'treat-ext';
+      const extGlass = addStyledBox(pivot, 0.3, 0.8, 0.085, dw * 0.62, 1.48, 0, '#FED7AA', {
+        roughness: 0.1,
+        metalness: 0.5,
+        opacity: 0.7,
+        transparent: true,
+        castShadow: false,
+        inspectData: extDoorInspect,
+      });
+      extGlass.userData.doorId = 'treat-ext';
+      wallsGroup.add(pivot);
+      doors.push({ id: 'treat-ext', pivot, x: 10.1, z: 9.92, openDir: 1, manualOpen: false, held: 0 });
+    }
 
     // === INDOOR SPLIT AIR CONDITIONING (AC) UNITS IN CLINICAL ROOMS ===
     const acLedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -1269,13 +1346,15 @@ export function ClinicViewport3D() {
       ['Parkir Mobil Pasien', '4 Petak Depan', 'Patient car parking', '4 bays at the front', -3.8, 2.2, -5.6, '#025aab'],
       ['Parkir Motor Pasien', 'Parkir Depan', 'Patient motorcycle parking', 'Front parking', 14.2, 2.2, -5.6, '#025aab'],
       ['Parkir Staf', 'Area Belakang', 'Staff parking', 'Rear parking', 0.6, 2.2, 13.2, '#1E293B'],
+      ['Akses Tindakan dan Rujukan', 'Titik Turun Pasien (Jingga)', 'Treatment and Referral Access', 'Direct Drop Off Bay (Orange)', 10.1, 2.45, 13.0, '#EA580C'],
+      ['Pintu Masuk Utama', 'Jalur Umum (Biru)', 'Main Entrance', 'General Pathway (Blue)', 3.0, 2.6, -2.5, '#025aab'],
       ['Ruang Tunggu', 'Filtrasi HEPA', 'Waiting room', 'HEPA filtration', 4.25, 2.95, 2.0, '#3d4ee8'],
       ['Toilet Aksesibel', 'Akses Koridor', 'Accessible toilet', 'Corridor access', 9.5, 2.95, 2.0, '#475569'],
       ['Ruang Triase', 'Tanda Vital', 'Triage room', 'Vital signs', 12.0, 2.95, 2.0, '#025aab'],
       ['Bengkel Teknisi CE', 'Suku Cadang', 'Clinical engineering workshop', 'Spare parts', 14.75, 2.95, 2.0, '#D97706'],
       ['Poli Umum', 'Pemeriksaan Umum', 'General practice', 'General consultation', 1.75, 2.95, 8.0, '#025aab'],
       ['Poli Gigi', 'Pemeriksaan Gigi', 'Dental clinic', 'Dental consultation', 5.25, 2.95, 8.0, '#0F766E'],
-      ['Ruang Tindakan', 'Penanganan Awal', 'Treatment room', 'Initial care', 9.0, 2.95, 8.0, '#DC2626'],
+      ['Ruang Tindakan', 'Penanganan Awal dan Rujukan', 'Treatment room', 'Initial care and referral', 9.0, 2.95, 8.0, '#EA580C'],
       ['Sterilisasi', 'Autoklaf dan Bahan Medis', 'Sterilization', 'Autoclave and supplies', 12.25, 2.95, 8.0, '#475569'],
       ['Genset dan Tangki Air', 'Daya Cadangan', 'Generator and water tank', 'Backup power', 17.8, 3.65, 4.1, '#D97706'],
     ];
@@ -1288,6 +1367,53 @@ export function ClinicViewport3D() {
       }
     }
     scene.add(labelsGroup);
+
+    // === 3D DUAL-COLOR PATHWAY ARROWS (Blue = Jalur Umum, Orange = Jalur Tindakan) ===
+    const pathArrowsGroup = new THREE.Group();
+    const addFlowSegment = (x1: number, z1: number, x2: number, z2: number, y: number, color: string, addHead = true) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.05) return;
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.45,
+        roughness: 0.4,
+      });
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, len), mat);
+      bar.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+      bar.rotation.y = Math.atan2(dx, dz);
+      bar.castShadow = false;
+      pathArrowsGroup.add(bar);
+      if (addHead) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.46, 3), mat);
+        cone.rotation.x = Math.PI / 2;
+        cone.rotation.z = -Math.atan2(dx, dz);
+        cone.position.set(x2, y + 0.015, z2);
+        cone.castShadow = false;
+        pathArrowsGroup.add(cone);
+      }
+    };
+    // BLUE: Jalur Umum (Pintu Utama -> Pendaftaran -> Ruang Tunggu -> Koridor -> Triase -> Poli Umum & Poli Gigi)
+    addFlowSegment(3.0, -3.2, 3.0, 0.85, 0.305, '#025aab', true);
+    addFlowSegment(3.0, 0.85, 5.8, 1.35, 0.305, '#025aab', true);
+    addFlowSegment(4.25, 3.2, 4.25, 4.72, 0.305, '#025aab', true);
+    addFlowSegment(4.25, 4.72, 12.0, 4.72, 0.305, '#025aab', true);
+    addFlowSegment(12.0, 4.72, 12.0, 3.35, 0.305, '#025aab', true);
+    addFlowSegment(5.25, 4.72, 5.25, 6.45, 0.305, '#025aab', true);
+    addFlowSegment(4.25, 4.72, 1.75, 4.72, 0.305, '#025aab', false);
+    addFlowSegment(1.75, 4.72, 1.75, 6.45, 0.305, '#025aab', true);
+
+    // ORANGE: Jalur Tindakan (Jalan Masuk Timur -> Titik Turun Pasien Selatan -> Ramp Bebas Tangga -> Pintu Akses Tindakan dan Rujukan -> Ruang Tindakan -> Akses Internal Triase)
+    addFlowSegment(20.4, -8.5, 20.4, 13.1, 0.085, '#EA580C', true);
+    addFlowSegment(20.4, 13.1, 10.6, 13.1, 0.085, '#EA580C', true);
+    addFlowSegment(10.1, 12.6, 10.1, 10.1, 0.24, '#EA580C', true);
+    addFlowSegment(10.1, 9.8, 9.75, 8.45, 0.305, '#EA580C', true);
+    // Internal connection from Ruang Tindakan <-> Ruang Triase via corridor (orange dashed/accent line)
+    addFlowSegment(9.0, 6.3, 9.0, 5.3, 0.305, '#F97316', false);
+    addFlowSegment(9.0, 5.3, 12.0, 5.3, 0.305, '#F97316', true);
+    scene.add(pathArrowsGroup);
 
     // === ENGINEERING CONDUIT LINES ===
     const conduitGroup = new THREE.Group();
@@ -2587,6 +2713,26 @@ export function ClinicViewport3D() {
                     : language === 'id' ? 'Di atas ambang model' : 'Above model threshold'}
                 </div>
               </div>
+            </div>
+            {/* Compact Dual-Path Legend & Smoke-Alert Exterior Door Status */}
+            <div className="border-t border-slate-800 pt-1.5 space-y-1 text-[10px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-sky-200 font-semibold">
+                  <span className="w-3 h-1.5 rounded-sm bg-[#025aab]" />
+                  {language === 'id' ? 'Jalur Umum (Pintu Utama)' : 'General Path (Main Door)'}
+                </span>
+                <span className="flex items-center gap-1.5 text-orange-300 font-semibold">
+                  <span className="w-3 h-1.5 rounded-sm bg-[#EA580C]" />
+                  {language === 'id' ? 'Jalur Tindakan (Langsung)' : 'Treatment Path (Direct)'}
+                </span>
+              </div>
+              {simParams.outdoorPm25 > 60 && (
+                <p className="text-[9.5px] text-amber-200 leading-tight">
+                  {language === 'id'
+                    ? 'Siaga asap: pintu Akses Tindakan dan Rujukan ditutup, dibuka hanya saat pasien melintas.'
+                    : 'Smoke alert: Treatment and Referral Access door stays closed and opens only on demand.'}
+                </p>
+              )}
             </div>
           </div>
         </div>

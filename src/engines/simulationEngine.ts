@@ -371,7 +371,7 @@ function getUnobstructedRoomSpot(
 ): [number, number] {
   if (roomId === 'entry') return [3.0, -3.4];
   if (roomId === 'exit') {
-    return [3.0, -3.2]; // The model has no opening through the rear wall.
+    return state === 'referral' ? [10.1, 12.6] : [3.0, -3.2];
   }
   if (roomId === 'wc') return [9.5, 1.65];
   if (state === 'registration') {

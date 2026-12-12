@@ -15,6 +15,7 @@ export interface ClinicTexturePack {
   pmScreenNormal: THREE.CanvasTexture;
   pmScreenHaze: THREE.CanvasTexture;
   parkingSign: THREE.CanvasTexture;
+  treatmentAccessSign: THREE.CanvasTexture;
   snellenChart: THREE.CanvasTexture;
   dispose: () => void;
 }
@@ -249,6 +250,25 @@ export function createClinicTextures(): ClinicTexturePack {
   const snellenChart = new THREE.CanvasTexture(snC);
   snellenChart.colorSpace = THREE.SRGBColorSpace;
 
+  // 13. Crisp Orange Exterior Door Signboard ("AKSES TINDAKAN DAN RUJUKAN")
+  const [trC, trCtx] = makeCanvas(640, 144);
+  trCtx.fillStyle = '#C2410C';
+  trCtx.fillRect(0, 0, 640, 144);
+  trCtx.fillStyle = '#F97316';
+  trCtx.fillRect(0, 120, 640, 24);
+  trCtx.strokeStyle = '#FFEDD5';
+  trCtx.lineWidth = 5;
+  trCtx.strokeRect(8, 8, 624, 108);
+  trCtx.fillStyle = '#FFFFFF';
+  trCtx.font = 'bold 34px system-ui, -apple-system, sans-serif';
+  trCtx.textAlign = 'center';
+  trCtx.fillText('AKSES TINDAKAN DAN RUJUKAN', 320, 62);
+  trCtx.fillStyle = '#FFEDD5';
+  trCtx.font = '600 20px system-ui, -apple-system, sans-serif';
+  trCtx.fillText('JALUR LANGSUNG TANPA ANTREAN UMUM', 320, 98);
+  const treatmentAccessSign = new THREE.CanvasTexture(trC);
+  treatmentAccessSign.colorSpace = THREE.SRGBColorSpace;
+
   const all = [
     ceramicFloor,
     corridorFloor,
@@ -262,6 +282,7 @@ export function createClinicTextures(): ClinicTexturePack {
     pmScreenNormal,
     pmScreenHaze,
     parkingSign,
+    treatmentAccessSign,
     snellenChart,
   ];
 
@@ -278,6 +299,7 @@ export function createClinicTextures(): ClinicTexturePack {
     pmScreenNormal,
     pmScreenHaze,
     parkingSign,
+    treatmentAccessSign,
     snellenChart,
     dispose: () => all.forEach((t) => t.dispose()),
   };
