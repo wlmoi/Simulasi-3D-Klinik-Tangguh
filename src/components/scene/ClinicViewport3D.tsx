@@ -397,7 +397,7 @@ export function ClinicViewport3D() {
     renderer.shadowMap.enabled = graphicsQuality === 'high';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -434,7 +434,7 @@ export function ClinicViewport3D() {
     scene.add(new THREE.HemisphereLight('#F0F9FF', '#475569', 0.72));
     scene.add(new THREE.AmbientLight('#FFFFFF', 0.22));
 
-    const sunLight = new THREE.DirectionalLight('#FFFDF8', 1.65);
+    const sunLight = new THREE.DirectionalLight('#FFFDF5', 1.72);
     sunLight.position.set(20, 29, -15);
     sunLight.castShadow = graphicsQuality === 'high';
     sunLight.shadow.mapSize.width = 2048;
@@ -570,6 +570,10 @@ export function ClinicViewport3D() {
     // Non-overlapping East one-way vehicle access lane (x: 19.2..22.2) + South-East connector (x: 13.7..19.2) cleanly above concrete apron (top y=0.050, ZERO z-fighting!)
     addStyledBox(scene, 3.0, 0.036, 23.2, 20.7, 0.032, 3.3, '#334155', { roughness: 0.92, castShadow: false });
     addStyledBox(scene, 5.5, 0.036, 3.4, 16.45, 0.032, 13.1, '#334155', { roughness: 0.92, castShadow: false });
+    // Crisp architectural concrete curb edgings along East lane & South drop-off perimeter
+    addStyledBox(scene, 0.14, 0.09, 23.2, 22.25, 0.045, 3.3, '#CBD5E1', { roughness: 0.8 });
+    addStyledBox(scene, 0.14, 0.09, 19.6, 19.14, 0.045, 1.5, '#CBD5E1', { roughness: 0.8 });
+    addStyledBox(scene, 15.8, 0.09, 0.14, 14.35, 0.045, 14.95, '#CBD5E1', { roughness: 0.8 });
     // Crisp Zebra Cross at the East vehicle-pedestrian crossing (y = 0.056, cleanly above 0.050 asphalt — ZERO z-fighting!)
     [-5.0, -4.5, -4.0, -3.5].forEach((zz) =>
       addStyledBox(scene, 2.6, 0.008, 0.22, 20.7, 0.056, zz, '#F8FAFC', { castShadow: false })
@@ -584,12 +588,13 @@ export function ClinicViewport3D() {
         addStyledBox(scene, 0.05, 0.78, 0.05, rx, 0.42, rz, '#475569', { metalness: 0.7 })
       );
     });
-    // Protective Drop-Off Canopy & Signboard ("AKSES TINDAKAN DAN RUJUKAN") on South Facade
+    // Protective Drop-Off Canopy & Signboard ("AKSES TINDAKAN DAN RUJUKAN") on South Facade with warm recessed soffit light
     [8.75, 11.45].forEach((cx) => {
       addStyledBox(scene, 0.22, 2.85, 0.22, cx, 1.55, 12.05, '#F8FAFC', { roughness: 0.5 });
       addStyledBox(scene, 0.32, 0.5, 0.32, cx, 0.3, 12.05, '#EA580C', { roughness: 0.7 });
     });
     addStyledBox(scene, 3.2, 0.22, 2.35, 10.1, 3.06, 11.12, '#EA580C', { roughness: 0.4 });
+    addStyledBox(scene, 2.2, 0.04, 0.22, 10.1, 2.94, 11.12, '#FEF3C7', { emissive: '#FEF3C7', emissiveIntensity: 0.6, castShadow: false });
     addStyledBox(scene, 3.05, 0.68, 0.1, 10.1, 3.46, 12.28, '#FFFFFF', {
       map: textures.treatmentAccessSign,
       roughness: 0.3,
@@ -720,12 +725,20 @@ export function ClinicViewport3D() {
     addStyledBox(wallsGroup, 1.9, 0.1, 0.18, 3.0, 2.62, 0.08, '#334155');
     // Exterior Frame Header for "Akses Tindakan dan Rujukan" (x = 10.1, z = 9.92 — Orange Jalur Tindakan)
     addStyledBox(wallsGroup, 1.32, 0.12, 0.2, 10.1, 2.52, 9.92, '#EA580C', { roughness: 0.4 });
-    // Architectural #025aab & #3d4ee8 Exterior Accent Bands
+    // Architectural #025aab & #3d4ee8 Exterior Accent Bands + Crisp Corner Pilasters
     addStyledBox(wallsGroup, 16.16, 0.28, 0.04, 8, 0.52, -0.02, '#025aab', { castShadow: false });
     addStyledBox(wallsGroup, 9.48, 0.28, 0.04, 4.74, 0.52, 10.02, '#025aab', { castShadow: false });
     addStyledBox(wallsGroup, 5.3, 0.28, 0.04, 13.35, 0.52, 10.02, '#025aab', { castShadow: false });
     addStyledBox(wallsGroup, 0.04, 0.28, 10.16, -0.02, 0.52, 5.0, '#025aab', { castShadow: false });
     addStyledBox(wallsGroup, 0.04, 0.28, 10.16, 16.02, 0.52, 5.0, '#025aab', { castShadow: false });
+    [
+      [0.06, 0.06],
+      [15.94, 0.06],
+      [0.06, 9.94],
+      [15.94, 9.94],
+    ].forEach(([cx, cz]) => {
+      addStyledBox(wallsGroup, 0.24, wh + 0.06, 0.24, cx, wh / 2 + 0.26, cz, '#E2E8F0', { roughness: 0.55 });
+    });
 
     // Detailed Aluminum-Framed Windows with Sunshade Hoods
     const addWindow = (wx: number, wz: number, dirZ: number) => {
@@ -1308,7 +1321,9 @@ export function ClinicViewport3D() {
     });
     const initialSafetyView = useSimulatorStore.getState().viewingMode;
     hallSafetyGroup.visible = initialSafetyView !== 'exterior';
-    hallSafetyMarkers.visible = initialSafetyView === 'cutaway' || initialSafetyView === 'exploded' || initialSafetyView === 'engineering';
+    hallSafetyMarkers.visible =
+      npcLabelsEnabled.current &&
+      (initialSafetyView === 'cutaway' || initialSafetyView === 'exploded' || initialSafetyView === 'engineering');
     scene.add(hallSafetyGroup, hallSafetyMarkers);
 
     // === DENSE PERIMETER TROPICAL FOREST TREELINE ===
@@ -1571,7 +1586,9 @@ export function ClinicViewport3D() {
       const isExp = state.viewingMode === 'exploded';
       const isEng = state.viewingMode === 'engineering';
       hallSafetyGroup.visible = state.viewingMode !== 'exterior';
-      hallSafetyMarkers.visible = state.viewingMode === 'cutaway' || state.viewingMode === 'exploded' || state.viewingMode === 'engineering';
+      hallSafetyMarkers.visible =
+        npcLabelsEnabled.current &&
+        (state.viewingMode === 'cutaway' || state.viewingMode === 'exploded' || state.viewingMode === 'engineering');
 
       // Smooth, slow architectural roof lift & exploded easing
       const targetRoofY = isExt ? 0 : isExp ? 3.5 : 9.0;
