@@ -6,20 +6,17 @@ import { BUILDING_DIMENSIONS, CLINIC_ROOMS, CLINIC_EQUIPMENT } from '@/data/clin
 import { useSimulatorStore } from '@/store/useSimulatorStore';
 import type { SimulationResult, RoomSpec } from '@/types/clinic';
 
-const SCALE = 46; // 1 meter = 46 SVG px
+const SCALE = 48; // 1 meter = 48 SVG px
 const PAD_LEFT = 104;
-const PAD_RIGHT = 215; // Room for East vehicle access lane & crossing callout
-const PAD_TOP = 114;
-const PAD_BOTTOM = 178; // Room for South drop-off bay, ramp & vehicle arrows
+const PAD_RIGHT = 148;
+const PAD_TOP = 110;
+const PAD_BOTTOM = 152;
 
 export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const language = useSimulatorStore((s) => s.language);
-  const simParams = useSimulatorStore((s) => s.simParams);
   const selectedObject = useSimulatorStore((s) => s.selectedObject);
   const setSelectedObject = useSimulatorStore((s) => s.setSelectedObject);
-
-  const isSmokeAlert = simParams.outdoorPm25 > 60;
 
   const zoneFill: Record<RoomSpec['zone'], string> = {
     public: '#EFF6FF',
@@ -59,7 +56,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'denah-jalur-ganda-klinik-pratama-tangguh.svg';
+    link.download = 'denah-klinik-pratama-tangguh.svg';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -72,11 +69,11 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
   return (
     <div className="w-full h-full flex flex-col items-center justify-start bg-[#F1F5F9] text-slate-900 px-3 sm:px-6 pt-3 pb-24 overflow-auto">
       {/* Top Action Bar (Hidden when printing) */}
-      <div className="no-print w-full max-w-6xl flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div className="no-print w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="text-xs text-slate-600 font-medium">
           {language === 'id'
-            ? `Denah Beranotasi Jalur Ganda Siap Cetak A4 Lanskap  Kapasitas Terlayani ${simResult.completed} Kunjungan per Hari`
-            : `Print Ready Dual Path Annotated Floor Plan A4 Landscape  Served Capacity ${simResult.completed} Visits per Day`}
+            ? `Denah Arsitektur Siap Cetak A4 Lanskap  Kapasitas Terlayani ${simResult.completed} Kunjungan per Hari`
+            : `Print Ready Architectural Floor Plan A4 Landscape  Served Capacity ${simResult.completed} Visits per Day`}
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -98,29 +95,27 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
         </div>
       </div>
 
-      {/* Printable Crisp White Architectural Sheet */}
-      <div className="printable-floorplan-sheet w-full max-w-6xl rounded-xl border border-slate-300 bg-white shadow-xl p-4 sm:p-6">
-        {/* Architectural Drawing Title Block */}
+      {/* Printable Standard White Architectural Sheet */}
+      <div className="printable-floorplan-sheet w-full max-w-5xl rounded-xl border border-slate-300 bg-white shadow-xl p-4 sm:p-6">
+        {/* Standard Architectural Title Block */}
         <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-3 mb-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#025aab]">
-              {language === 'id'
-                ? 'DENAH ARSITEKTUR BERANOTASI  PEMISAHAN JALUR UMUM & AKSES TINDAKAN'
-                : 'ANNOTATED ARCHITECTURAL PLAN  SEPARATED GENERAL & TREATMENT ACCESS'}
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#025aab]">
+              {language === 'id' ? 'DENAH ARSITEKTUR  SKALA 1:100' : 'ARCHITECTURAL FLOOR PLAN  SCALE 1:100'}
             </p>
             <h2 className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 leading-snug">
               Klinik Pratama Tangguh
             </h2>
             <p className="text-[11px] text-slate-600 mt-0.5">
               {language === 'id'
-                ? 'Klinik Rawat Jalan dengan Penanganan Awal dan Koordinasi Rujukan  Revisi Tanpa Menggeser Ruang Eksisting (16,00 m × 10,00 m)'
-                : 'Outpatient Primary Clinic with Initial Care and Referral Coordination  Zero Room Shift Revision (16.00 m × 10.00 m)'}
+                ? 'Kelompok 5 EB4013 Asesmen dan Manajemen Teknologi Kesehatan'
+                : 'Group 5 EB4013 Health Technology Assessment and Management'}
             </p>
           </div>
           <div className="flex items-center gap-3 text-right">
             <div className="border border-slate-300 rounded px-2.5 py-1.5 bg-slate-50">
               <div className="text-[9px] uppercase tracking-wider text-slate-500 font-semibold">
-                {language === 'id' ? 'Jejak Bangunan' : 'Footprint'}
+                {language === 'id' ? 'Dimensi Bangunan' : 'Building Footprint'}
               </div>
               <div className="text-xs font-bold text-slate-900">16,00 m × 10,00 m (160 m²)</div>
             </div>
@@ -135,7 +130,7 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
           </div>
         </div>
 
-        {/* Crisp Vector CAD Dual-Path Floor Plan SVG */}
+        {/* Pure Standard Architectural CAD Floor Plan SVG */}
         <svg
           ref={svgRef}
           xmlns="http://www.w3.org/2000/svg"
@@ -148,141 +143,108 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             <pattern id="printMetricGrid" width={SCALE} height={SCALE} patternUnits="userSpaceOnUse">
               <path d={`M ${SCALE} 0 L 0 0 0 ${SCALE}`} fill="none" stroke="#E2E8F0" strokeWidth="0.7" />
             </pattern>
-            <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#025aab" />
-            </marker>
-            <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#EA580C" />
-            </marker>
-            <marker id="arrowVehicle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#C2410C" />
-            </marker>
           </defs>
 
-          {/* 1m × 1m Metric Grid inside Building Envelope */}
+          {/* 1m × 1m Metric Grid */}
           <rect x={PAD_LEFT} y={PAD_TOP} width={widthPx} height={depthPx} fill="url(#printMetricGrid)" />
 
-          {/* === NORTH FRONT VERANDA (PEDESTRIAN GENERAL ARRIVAL) === */}
+          {/* North Covered Veranda Outline */}
           <rect
             x={px(0)}
-            y={py(0) - 34}
+            y={py(0) - 32}
             width={10 * SCALE}
-            height={34}
-            fill="#EFF6FF"
-            stroke="#93C5FD"
-            strokeWidth="1.2"
+            height={32}
+            fill="#F8FAFC"
+            stroke="#94A3B8"
+            strokeWidth="1"
             strokeDasharray="4 3"
           />
-          <text x={px(7.45)} y={py(0) - 14} textAnchor="middle" fill="#1E40AF" fontSize="8.2" fontWeight="700">
-            {language === 'id' ? 'TERAS DEPAN & PEJALAN KAKI' : 'FRONT VERANDA & PEDESTRIANS'}
+          <text x={px(7.4)} y={py(0) - 13} textAnchor="middle" fill="#475569" fontSize="8.5" fontWeight="700" letterSpacing="0.8">
+            {language === 'id' ? 'TERAS DEPAN' : 'FRONT VERANDA'}
           </text>
 
-          {/* === EAST PERIMETER VEHICLE ACCESS DRIVE (SEPARATED FROM FRONT QUEUE) === */}
+          {/* East Perimeter Vehicle Access Lane Outline */}
           <rect
-            x={px(16) + 52}
-            y={py(0) - 42}
-            width={96}
-            height={depthPx + 148}
-            rx={6}
-            fill="#FFF7ED"
-            stroke="#FDBA74"
-            strokeWidth="1.3"
-            strokeDasharray="6 4"
+            x={px(16) + 32}
+            y={py(0) - 24}
+            width={76}
+            height={depthPx + 122}
+            fill="#F8FAFC"
+            stroke="#CBD5E1"
+            strokeWidth="1"
+            strokeDasharray="5 3"
           />
           <text
-            x={px(16) + 100}
-            y={py(4.8)}
+            x={px(16) + 70}
+            y={py(5)}
             textAnchor="middle"
-            fill="#9A3412"
-            fontSize="9"
+            fill="#64748B"
+            fontSize="8.5"
             fontWeight="700"
-            transform={`rotate(90 ${px(16) + 100} ${py(4.8)})`}
+            letterSpacing="0.9"
+            transform={`rotate(90 ${px(16) + 70} ${py(5)})`}
           >
-            {language === 'id' ? 'JALUR KENDARAAN PENGANTAR & RUJUKAN MITRA' : 'PARTNER & DROP OFF VEHICLE ACCESS LANE'}
+            {language === 'id' ? 'JALUR KENDARAAN' : 'VEHICLE LANE'}
           </text>
 
-          {/* Vehicle Arrival & Exit Arrows along East Lane */}
-          <line x1={px(16) + 84} y1={py(0) - 30} x2={px(16) + 84} y2={py(10) + 86} stroke="#C2410C" strokeWidth="2.4" markerEnd="url(#arrowVehicle)" />
-          <line x1={px(16) + 118} y1={py(10) + 86} x2={px(16) + 118} y2={py(0) - 30} stroke="#C2410C" strokeWidth="2" strokeDasharray="5 3" markerEnd="url(#arrowVehicle)" />
-          <text x={px(16) + 74} y={py(1.4)} textAnchor="end" fill="#C2410C" fontSize="8.5" fontWeight="800">MASUK</text>
-          <text x={px(16) + 128} y={py(1.4)} textAnchor="start" fill="#C2410C" fontSize="8.5" fontWeight="800">KELUAR</text>
-
-          {/* Marked Vehicle-Pedestrian Crossing Point (Titik Perpotongan) */}
-          <rect x={px(16) + 56} y={py(0) - 36} width={88} height={20} fill="#FEF3C7" stroke="#D97706" strokeWidth="1.2" rx={3} />
-          <text x={px(16) + 100} y={py(0) - 23} textAnchor="middle" fill="#92400E" fontSize="8" fontWeight="800">
-            {language === 'id' ? 'TITIK PERPOTONGAN' : 'CROSSING POINT'}
-          </text>
-          <text x={px(16) + 100} y={py(0) - 6} textAnchor="middle" fill="#92400E" fontSize="7.5" fontWeight="600">
-            {language === 'id' ? 'Zebra Cross & Petugas' : 'Zebra Cross & Marshal'}
-          </text>
-
-          {/* === SOUTH TITIK TURUN PASIEN (DROP-OFF BAY) & STEP-FREE RAMP === */}
-          <rect
-            x={px(7.0)}
-            y={py(10) + 64}
-            width={6.6 * SCALE}
-            height={52}
-            rx={6}
-            fill="#FFF7ED"
-            stroke="#EA580C"
-            strokeWidth="2"
-          />
-          <text x={px(10.3)} y={py(10) + 85} textAnchor="middle" fill="#9A3412" fontSize="10" fontWeight="800">
-            {language === 'id' ? 'TITIK TURUN PASIEN' : 'PATIENT DROP OFF BAY'}
-          </text>
-          <text x={px(10.3)} y={py(10) + 100} textAnchor="middle" fill="#C2410C" fontSize="8.5" fontWeight="600">
-            {language === 'id' ? 'Kendaraan Pengantar & Rujukan Mitra (Bukan Armada Klinik)' : 'Accompanying & Partner Referral Vehicles (Non Clinic Fleet)'}
-          </text>
-
-          {/* Connecting Driveway Curve from East Lane to South Drop-Off Bay */}
-          <path
-            d={`M ${px(16) + 84} ${py(10) + 90} L ${px(13.6) + 4} ${py(10) + 90}`}
-            fill="none"
-            stroke="#C2410C"
-            strokeWidth="2.4"
-            markerEnd="url(#arrowVehicle)"
-          />
-
-          {/* Step-Free Wheelchair & Stretcher Ramp (Drop-Off Bay -> Akses Tindakan dan Rujukan) */}
+          {/* South Ramp & Patient Drop-Off Bay Outline */}
           <rect
             x={px(9.1)}
-            y={py(10) + 2}
+            y={py(10)}
             width={2.0 * SCALE}
-            height={62}
-            fill="#FFEDD5"
+            height={48}
+            fill="#FFF7ED"
             stroke="#EA580C"
-            strokeWidth="1.5"
+            strokeWidth="1.2"
           />
-          <text x={px(8.95)} y={py(10) + 26} textAnchor="end" fill="#9A3412" fontSize="8.5" fontWeight="700">
-            {language === 'id' ? 'Ramp Bebas Tangga' : 'Step Free Ramp'}
-          </text>
-          <text x={px(8.95)} y={py(10) + 39} textAnchor="end" fill="#C2410C" fontSize="7.8" fontWeight="600">
-            {language === 'id' ? 'Kursi Roda & Brankar' : 'Wheelchair & Stretcher'}
-          </text>
-          <text x={px(8.95)} y={py(10) + 51} textAnchor="end" fill="#B45309" fontSize="7.5" fontWeight="600">
-            {language === 'id' ? '(Kemiringan perlu verifikasi)' : '(Slope requires verification)'}
+          <text x={px(10.1)} y={py(10) + 27} textAnchor="middle" fill="#9A3412" fontSize="8" fontWeight="700">
+            RAMP
           </text>
 
-          {/* === CENTRAL CIRCULATION CORRIDOR === */}
+          <rect
+            x={px(7.2)}
+            y={py(10) + 48}
+            width={6.2 * SCALE}
+            height={44}
+            fill="#F8FAFC"
+            stroke="#EA580C"
+            strokeWidth="1.4"
+            strokeDasharray="5 3"
+          />
+          <text x={px(10.3)} y={py(10) + 74} textAnchor="middle" fill="#9A3412" fontSize="9.5" fontWeight="800" letterSpacing="0.8">
+            {language === 'id' ? 'TITIK TURUN PASIEN' : 'PATIENT DROP OFF BAY'}
+          </text>
+
+          {/* Central Circulation Corridor */}
           <rect x={PAD_LEFT} y={py(4)} width={widthPx} height={2 * SCALE} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
-          <text x={PAD_LEFT + widthPx / 2} y={py(5) + 4} textAnchor="middle" fill="#64748B" fontSize="9.5" fontWeight="700" letterSpacing="1.2">
+          <line
+            x1={PAD_LEFT + 14}
+            y1={py(5)}
+            x2={PAD_LEFT + widthPx - 14}
+            y2={py(5)}
+            stroke="#CBD5E1"
+            strokeWidth="1"
+            strokeDasharray="8 6"
+          />
+          <rect x={PAD_LEFT + widthPx / 2 - 185} y={py(5) - 11} width={370} height={22} rx={3} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" />
+          <text x={PAD_LEFT + widthPx / 2} y={py(5) + 4} textAnchor="middle" fill="#334155" fontSize="10" fontWeight="700" letterSpacing="1.2">
             {language === 'id' ? 'KORIDOR SIRKULASI UTAMA  2,00 m × 16,00 m (32 m²)' : 'MAIN CIRCULATION CORRIDOR  2.00 m × 16.00 m (32 m²)'}
           </text>
 
-          {/* Hall-End APAR (Fire Extinguishers) - Unobstructed */}
+          {/* Hall-End APAR Symbols */}
           {[
-            { x: 0.35, label: 'APAR 1' },
-            { x: 15.65, label: 'APAR 2' },
-          ].map((apar) => (
-            <g key={apar.label}>
-              <circle cx={px(apar.x)} cy={py(5)} r={7} fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.5" />
-              <text x={px(apar.x)} y={py(5) + 17} textAnchor="middle" fill="#991B1B" fontSize="7.5" fontWeight="800">
+            { x: 0.35, label: 'APAR' },
+            { x: 15.65, label: 'APAR' },
+          ].map((apar, idx) => (
+            <g key={`apar-${idx}`}>
+              <circle cx={px(apar.x)} cy={py(5)} r={5.5} fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.4" />
+              <text x={px(apar.x)} y={py(5) + 15} textAnchor="middle" fill="#991B1B" fontSize="7" fontWeight="800">
                 {apar.label}
               </text>
             </g>
           ))}
 
-          {/* === INDIVIDUAL ROOMS WITH CRISP CAD WALLS & DOOR SWINGS === */}
+          {/* Individual Rooms with Standard CAD Walls & Door Swings */}
           {CLINIC_ROOMS.map((room) => {
             const rx = px(room.x);
             const ry = py(room.z);
@@ -324,12 +286,12 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
                   width={rw}
                   height={rd}
                   fill={isTreat ? '#FFF7ED' : zoneFill[room.zone]}
-                  stroke={isSelected ? '#3d4ee8' : isTreat ? '#EA580C' : '#1E293B'}
-                  strokeWidth={isSelected ? 3.2 : isTreat ? 2.4 : 1.9}
+                  stroke={isSelected ? '#3d4ee8' : '#1E293B'}
+                  strokeWidth={isSelected ? 3 : 1.9}
                 />
-                <rect x={rx + 2} y={ry + 2} width={rw - 4} height={4} fill={isTreat ? '#EA580C' : zoneAccent[room.zone]} opacity={0.8} />
+                <rect x={rx + 2} y={ry + 2} width={rw - 4} height={3.5} fill={isTreat ? '#EA580C' : zoneAccent[room.zone]} opacity={0.75} />
 
-                {/* Corridor Door Opening & Swing Arc */}
+                {/* Corridor Door Opening + Swing Arc */}
                 <line x1={hingeX} y1={doorY} x2={strikeX} y2={doorY} stroke={isTreat ? '#FFF7ED' : zoneFill[room.zone]} strokeWidth="5" />
                 <line x1={hingeX} y1={doorY} x2={hingeX} y2={leafEndY} stroke="#0F172A" strokeWidth="2" />
                 <path
@@ -344,95 +306,42 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
                   strokeDasharray="3 2.5"
                 />
 
-                {/* Room Title & Area */}
-                <text x={rx + rw / 2} y={ry + rd / 2 - 12} textAnchor="middle" fill="#0F172A" fontSize={room.w <= 2.1 ? '9.5' : '11'} fontWeight="800">
+                <text x={rx + rw / 2} y={ry + rd / 2 - 7} textAnchor="middle" fill="#0F172A" fontSize={room.w <= 2.1 ? '9.5' : '11.5'} fontWeight="800">
                   {room.shortName[language]}
                 </text>
-                <text x={rx + rw / 2} y={ry + rd / 2 + 3} textAnchor="middle" fill="#475569" fontSize="9" fontWeight="600">
-                  {room.w} m × {room.d} m ({room.w * room.d} m²)
+                <text x={rx + rw / 2} y={ry + rd / 2 + 9} textAnchor="middle" fill="#475569" fontSize={room.w <= 2.1 ? '8.5' : '9.5'} fontWeight="600">
+                  {room.w} m × {room.d} m
+                </text>
+                <text x={rx + rw / 2} y={ry + rd / 2 + 22} textAnchor="middle" fill={isTreat ? '#EA580C' : zoneAccent[room.zone]} fontSize="9" fontWeight="700">
+                  ({room.w * room.d} m²)
                 </text>
               </g>
             );
           })}
 
-          {/* Crisp Thick Exterior Perimeter Wall Frame */}
+          {/* Thick Exterior Perimeter Wall */}
           <rect x={PAD_LEFT} y={PAD_TOP} width={widthPx} height={depthPx} fill="none" stroke="#0F172A" strokeWidth="4" />
 
-          {/* === DOOR 1: MAIN GENERAL ENTRANCE (NORTH WALL x = 3.0, BLUE) === */}
+          {/* Main General Entrance Door (North Wall x = 3.0) */}
           <line x1={px(2.15)} y1={py(0)} x2={px(3.85)} y2={py(0)} stroke="#EFF6FF" strokeWidth="5.5" />
-          <line x1={px(2.15)} y1={py(0)} x2={px(3.85)} y2={py(0)} stroke="#025aab" strokeWidth="2.8" strokeDasharray="6 3" />
-          <text x={px(3.0)} y={py(0) - 18} textAnchor="middle" fill="#025aab" fontSize="9.5" fontWeight="800">
-            {language === 'id' ? 'PINTU MASUK UTAMA (JALUR UMUM)' : 'MAIN ENTRANCE (GENERAL PATH)'}
+          <line x1={px(2.15)} y1={py(0)} x2={px(3.85)} y2={py(0)} stroke="#025aab" strokeWidth="2.6" strokeDasharray="6 3" />
+          <text x={px(3.0)} y={py(0) - 13} textAnchor="middle" fill="#025aab" fontSize="8.8" fontWeight="800">
+            {language === 'id' ? 'PINTU MASUK UTAMA' : 'MAIN ENTRANCE'}
           </text>
 
-          {/* === DOOR 2: NEW EXTERIOR "AKSES TINDAKAN DAN RUJUKAN" (SOUTH WALL x = 10.1, ORANGE) === */}
-          <line x1={px(9.5)} y1={py(10)} x2={px(10.7)} y2={py(10)} stroke="#FFF7ED" strokeWidth="6" />
-          <line x1={px(9.5)} y1={py(10)} x2={px(9.5)} y2={py(10) - 1.15 * SCALE} stroke="#EA580C" strokeWidth="2.6" />
+          {/* Direct Exterior Door: "AKSES TINDAKAN DAN RUJUKAN" (South Wall x = 10.1) */}
+          <line x1={px(9.5)} y1={py(10)} x2={px(10.7)} y2={py(10)} stroke="#FFF7ED" strokeWidth="5.5" />
+          <line x1={px(9.5)} y1={py(10)} x2={px(9.5)} y2={py(10) - 1.15 * SCALE} stroke="#EA580C" strokeWidth="2.2" />
           <path
             d={`M ${px(10.7)} ${py(10)} A ${1.2 * SCALE} ${1.2 * SCALE} 0 0 0 ${px(9.5)} ${py(10) - 1.2 * SCALE}`}
             fill="none"
             stroke="#EA580C"
-            strokeWidth="1.4"
+            strokeWidth="1.2"
             strokeDasharray="3 2"
           />
-          <rect x={px(10.85)} y={py(10) + 10} width={154} height={36} rx={4} fill="#FFF7ED" stroke="#EA580C" strokeWidth="1.3" />
-          <text x={px(10.85) + 77} y={py(10) + 24} textAnchor="middle" fill="#9A3412" fontSize="8.5" fontWeight="800">
-            AKSES TINDAKAN DAN RUJUKAN
+          <text x={px(11.35)} y={py(10) + 18} textAnchor="start" fill="#9A3412" fontSize="8.2" fontWeight="800">
+            {language === 'id' ? 'AKSES TINDAKAN DAN RUJUKAN' : 'TREATMENT AND REFERRAL ACCESS'}
           </text>
-          <text x={px(10.85) + 77} y={py(10) + 37} textAnchor="middle" fill="#C2410C" fontSize="7.5" fontWeight="600">
-            {isSmokeAlert
-              ? language === 'id' ? 'Siaga Asap: Dibuka saat perlu' : 'Smoke Alert: Open on demand'
-              : language === 'id' ? 'Lebar & ruang belok: verifikasi' : 'Width & turning: verify'}
-          </text>
-
-          {/* === BOLD DUAL-COLOR PATHWAY ARROWS === */}
-          {/* BLUE: Jalur Umum (Pintu Utama -> Pendaftaran -> Ruang Tunggu -> Koridor -> Triase -> Poli Umum & Poli Gigi) */}
-          <path
-            d={`M ${px(3.0)} ${py(0) - 12} L ${px(3.0)} ${py(1.25)} L ${px(5.9)} ${py(1.45)}`}
-            fill="none"
-            stroke="#025aab"
-            strokeWidth="3.2"
-            markerEnd="url(#arrowBlue)"
-          />
-          <path
-            d={`M ${px(4.25)} ${py(2.8)} L ${px(4.25)} ${py(4.72)} L ${px(12.0)} ${py(4.72)} L ${px(12.0)} ${py(3.15)}`}
-            fill="none"
-            stroke="#025aab"
-            strokeWidth="3.2"
-            markerEnd="url(#arrowBlue)"
-          />
-          <path
-            d={`M ${px(4.25)} ${py(4.72)} L ${px(1.75)} ${py(4.72)} L ${px(1.75)} ${py(6.65)}`}
-            fill="none"
-            stroke="#025aab"
-            strokeWidth="2.8"
-            markerEnd="url(#arrowBlue)"
-          />
-          <path
-            d={`M ${px(5.25)} ${py(4.72)} L ${px(5.25)} ${py(6.65)}`}
-            fill="none"
-            stroke="#025aab"
-            strokeWidth="2.8"
-            markerEnd="url(#arrowBlue)"
-          />
-
-          {/* ORANGE: Jalur Tindakan (Titik Turun Pasien -> Ramp Bebas Tangga -> Akses Tindakan dan Rujukan -> Ruang Tindakan -> Akses Internal Triase) */}
-          <path
-            d={`M ${px(10.1)} ${py(10) + 64} L ${px(10.1)} ${py(10) - 6} L ${px(9.75)} ${py(8.5)}`}
-            fill="none"
-            stroke="#EA580C"
-            strokeWidth="3.6"
-            markerEnd="url(#arrowOrange)"
-          />
-          {/* Internal Staff/Patient Connection: Ruang Tindakan <-> Ruang Triase via Corridor */}
-          <path
-            d={`M ${px(9.0)} ${py(6.5)} L ${px(9.0)} ${py(5.35)} L ${px(12.0)} ${py(5.35)} L ${px(12.0)} ${py(4.2)}`}
-            fill="none"
-            stroke="#EA580C"
-            strokeWidth="2.4"
-            strokeDasharray="5 3"
-            markerEnd="url(#arrowOrange)"
-          />
 
           {/* Major Fixed Clinical Equipment Markers */}
           {CLINIC_EQUIPMENT.filter((e) => e.position[0] <= 16).map((eq) => (
@@ -441,31 +350,43 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
               cx={px(eq.position[0])}
               cy={py(eq.position[2])}
               r={4.2}
-              fill="#3d4ee8"
+              fill="#025aab"
               stroke="#FFFFFF"
               strokeWidth={1.4}
             />
           ))}
 
-          {/* === NORTH DIMENSION CHAIN === */}
-          <line x1={PAD_LEFT} y1={PAD_TOP - 76} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 76} stroke="#0F172A" strokeWidth="1.2" />
-          <line x1={PAD_LEFT} y1={PAD_TOP - 82} x2={PAD_LEFT} y2={PAD_TOP - 70} stroke="#0F172A" strokeWidth="1.2" />
-          <line x1={PAD_LEFT + widthPx} y1={PAD_TOP - 82} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 70} stroke="#0F172A" strokeWidth="1.2" />
-          <text x={PAD_LEFT + widthPx / 2} y={PAD_TOP - 83} textAnchor="middle" fill="#0F172A" fontSize="11" fontWeight="800">
+          {/* North Dimension Chain */}
+          <line x1={PAD_LEFT} y1={PAD_TOP - 74} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 74} stroke="#0F172A" strokeWidth="1.2" />
+          <line x1={PAD_LEFT} y1={PAD_TOP - 80} x2={PAD_LEFT} y2={PAD_TOP - 68} stroke="#0F172A" strokeWidth="1.2" />
+          <line x1={PAD_LEFT + widthPx} y1={PAD_TOP - 80} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 68} stroke="#0F172A" strokeWidth="1.2" />
+          <text x={PAD_LEFT + widthPx / 2} y={PAD_TOP - 81} textAnchor="middle" fill="#0F172A" fontSize="11" fontWeight="800">
             {formatMeter(16)}
           </text>
-          <line x1={PAD_LEFT} y1={PAD_TOP - 52} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 52} stroke="#64748B" strokeWidth="1" />
+          <line x1={PAD_LEFT} y1={PAD_TOP - 50} x2={PAD_LEFT + widthPx} y2={PAD_TOP - 50} stroke="#64748B" strokeWidth="1" />
           {northRooms.map((r) => (
             <g key={`dim-n-${r.id}`}>
-              <line x1={px(r.x)} y1={PAD_TOP - 57} x2={px(r.x)} y2={PAD_TOP - 47} stroke="#64748B" strokeWidth="1" />
-              <line x1={px(r.x + r.w)} y1={PAD_TOP - 57} x2={px(r.x + r.w)} y2={PAD_TOP - 47} stroke="#64748B" strokeWidth="1" />
-              <text x={(px(r.x) + px(r.x + r.w)) / 2} y={PAD_TOP - 57} textAnchor="middle" fill="#334155" fontSize="9" fontWeight="700">
+              <line x1={px(r.x)} y1={PAD_TOP - 55} x2={px(r.x)} y2={PAD_TOP - 45} stroke="#64748B" strokeWidth="1" />
+              <line x1={px(r.x + r.w)} y1={PAD_TOP - 55} x2={px(r.x + r.w)} y2={PAD_TOP - 45} stroke="#64748B" strokeWidth="1" />
+              <text x={(px(r.x) + px(r.x + r.w)) / 2} y={PAD_TOP - 55} textAnchor="middle" fill="#334155" fontSize="9" fontWeight="700">
                 {formatMeter(r.w)}
               </text>
             </g>
           ))}
 
-          {/* === WEST VERTICAL DIMENSION CHAIN === */}
+          {/* South Dimension Chain */}
+          <line x1={PAD_LEFT} y1={py(10) + 108} x2={PAD_LEFT + widthPx} y2={py(10) + 108} stroke="#64748B" strokeWidth="1" />
+          {southRooms.map((r) => (
+            <g key={`dim-s-${r.id}`}>
+              <line x1={px(r.x)} y1={py(10) + 103} x2={px(r.x)} y2={py(10) + 113} stroke="#64748B" strokeWidth="1" />
+              <line x1={px(r.x + r.w)} y1={py(10) + 103} x2={px(r.x + r.w)} y2={py(10) + 113} stroke="#64748B" strokeWidth="1" />
+              <text x={(px(r.x) + px(r.x + r.w)) / 2} y={py(10) + 124} textAnchor="middle" fill="#334155" fontSize="9" fontWeight="700">
+                {formatMeter(r.w)}
+              </text>
+            </g>
+          ))}
+
+          {/* West Vertical Dimension Chain */}
           <line x1={PAD_LEFT - 60} y1={PAD_TOP} x2={PAD_LEFT - 60} y2={PAD_TOP + depthPx} stroke="#0F172A" strokeWidth="1.2" />
           <line x1={PAD_LEFT - 66} y1={PAD_TOP} x2={PAD_LEFT - 54} y2={PAD_TOP} stroke="#0F172A" strokeWidth="1.2" />
           <line x1={PAD_LEFT - 66} y1={PAD_TOP + depthPx} x2={PAD_LEFT - 54} y2={PAD_TOP + depthPx} stroke="#0F172A" strokeWidth="1.2" />
@@ -501,56 +422,50 @@ export function FloorPlanView({ simResult }: { simResult: SimulationResult }) {
             </g>
           ))}
 
-          {/* === SOUTH ROOM WIDTH DIMENSION LABELS (UNDER WEST ROOMS) === */}
-          {southRooms.slice(0, 2).map((r) => (
-            <text key={`dim-s-${r.id}`} x={(px(r.x) + px(r.x + r.w)) / 2} y={py(10) + 18} textAnchor="middle" fill="#475569" fontSize="8.5" fontWeight="700">
-              {formatMeter(r.w)}
-            </text>
-          ))}
-
-          {/* Graphic Scale Bar (Bottom-Left) */}
-          <g transform={`translate(${PAD_LEFT}, ${py(10) + 134})`}>
-            <rect x="0" y="0" width={SCALE} height="6" fill="#0F172A" />
-            <rect x={SCALE} y="0" width={SCALE} height="6" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1" />
-            <rect x={2 * SCALE} y="0" width={SCALE} height="6" fill="#0F172A" />
-            <rect x={3 * SCALE} y="0" width={SCALE} height="6" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1" />
-            <text x="0" y="18" fontSize="8.5" fill="#334155" fontWeight="700">0</text>
-            <text x={2 * SCALE} y="18" textAnchor="middle" fontSize="8.5" fill="#334155" fontWeight="700">2 m</text>
-            <text x={4 * SCALE} y="18" textAnchor="end" fontSize="8.5" fill="#334155" fontWeight="700">4 m</text>
+          {/* Graphic Scale Bar */}
+          <g transform={`translate(${PAD_LEFT + widthPx - 4 * SCALE}, ${py(10) + 132})`}>
+            <rect x="0" y="0" width={SCALE} height="5" fill="#0F172A" />
+            <rect x={SCALE} y="0" width={SCALE} height="5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1" />
+            <rect x={2 * SCALE} y="0" width={SCALE} height="5" fill="#0F172A" />
+            <rect x={3 * SCALE} y="0" width={SCALE} height="5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1" />
+            <text x="0" y="16" fontSize="8.5" fill="#334155" fontWeight="700">0</text>
+            <text x={2 * SCALE} y="16" textAnchor="middle" fontSize="8.5" fill="#334155" fontWeight="700">2 m</text>
+            <text x={4 * SCALE} y="16" textAnchor="end" fontSize="8.5" fill="#334155" fontWeight="700">4 m</text>
           </g>
         </svg>
 
-        {/* Dual-Path Legend & Mandatory Working-Drawing Verification Notes */}
-        <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-slate-700">
-          <div className="space-y-1.5">
-            <div className="font-bold text-slate-900 uppercase text-[10px] tracking-wider">
-              {language === 'id' ? 'Legenda Jalur dan Zona' : 'Pathway and Zone Legend'}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#025aab]">
-                <span className="w-5 h-1 bg-[#025aab] rounded" />
-                {language === 'id' ? 'Jalur Umum (Pintu Utama ke Pendaftaran, Tunggu, Triase, Poli)' : 'General Pathway (Main Door to Reception, Waiting, Triage, Clinics)'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#EA580C]">
-                <span className="w-5 h-1 bg-[#EA580C] rounded" />
-                {language === 'id' ? 'Jalur Tindakan (Titik Turun ke Pintu Akses Tindakan dan Rujukan)' : 'Treatment Pathway (Drop Off to Treatment and Referral Access)'}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
-                {language === 'id' ? 'APAR Ujung Koridor (Bebas Hambatan)' : 'Corridor End Fire Extinguishers'}
-              </span>
-            </div>
+        {/* Clean Standard Architectural Legend */}
+        <div className="mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-700">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-sm border border-[#025aab] bg-[#EFF6FF]" />
+              {language === 'id' ? 'Zona Publik & HEPA' : 'Public & HEPA'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-sm border border-[#3d4ee8] bg-[#EEF2FF]" />
+              {language === 'id' ? 'Zona Klinis' : 'Clinical'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-sm border border-[#EA580C] bg-[#FFF7ED]" />
+              {language === 'id' ? 'Akses Tindakan & Rujukan' : 'Treatment & Referral Access'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-sm border border-slate-500 bg-[#F8FAFC]" />
+              {language === 'id' ? 'Penunjang' : 'Support'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-sm border border-[#D97706] bg-[#FEFCE8]" />
+              {language === 'id' ? 'Workshop CE' : 'CE Workshop'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+              APAR
+            </span>
           </div>
-
-          <div className="rounded-lg border border-amber-300 bg-amber-50/70 px-3 py-2 text-[10.5px] text-amber-950 space-y-0.5">
-            <div className="font-extrabold uppercase tracking-wider text-[9.5px] text-amber-800">
-              {language === 'id' ? 'Dimensi & Ketentuan Perlu Diverifikasi pada Gambar Kerja' : 'Dimensions & Provisions Requiring Working Drawing Verification'}
-            </div>
-            <p>
-              {language === 'id'
-                ? 'Lebar pintu Akses Tindakan dan Rujukan, ruang belok brankar dan kursi roda di dalam ruang tindakan, serta kemiringan ramp bebas tangga belum terukur definitif dan wajib diverifikasi pada gambar kerja. Pintu luar ditutup pada mode siaga asap dan dibuka hanya saat pasien melintas dengan arahan petugas.'
-                : 'Door clear width for Treatment and Referral Access, stretcher and wheelchair turning radius, and step free ramp slope are conceptual and must be verified on working drawings. Exterior door stays closed during smoke alert and opens only on demand under staff direction.'}
-            </p>
+          <div className="text-[10.5px] font-semibold text-slate-500">
+            {language === 'id'
+              ? '9 Ruang Fungsional  Koridor 32 m²  Total 160 m²'
+              : '9 Functional Rooms  Corridor 32 m²  Total 160 m²'}
           </div>
         </div>
       </div>

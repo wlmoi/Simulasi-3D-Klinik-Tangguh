@@ -563,16 +563,16 @@ export function ClinicViewport3D() {
     signStaff.rotation.y = Math.PI;
     scene.add(signStaff);
 
-    // Drop-Off Bay for Accompanying & Partner Referral Vehicles (Titik Turun Pasien - South-East) + East Perimeter Access Drive
-    addStyledBox(scene, 7.2, 0.065, 3.8, 10.1, 0.016, 13.1, '#334155', { roughness: 0.9, castShadow: false });
-    addStyledBox(scene, 7.3, 0.012, 0.16, 10.1, 0.052, 11.2, '#F97316', { castShadow: false });
-    addStyledBox(scene, 7.3, 0.012, 0.16, 10.1, 0.052, 15.0, '#F97316', { castShadow: false });
-    // Continuous East one-way vehicle access lane connecting Front Village Road (-10.4) -> South Drop-Off Bay (13.1)
-    addStyledBox(scene, 3.2, 0.052, 24.6, 20.4, 0.014, 1.8, '#334155', { roughness: 0.92, castShadow: false });
-    addStyledBox(scene, 7.4, 0.052, 3.4, 17.4, 0.014, 13.1, '#334155', { roughness: 0.92, castShadow: false });
-    // Zebra cross & speed-calming strip at the East vehicle-pedestrian crossing (x = 18.8..21.8, z = -4.2)
+    // Drop-Off Bay for Accompanying & Partner Referral Vehicles (Titik Turun Pasien - South-East) + Clean Non-Overlapping East Perimeter Access Drive
+    addStyledBox(scene, 7.2, 0.036, 3.8, 10.1, 0.032, 13.1, '#334155', { roughness: 0.9, castShadow: false });
+    addStyledBox(scene, 7.3, 0.01, 0.16, 10.1, 0.056, 11.2, '#F97316', { castShadow: false });
+    addStyledBox(scene, 7.3, 0.01, 0.16, 10.1, 0.056, 15.0, '#F97316', { castShadow: false });
+    // Non-overlapping East one-way vehicle access lane (x: 19.2..22.2) + South-East connector (x: 13.7..19.2) cleanly above concrete apron (top y=0.050, ZERO z-fighting!)
+    addStyledBox(scene, 3.0, 0.036, 23.2, 20.7, 0.032, 3.3, '#334155', { roughness: 0.92, castShadow: false });
+    addStyledBox(scene, 5.5, 0.036, 3.4, 16.45, 0.032, 13.1, '#334155', { roughness: 0.92, castShadow: false });
+    // Crisp Zebra Cross at the East vehicle-pedestrian crossing (y = 0.056, cleanly above 0.050 asphalt — ZERO z-fighting!)
     [-5.0, -4.5, -4.0, -3.5].forEach((zz) =>
-      addStyledBox(scene, 2.8, 0.014, 0.22, 20.4, 0.046, zz, '#F8FAFC', { castShadow: false })
+      addStyledBox(scene, 2.6, 0.008, 0.22, 20.7, 0.056, zz, '#F8FAFC', { castShadow: false })
     );
     // Step-Free Wheelchair & Stretcher Ramp connecting Drop-Off Bay (z = 12.2) -> Akses Tindakan dan Rujukan (10.1, 10.0)
     addStyledBox(scene, 2.1, 0.14, 2.25, 10.1, 0.13, 11.08, '#E2E8F0', { rotX: -0.075, roughness: 0.72 });
@@ -1320,10 +1320,10 @@ export function ClinicViewport3D() {
       [-9.5, -6.5, 1.2, false], [-11.8, -1.5, 1.35, true], [-10.2, 3.8, 1.25, false],
       [-13.5, 8.2, 1.4, false], [-9.8, 13.5, 1.2, true], [-16.2, -4.2, 1.45, false],
       [-16.8, 4.5, 1.35, false], [-17.4, 12.2, 1.5, true], [-14.2, 17.8, 1.3, false],
-      // East forest edge (beyond utility yard)
-      [22.2, -6.2, 1.15, true], [23.5, -0.5, 1.3, false], [22.8, 5.2, 1.2, true],
-      [24.0, 10.6, 1.35, false], [22.5, 16.2, 1.25, true], [27.5, -3.2, 1.45, false],
-      [28.2, 3.5, 1.5, false], [27.8, 11.8, 1.4, true], [26.5, 18.5, 1.35, false],
+      // East forest edge (cleanly outside the East vehicle access lane x = 19.2..22.2)
+      [25.2, -6.2, 1.15, true], [25.6, -0.5, 1.3, false], [25.4, 5.2, 1.2, true],
+      [25.8, 10.6, 1.35, false], [25.2, 16.2, 1.25, true], [28.5, -3.2, 1.45, false],
+      [29.0, 3.5, 1.5, false], [28.6, 11.8, 1.4, true], [27.8, 18.5, 1.35, false],
       // South rear treeline (behind ambulance apron)
       [-6.5, 18.2, 1.3, false], [-1.2, 18.8, 1.15, true], [4.2, 19.5, 1.35, false],
       [10.5, 20.2, 1.4, false], [16.2, 19.0, 1.2, true], [20.5, 19.8, 1.3, false],
@@ -1367,53 +1367,6 @@ export function ClinicViewport3D() {
       }
     }
     scene.add(labelsGroup);
-
-    // === 3D DUAL-COLOR PATHWAY ARROWS (Blue = Jalur Umum, Orange = Jalur Tindakan) ===
-    const pathArrowsGroup = new THREE.Group();
-    const addFlowSegment = (x1: number, z1: number, x2: number, z2: number, y: number, color: string, addHead = true) => {
-      const dx = x2 - x1;
-      const dz = z2 - z1;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.05) return;
-      const mat = new THREE.MeshStandardMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.45,
-        roughness: 0.4,
-      });
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, len), mat);
-      bar.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
-      bar.rotation.y = Math.atan2(dx, dz);
-      bar.castShadow = false;
-      pathArrowsGroup.add(bar);
-      if (addHead) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.46, 3), mat);
-        cone.rotation.x = Math.PI / 2;
-        cone.rotation.z = -Math.atan2(dx, dz);
-        cone.position.set(x2, y + 0.015, z2);
-        cone.castShadow = false;
-        pathArrowsGroup.add(cone);
-      }
-    };
-    // BLUE: Jalur Umum (Pintu Utama -> Pendaftaran -> Ruang Tunggu -> Koridor -> Triase -> Poli Umum & Poli Gigi)
-    addFlowSegment(3.0, -3.2, 3.0, 0.85, 0.305, '#025aab', true);
-    addFlowSegment(3.0, 0.85, 5.8, 1.35, 0.305, '#025aab', true);
-    addFlowSegment(4.25, 3.2, 4.25, 4.72, 0.305, '#025aab', true);
-    addFlowSegment(4.25, 4.72, 12.0, 4.72, 0.305, '#025aab', true);
-    addFlowSegment(12.0, 4.72, 12.0, 3.35, 0.305, '#025aab', true);
-    addFlowSegment(5.25, 4.72, 5.25, 6.45, 0.305, '#025aab', true);
-    addFlowSegment(4.25, 4.72, 1.75, 4.72, 0.305, '#025aab', false);
-    addFlowSegment(1.75, 4.72, 1.75, 6.45, 0.305, '#025aab', true);
-
-    // ORANGE: Jalur Tindakan (Jalan Masuk Timur -> Titik Turun Pasien Selatan -> Ramp Bebas Tangga -> Pintu Akses Tindakan dan Rujukan -> Ruang Tindakan -> Akses Internal Triase)
-    addFlowSegment(20.4, -8.5, 20.4, 13.1, 0.085, '#EA580C', true);
-    addFlowSegment(20.4, 13.1, 10.6, 13.1, 0.085, '#EA580C', true);
-    addFlowSegment(10.1, 12.6, 10.1, 10.1, 0.24, '#EA580C', true);
-    addFlowSegment(10.1, 9.8, 9.75, 8.45, 0.305, '#EA580C', true);
-    // Internal connection from Ruang Tindakan <-> Ruang Triase via corridor (orange dashed/accent line)
-    addFlowSegment(9.0, 6.3, 9.0, 5.3, 0.305, '#F97316', false);
-    addFlowSegment(9.0, 5.3, 12.0, 5.3, 0.305, '#F97316', true);
-    scene.add(pathArrowsGroup);
 
     // === ENGINEERING CONDUIT LINES ===
     const conduitGroup = new THREE.Group();
